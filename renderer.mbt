@@ -4089,7 +4089,12 @@ fn Renderer2D::replay_ops(
       }
       DrawOp::DrawParagraph(para, pos) => {
         self.set_blend(cmd, BlendMode2D::SrcOver)
-        para.layout((1.0e9 : Float))
+        // Respect a caller-provided layout: re-laying out at infinite width
+        // here would reset Center/Right alignment (x_start collapses to 0 once
+        // max_width >= 1e8) and undo any wrapping the caller asked for.
+        if !para.laid_out {
+          para.layout((1.0e9 : Float))
+        }
         for g in para.placed_glyphs() {
           match g.image {
             Some(_) => continue
@@ -4256,7 +4261,9 @@ fn Renderer2D::replay_ops(
       }
       DrawOp::DrawTextOnPath(para, path, paint, offset) => {
         self.set_blend(cmd, BlendMode2D::SrcOver)
-        para.layout((1.0e9 : Float))
+        if !para.laid_out {
+          para.layout((1.0e9 : Float))
+        }
         let pm = path.measure()
         for g in para.placed_glyphs() {
           match g.image {
