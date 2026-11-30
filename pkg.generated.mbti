@@ -17,6 +17,14 @@ pub fn tessellate_fill_fan(Path, Matrix3, tolerance? : Float) -> (Array[Float], 
 
 pub fn tessellate_stroke(Path, Matrix3, Float, StrokeCap, StrokeJoin, Float, tolerance? : Float) -> Array[Float]
 
+pub let wgsl_vertices_frag : String
+
+pub let wgsl_vertices_push_bytes : Int32
+
+pub let wgsl_vertices_texture_slots : Int32
+
+pub let wgsl_vertices_vert : String
+
 // Errors
 
 // Types and methods
