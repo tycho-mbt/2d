@@ -1,5 +1,7 @@
 # `laplaceliu/tycho_2d`
 
+> Part of the [Tycho](https://github.com/tycho-mbt/tycho) graphics stack — mounted there as the `2d/` submodule.
+
 Skia / Impeller-inspired pure-MoonBit 2D vector, text, and compositing graphics engine built on `laplaceliu/tycho` and `laplaceliu/tycho_math`.
 
 ## Highlights
