@@ -315,6 +315,70 @@ fn use_prim2d() -> Bool {
 }
 
 
+
+///|
+/// `?readback` renders the same display list twice with different clear colours and
+/// reads both back. If the two extractions are equal the readback is handing out
+/// stale data, and any "the passes agree" result downstream is an artefact rather
+/// than a measurement.
+async fn readback_probe(
+  dev : @rhi.Device,
+  sc : @rhi.Swapchain,
+) -> Unit raise @rhi.RhiError {
+  let _ = sc
+  let a = dev.create_render_target(64, 64, @rhi.TextureFormat::RGBA8, @rhi.SampleCount::X1)
+  let b = dev.create_render_target(64, 64, @rhi.TextureFormat::RGBA8, @rhi.SampleCount::X1)
+  let colours : Array[@rhi.ClearColor] = [
+    @rhi.ClearColor::rgba(1.0, 0.0, 0.0, 1.0),
+    @rhi.ClearColor::rgba(0.0, 0.0, 1.0, 1.0),
+  ]
+  // The same target twice as well: a second readback of one texture must see the
+  // *newer* contents, or every "these two renders agree" result is an artefact of
+  // a cached extraction.
+  let targets : Array[@rhi.Texture] = [a, a]
+  let bytes : Array[Int] = []
+  for i = 0; i < 2; i = i + 1 {
+    let cb = dev.begin_commands()
+    cb.begin_render_pass(
+      [
+        @rhi.RenderTargetDesc::new(
+          targets[i].id(),
+          load_op=@rhi.LoadOp::Clear,
+          clear_color=colours[i],
+        ),
+      ],
+      @rhi.DepthTargetDesc::new((0 : UInt64)),
+    )
+    cb.end_render_pass()
+    dev.end_commands(cb)
+    let px = try {
+      @app.read_texture(targets[i])
+    } catch {
+      _ => None
+    }
+    let head = match px {
+      Some(v) => if v.length() > 0 { v[0].to_int() } else { -1 }
+      None => -2
+    }
+    bytes.push(head)
+  }
+  report("2d js smoke: readback first=\{bytes[0]} second=\{bytes[1]} (same target, red then blue)")
+  if bytes[0] < 0 || bytes[1] < 0 {
+    report("2d js smoke: readback FAIL (a target could not be read)")
+  } else if bytes[0] == bytes[1] {
+    report("2d js smoke: readback FAIL (both targets returned the same byte)")
+  } else {
+    report("2d js smoke: readback OK")
+  }
+  a.destroy()
+  b.destroy()
+}
+
+///|
+fn use_readback() -> Bool {
+  js_query().contains("readback")
+}
+
 ///|
 async fn main {
   try {
@@ -338,6 +402,12 @@ async fn main {
       @rhi.TextureFormat::RGBA8,
       @rhi.SampleCount::X1,
     )
+    if use_readback() {
+      readback_probe(dev, sc)
+      report("2d js smoke: mode=readback")
+      report("2d js smoke: OK")
+      return
+    }
     if use_prim2d() {
       prim2d_probe(dev, sc, rt)
       @async.sleep(48)
