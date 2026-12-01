@@ -26,6 +26,8 @@ pub let wgsl_blur_push_bytes : Int32
 
 pub let wgsl_blur_sampler_base : Int32
 
+pub let wgsl_blur_storage_base : Int32
+
 pub let wgsl_blur_texture_base : Int32
 
 pub let wgsl_blur_texture_slots : Int32
@@ -40,11 +42,45 @@ pub let wgsl_path_cover_push_bytes : Int32
 
 pub let wgsl_path_cover_sampler_base : Int32
 
+pub let wgsl_path_cover_storage_base : Int32
+
 pub let wgsl_path_cover_texture_base : Int32
 
 pub let wgsl_path_cover_texture_slots : Int32
 
 pub let wgsl_path_cover_vert : String
+
+pub let wgsl_path_stencil_frag : String
+
+pub let wgsl_path_stencil_push_binding : Int32
+
+pub let wgsl_path_stencil_push_bytes : Int32
+
+pub let wgsl_path_stencil_sampler_base : Int32
+
+pub let wgsl_path_stencil_storage_base : Int32
+
+pub let wgsl_path_stencil_texture_base : Int32
+
+pub let wgsl_path_stencil_texture_slots : Int32
+
+pub let wgsl_path_stencil_vert : String
+
+pub let wgsl_prim2d_frag : String
+
+pub let wgsl_prim2d_push_binding : Int32
+
+pub let wgsl_prim2d_push_bytes : Int32
+
+pub let wgsl_prim2d_sampler_base : Int32
+
+pub let wgsl_prim2d_storage_base : Int32
+
+pub let wgsl_prim2d_texture_base : Int32
+
+pub let wgsl_prim2d_texture_slots : Int32
+
+pub let wgsl_prim2d_vert : String
 
 pub let wgsl_vertices_frag : String
 
@@ -53,6 +89,8 @@ pub let wgsl_vertices_push_binding : Int32
 pub let wgsl_vertices_push_bytes : Int32
 
 pub let wgsl_vertices_sampler_base : Int32
+
+pub let wgsl_vertices_storage_base : Int32
 
 pub let wgsl_vertices_texture_base : Int32
 

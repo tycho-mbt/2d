@@ -260,21 +260,27 @@ fn make_rhi_stencil_pipeline(
   bindless_heap? : @rhi.BindlessHeap,
   color_format? : @rhi.TextureFormat = @rhi.TextureFormat::RGBA8,
   blend_state? : @rhi.BlendState,
+  wgsl_vert? : String = "",
+  wgsl_frag? : String = "",
+  layout? : @rhi.BindingLayout,
 ) -> @rhi.Pipeline raise @rhi.RhiError {
+  let desc = @rhi.PipelineDesc::from_spirv(
+    vert,
+    frag,
+    blend_mode=blend_mode,
+    blend_state?=blend_state,
+    color_write~,
+    cull_mode=@rhi.CullMode::None,
+    samples~,
+    color_format=color_format,
+    depth_format=@rhi.TextureFormat::Depth24Stencil8,
+    stencil=stencil,
+    bindless_heap?=heap_id(bindless_heap),
+  )
+  // The stencil variants (test / invert / clear) all reuse one shader pair, so the
+  // WGSL choice is handed down from the caller rather than repeated per variant.
   dev.create_graphics_pipeline(
-    @rhi.PipelineDesc::from_spirv(
-      vert,
-      frag,
-      blend_mode=blend_mode,
-      blend_state?=blend_state,
-      color_write~,
-      cull_mode=@rhi.CullMode::None,
-      samples~,
-      color_format=color_format,
-      depth_format=@rhi.TextureFormat::Depth24Stencil8,
-      stencil=stencil,
-      bindless_heap?=heap_id(bindless_heap),
-    ),
+    prefer_wgsl(dev, desc, wgsl_vert, wgsl_frag, layout?=layout),
   )
 }
 
@@ -331,13 +337,19 @@ pub fn Renderer2D::new(
   let rt_pool = RenderTargetPool::new(dev)
 
   let prim_pipe = dev.create_graphics_pipeline(
-    @rhi.PipelineDesc::from_spirv(
-      spv_prim2d_vert,
-      spv_prim2d_frag,
-      blend_mode=@rhi.BlendMode::Premultiplied,
-      cull_mode=@rhi.CullMode::None,
-      color_format=@rhi.TextureFormat::RGBA8,
-      depth_format=@rhi.TextureFormat::Depth24Stencil8,
+    prefer_wgsl(
+      dev,
+          @rhi.PipelineDesc::from_spirv(
+            spv_prim2d_vert,
+            spv_prim2d_frag,
+            blend_mode=@rhi.BlendMode::Premultiplied,
+            cull_mode=@rhi.CullMode::None,
+            color_format=@rhi.TextureFormat::RGBA8,
+            depth_format=@rhi.TextureFormat::Depth24Stencil8,
+          ),
+      wgsl_prim2d_vert,
+      wgsl_prim2d_frag,
+      layout=prim2d_layout(),
     ),
   )
   let st_test_clip = @rhi.StencilState::new(
@@ -354,6 +366,9 @@ pub fn Renderer2D::new(
     st_test_clip,
     true,
     @rhi.BlendMode::Premultiplied,
+    wgsl_vert=wgsl_prim2d_vert,
+    wgsl_frag=wgsl_prim2d_frag,
+    layout=prim2d_layout(),
   )
 
   let st_nz = @rhi.StencilState::new(
@@ -376,6 +391,9 @@ pub fn Renderer2D::new(
     st_nz,
     false,
     @rhi.BlendMode::Opaque,
+    wgsl_vert=wgsl_path_stencil_vert,
+    wgsl_frag=wgsl_path_stencil_frag,
+    layout=path_stencil_layout(),
   )
 
   let st_eo = @rhi.StencilState::new(
@@ -398,6 +416,9 @@ pub fn Renderer2D::new(
     st_eo,
     false,
     @rhi.BlendMode::Opaque,
+    wgsl_vert=wgsl_path_stencil_vert,
+    wgsl_frag=wgsl_path_stencil_frag,
+    layout=path_stencil_layout(),
   )
 
   let st_clip_wr = @rhi.StencilState::new(
@@ -420,6 +441,9 @@ pub fn Renderer2D::new(
     st_clip_wr,
     false,
     @rhi.BlendMode::Opaque,
+    wgsl_vert=wgsl_path_stencil_vert,
+    wgsl_frag=wgsl_path_stencil_frag,
+    layout=path_stencil_layout(),
   )
   let st_clip_clr = @rhi.StencilState::new(
     front=@rhi.StencilFaceState::new(
@@ -441,6 +465,9 @@ pub fn Renderer2D::new(
     st_clip_clr,
     false,
     @rhi.BlendMode::Opaque,
+    wgsl_vert=wgsl_path_stencil_vert,
+    wgsl_frag=wgsl_path_stencil_frag,
+    layout=path_stencil_layout(),
   )
 
   let st_cover = @rhi.StencilState::new(
@@ -467,6 +494,9 @@ pub fn Renderer2D::new(
     st_cover,
     true,
     @rhi.BlendMode::Premultiplied,
+    wgsl_vert=wgsl_path_cover_vert,
+    wgsl_frag=wgsl_path_cover_frag,
+    layout=path_cover_layout(),
   )
 
   // When bit 0x80 is active, pass where stencil > 128 (meaning bit 0x80 set AND lower 7 bits != 0),
@@ -495,16 +525,25 @@ pub fn Renderer2D::new(
     st_cover_clip,
     true,
     @rhi.BlendMode::Premultiplied,
+    wgsl_vert=wgsl_path_cover_vert,
+    wgsl_frag=wgsl_path_cover_frag,
+    layout=path_cover_layout(),
   )
 
   let stroke_pipe = dev.create_graphics_pipeline(
-    @rhi.PipelineDesc::from_spirv(
-      spv_path_cover_vert,
-      spv_path_cover_frag,
-      blend_mode=@rhi.BlendMode::Premultiplied,
-      cull_mode=@rhi.CullMode::None,
-      color_format=@rhi.TextureFormat::RGBA8,
-      depth_format=@rhi.TextureFormat::Depth24Stencil8,
+    prefer_wgsl(
+      dev,
+          @rhi.PipelineDesc::from_spirv(
+            spv_path_cover_vert,
+            spv_path_cover_frag,
+            blend_mode=@rhi.BlendMode::Premultiplied,
+            cull_mode=@rhi.CullMode::None,
+            color_format=@rhi.TextureFormat::RGBA8,
+            depth_format=@rhi.TextureFormat::Depth24Stencil8,
+          ),
+      wgsl_path_cover_vert,
+      wgsl_path_cover_frag,
+      layout=path_cover_layout(),
     ),
   )
   let stroke_clip_pipe = make_rhi_stencil_pipeline(
@@ -514,55 +553,88 @@ pub fn Renderer2D::new(
     st_test_clip,
     true,
     @rhi.BlendMode::Premultiplied,
+    wgsl_vert=wgsl_path_cover_vert,
+    wgsl_frag=wgsl_path_cover_frag,
+    layout=path_cover_layout(),
   )
 
   let composite_ds_pipe = dev.create_graphics_pipeline(
-    @rhi.PipelineDesc::from_spirv(
-      spv_blur_vert,
-      spv_blur_frag,
-      blend_mode=@rhi.BlendMode::Premultiplied,
-      cull_mode=@rhi.CullMode::None,
-      color_format=@rhi.TextureFormat::RGBA8,
-      depth_format=@rhi.TextureFormat::Depth24Stencil8,
+    prefer_wgsl(
+      dev,
+          @rhi.PipelineDesc::from_spirv(
+            spv_blur_vert,
+            spv_blur_frag,
+            blend_mode=@rhi.BlendMode::Premultiplied,
+            cull_mode=@rhi.CullMode::None,
+            color_format=@rhi.TextureFormat::RGBA8,
+            depth_format=@rhi.TextureFormat::Depth24Stencil8,
+          ),
+      wgsl_blur_vert,
+      wgsl_blur_frag,
+      layout=blur_layout(),
     ),
   )
   let composite_ds_dstin_pipe = dev.create_graphics_pipeline(
-    @rhi.PipelineDesc::from_spirv(
-      spv_blur_vert,
-      spv_blur_frag,
-      blend_mode=@rhi.BlendMode::DstIn,
-      cull_mode=@rhi.CullMode::None,
-      color_format=@rhi.TextureFormat::RGBA8,
-      depth_format=@rhi.TextureFormat::Depth24Stencil8,
+    prefer_wgsl(
+      dev,
+          @rhi.PipelineDesc::from_spirv(
+            spv_blur_vert,
+            spv_blur_frag,
+            blend_mode=@rhi.BlendMode::DstIn,
+            cull_mode=@rhi.CullMode::None,
+            color_format=@rhi.TextureFormat::RGBA8,
+            depth_format=@rhi.TextureFormat::Depth24Stencil8,
+          ),
+      wgsl_blur_vert,
+      wgsl_blur_frag,
+      layout=blur_layout(),
     ),
   )
   let composite_ds_srcin_pipe = dev.create_graphics_pipeline(
-    @rhi.PipelineDesc::from_spirv(
-      spv_blur_vert,
-      spv_blur_frag,
-      blend_mode=@rhi.BlendMode::SrcIn,
-      cull_mode=@rhi.CullMode::None,
-      color_format=@rhi.TextureFormat::RGBA8,
-      depth_format=@rhi.TextureFormat::Depth24Stencil8,
+    prefer_wgsl(
+      dev,
+          @rhi.PipelineDesc::from_spirv(
+            spv_blur_vert,
+            spv_blur_frag,
+            blend_mode=@rhi.BlendMode::SrcIn,
+            cull_mode=@rhi.CullMode::None,
+            color_format=@rhi.TextureFormat::RGBA8,
+            depth_format=@rhi.TextureFormat::Depth24Stencil8,
+          ),
+      wgsl_blur_vert,
+      wgsl_blur_frag,
+      layout=blur_layout(),
     ),
   )
   let composite_ds_mul_pipe = dev.create_graphics_pipeline(
-    @rhi.PipelineDesc::from_spirv(
-      spv_blur_vert,
-      spv_blur_frag,
-      blend_mode=@rhi.BlendMode::Multiply,
-      cull_mode=@rhi.CullMode::None,
-      color_format=@rhi.TextureFormat::RGBA8,
-      depth_format=@rhi.TextureFormat::Depth24Stencil8,
+    prefer_wgsl(
+      dev,
+          @rhi.PipelineDesc::from_spirv(
+            spv_blur_vert,
+            spv_blur_frag,
+            blend_mode=@rhi.BlendMode::Multiply,
+            cull_mode=@rhi.CullMode::None,
+            color_format=@rhi.TextureFormat::RGBA8,
+            depth_format=@rhi.TextureFormat::Depth24Stencil8,
+          ),
+      wgsl_blur_vert,
+      wgsl_blur_frag,
+      layout=blur_layout(),
     ),
   )
   let blur_pipe = dev.create_graphics_pipeline(
-    @rhi.PipelineDesc::from_spirv(
-      spv_blur_vert,
-      spv_blur_frag,
-      blend_mode=@rhi.BlendMode::Opaque,
-      cull_mode=@rhi.CullMode::None,
-      color_format=@rhi.TextureFormat::RGBA8,
+    prefer_wgsl(
+      dev,
+          @rhi.PipelineDesc::from_spirv(
+            spv_blur_vert,
+            spv_blur_frag,
+            blend_mode=@rhi.BlendMode::Opaque,
+            cull_mode=@rhi.CullMode::None,
+            color_format=@rhi.TextureFormat::RGBA8,
+          ),
+      wgsl_blur_vert,
+      wgsl_blur_frag,
+      layout=blur_layout(),
     ),
   )
   let msaa_supported = dev.capabilities().max_framebuffer_samples >= 4
@@ -577,6 +649,9 @@ pub fn Renderer2D::new(
           false,
           @rhi.BlendMode::Opaque,
           samples=@rhi.SampleCount::X4,
+          wgsl_vert=wgsl_path_stencil_vert,
+          wgsl_frag=wgsl_path_stencil_frag,
+          layout=path_stencil_layout(),
         ),
       ),
       Some(
@@ -588,6 +663,9 @@ pub fn Renderer2D::new(
           false,
           @rhi.BlendMode::Opaque,
           samples=@rhi.SampleCount::X4,
+          wgsl_vert=wgsl_path_stencil_vert,
+          wgsl_frag=wgsl_path_stencil_frag,
+          layout=path_stencil_layout(),
         ),
       ),
       Some(
@@ -599,18 +677,27 @@ pub fn Renderer2D::new(
           true,
           @rhi.BlendMode::Premultiplied,
           samples=@rhi.SampleCount::X4,
+          wgsl_vert=wgsl_path_cover_vert,
+          wgsl_frag=wgsl_path_cover_frag,
+          layout=path_cover_layout(),
         ),
       ),
       Some(
         dev.create_graphics_pipeline(
-          @rhi.PipelineDesc::from_spirv(
-            spv_path_cover_vert,
-            spv_path_cover_frag,
-            blend_mode=@rhi.BlendMode::Premultiplied,
-            cull_mode=@rhi.CullMode::None,
-            samples=@rhi.SampleCount::X4,
-            color_format=@rhi.TextureFormat::RGBA8,
-            depth_format=@rhi.TextureFormat::Depth24Stencil8,
+          prefer_wgsl(
+            dev,
+                      @rhi.PipelineDesc::from_spirv(
+                        spv_path_cover_vert,
+                        spv_path_cover_frag,
+                        blend_mode=@rhi.BlendMode::Premultiplied,
+                        cull_mode=@rhi.CullMode::None,
+                        samples=@rhi.SampleCount::X4,
+                        color_format=@rhi.TextureFormat::RGBA8,
+                        depth_format=@rhi.TextureFormat::Depth24Stencil8,
+                      ),
+            wgsl_path_cover_vert,
+            wgsl_path_cover_frag,
+            layout=path_cover_layout(),
           ),
         ),
       ),
@@ -1315,6 +1402,14 @@ fn Renderer2D::prim_pipe_for(
     None => {
       let heap = if use_bindless { self.bindless_heap } else { None }
       let frag = if use_bindless { spv_prim2d_bindless_frag } else { spv_prim2d_frag }
+      // Bindless is a native-only shape: WebGPU has no unbounded descriptor array,
+      // so there is no WGSL for `prim2d_bindless.frag` and none can exist. Passing
+      // empty sources leaves the SPIR-V in place, and the js backend rejects it by
+      // magic number -- but a js device never reports bindless support, so that
+      // branch is unreachable there rather than merely unlikely.
+      let wgsl_vert = if use_bindless { "" } else { wgsl_prim2d_vert }
+      let wgsl_frag = if use_bindless { "" } else { wgsl_prim2d_frag }
+      let wgsl_layout = if use_bindless { None } else { Some(prim2d_layout()) }
       let pipe = if has_clip {
         make_rhi_stencil_pipeline(
           self.dev,
@@ -1326,18 +1421,27 @@ fn Renderer2D::prim_pipe_for(
           bindless_heap?=heap,
           color_format=self.cur_color_format,
           blend_state?=blend.to_blend_state(),
+          wgsl_vert~,
+          wgsl_frag~,
+          layout?=wgsl_layout,
         )
       } else {
         self.dev.create_graphics_pipeline(
-          @rhi.PipelineDesc::from_spirv(
-            spv_prim2d_vert,
-            frag,
-            blend_mode=blend.to_rhi(),
-            blend_state?=blend.to_blend_state(),
-            cull_mode=@rhi.CullMode::None,
-            color_format=self.cur_color_format,
-            depth_format=@rhi.TextureFormat::Depth24Stencil8,
-            bindless_heap?=heap_id(heap),
+          prefer_wgsl(
+            self.dev,
+            @rhi.PipelineDesc::from_spirv(
+              spv_prim2d_vert,
+              frag,
+              blend_mode=blend.to_rhi(),
+              blend_state?=blend.to_blend_state(),
+              cull_mode=@rhi.CullMode::None,
+              color_format=self.cur_color_format,
+              depth_format=@rhi.TextureFormat::Depth24Stencil8,
+              bindless_heap?=heap_id(heap),
+            ),
+            wgsl_vert,
+            wgsl_frag,
+            layout?=wgsl_layout,
           ),
         )
       }
@@ -2457,6 +2561,7 @@ fn Renderer2D::vert_pipe_for(
           ),
           wgsl_vertices_vert,
           wgsl_vertices_frag,
+          layout=vertices_layout(),
         ),
       )
       self.vert_pipes[idx] = Some(pipe)
@@ -4461,13 +4566,19 @@ fn Renderer2D::present_pipeline(
       None => ()
     }
     let np = self.dev.create_graphics_pipeline(
-      @rhi.PipelineDesc::from_spirv(
-        spv_blur_vert,
-        spv_blur_frag,
-        blend_mode=@rhi.BlendMode::Premultiplied,
-        cull_mode=@rhi.CullMode::None,
-        color_format=fmt,
-        depth_format?=ds_opt,
+      prefer_wgsl(
+        self.dev,
+              @rhi.PipelineDesc::from_spirv(
+                spv_blur_vert,
+                spv_blur_frag,
+                blend_mode=@rhi.BlendMode::Premultiplied,
+                cull_mode=@rhi.CullMode::None,
+                color_format=fmt,
+                depth_format?=ds_opt,
+              ),
+        wgsl_blur_vert,
+        wgsl_blur_frag,
+        layout=blur_layout(),
       ),
     )
     self.present_sc_blend_pipe = Some(np)
@@ -4485,13 +4596,19 @@ fn Renderer2D::present_pipeline(
       None => ()
     }
     let np = self.dev.create_graphics_pipeline(
-      @rhi.PipelineDesc::from_spirv(
-        spv_blur_vert,
-        spv_blur_frag,
-        blend_mode=@rhi.BlendMode::Opaque,
-        cull_mode=@rhi.CullMode::None,
-        color_format=fmt,
-        depth_format?=ds_opt,
+      prefer_wgsl(
+        self.dev,
+              @rhi.PipelineDesc::from_spirv(
+                spv_blur_vert,
+                spv_blur_frag,
+                blend_mode=@rhi.BlendMode::Opaque,
+                cull_mode=@rhi.CullMode::None,
+                color_format=fmt,
+                depth_format?=ds_opt,
+              ),
+        wgsl_blur_vert,
+        wgsl_blur_frag,
+        layout=blur_layout(),
       ),
     )
     self.present_sc_pipe = Some(np)
