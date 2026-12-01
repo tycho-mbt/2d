@@ -212,16 +212,18 @@ async fn prim2d_probe(
   // `?vs` keeps the renderer's vertex shader and swaps in a constant fragment, so
   // a magenta rect means the vertex stage is fine and the fragment stage is what
   // produces nothing.
-  let frag_wgsl = if js_query().contains("vs") {
-    RAW_FRAG
-  } else {
-    @g2d.wgsl_prim2d_frag
-  }
+  // `?prim2d` drives the renderer's own shaders and layout with one hand-built
+  // instance. A blank frame from here and a filled one from `?raw` is what once
+  // separated "the backend cannot draw" from "the renderer fills something
+  // wrong" -- the answer (in ADR-005 7.7) is the latter's opposite: the renderer
+  // was right and this probe's instance carried a UV rect into an empty atlas.
+  let frag_wgsl = @g2d.wgsl_prim2d_frag
+  let vert_wgsl = @g2d.wgsl_prim2d_vert
   let desc = @rhi.PipelineDesc::new(
-    js_wgsl_words(@g2d.wgsl_prim2d_vert),
+    js_wgsl_words(vert_wgsl),
     js_wgsl_words(frag_wgsl),
     vert_entry="main",
-    frag_entry=if js_query().contains("vs") { "fs_main" } else { "main" },
+    frag_entry="main",
     texture_slots=3,
     storage_slots=2,
     push_constant_size=64,
@@ -255,13 +257,17 @@ async fn prim2d_probe(
   prims[19] = 1.0
   prims[24] = 1.0
   prims[25] = 0.0
-  prims[28] = 1.0
+  prims[28] = 0.0
+  prims[29] = 1.0
   let prim_buf = dev.create_buffer_usage(192, @rhi.BufferUsage::storage(), @rhi.MemoryLocation::CpuToGpu)
   prim_buf.upload_floats(prims, 0, -1)
   // One GradientStop is 32 B (two vec4); the shader's binding minimum is that.
   let grad_buf = dev.create_buffer_usage(32, @rhi.BufferUsage::storage(), @rhi.MemoryLocation::CpuToGpu)
   grad_buf.upload_floats(FixedArray::make(8, 0.0), 0, -1)
   let atlas = dev.create_render_target(1, 1, @rhi.TextureFormat::RGBA8, @rhi.SampleCount::X1)
+  // kind 0 multiplies the fill by the colour atlas when the instance carries a UV
+  // rect, so the atlas has to hold white or the fill comes out multiplied by zero.
+  atlas.upload_subregion(0, 0, 1, 1, b"\xff\xff\xff\xff", 0, 0)
   let sampler = dev.create_sampler_desc(@rhi.SamplerDesc::new())
   for i = 0; i < 2; i = i + 1 {
     let cb = sc.begin_frame_commands()
@@ -276,8 +282,11 @@ async fn prim2d_probe(
       @rhi.DepthTargetDesc::new(depth.id(), clear_depth=1.0),
     )
     cb.bind_pipeline(pipe)
+    // Bind exactly what this rung's shaders declare: `layout: "auto"` derives the
+    // group layout from the shader, so an extra entry invalidates the whole bind
+    // group and every result becomes "black" for the wrong reason.
     cb.bind_storage(pipe, 0, prim_buf, 0, 192)
-    if !js_query().contains("vs") {
+    {
       cb.bind_storage(pipe, 1, grad_buf, 0, 32)
       cb.bind_texture(pipe, 0, atlas, sampler)
       cb.bind_texture(pipe, 1, atlas, sampler)
@@ -304,6 +313,7 @@ async fn prim2d_probe(
 fn use_prim2d() -> Bool {
   js_query().contains("prim2d")
 }
+
 
 ///|
 async fn main {
