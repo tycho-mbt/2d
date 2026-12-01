@@ -1,8 +1,13 @@
 import {
-  "laplaceliu/tycho" @tycho,
+  "laplaceliu/tycho/rhi" @rhi,
   "laplaceliu/tycho/pool" @pool,
   "laplaceliu/tycho_math" @tmath,
   "laplaceliu/tycho_image" @image,
 }
 
 warnings = "-29"
+
+options(overrides: [
+  "laplaceliu/tycho/rhi/backend/native",
+  "laplaceliu/tycho/plat/backend/native",
+])

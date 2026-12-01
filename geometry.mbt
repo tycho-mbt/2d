@@ -524,7 +524,7 @@ pub fn Color::to_premul(self : Color) -> (Float, Float, Float, Float) {
 }
 
 ///|
-pub fn Color::to_clear_color(self : Color) -> @tycho.ClearColor {
+pub fn Color::to_clear_color(self : Color) -> @rhi.ClearColor {
   let (pr, pg, pb, pa) = self.to_premul()
-  @tycho.ClearColor::rgba(pr, pg, pb, pa)
+  @rhi.ClearColor::rgba(pr, pg, pb, pa)
 }

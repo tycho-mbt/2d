@@ -1783,13 +1783,13 @@ pub struct GlyphCache {
 
 ///|
 pub fn GlyphCache::new(
-  dev : @tycho.Device,
+  dev : @rhi.Device,
   width? : Int = 4096,
   height? : Int = 4096,
-) -> GlyphCache raise @tycho.RhiError {
+) -> GlyphCache raise @rhi.RhiError {
   {
-    atlas: DynamicAtlas::new(dev, width, height, @tycho.TextureFormat::R8),
-    msdf_atlas: DynamicAtlas::new(dev, 2048, 2048, @tycho.TextureFormat::RGBA8),
+    atlas: DynamicAtlas::new(dev, width, height, @rhi.TextureFormat::R8),
+    msdf_atlas: DynamicAtlas::new(dev, 2048, 2048, @rhi.TextureFormat::RGBA8),
     entries: {},
     bitmaps: {},
     atlas_reset_count: 0,
@@ -1817,7 +1817,7 @@ pub fn GlyphCache::begin_frame(self : GlyphCache, frame : Int) -> Unit {
 // Reclaim a full atlas without dropping every glyph: keep glyphs used in the
 // current or previous frame, reset the packer, and re-upload those survivors
 // from their retained CPU bitmaps.
-fn GlyphCache::compact(self : GlyphCache) -> Unit raise @tycho.RhiError {
+fn GlyphCache::compact(self : GlyphCache) -> Unit raise @rhi.RhiError {
   self.atlas_reset_count = self.atlas_reset_count + 1
   self.generation = self.generation + 1
   self.atlas.reset()
@@ -1902,7 +1902,7 @@ pub fn GlyphCache::get_or_rasterize(
   font : FontFace,
   cp : Int,
   size_px : Float,
-) -> GlyphEntry raise @tycho.RhiError {
+) -> GlyphEntry raise @rhi.RhiError {
   self.get_or_rasterize_impl(font, cp, -1, size_px, false, false)
 }
 
@@ -1913,7 +1913,7 @@ pub fn GlyphCache::get_or_rasterize_gid(
   gid : Int,
   cp : Int,
   size_px : Float,
-) -> GlyphEntry raise @tycho.RhiError {
+) -> GlyphEntry raise @rhi.RhiError {
   self.get_or_rasterize_impl(font, cp, gid, size_px, false, false)
 }
 
@@ -1926,7 +1926,7 @@ pub fn GlyphCache::get_or_rasterize_styled(
   size_px : Float,
   bold : Bool,
   italic : Bool,
-) -> GlyphEntry raise @tycho.RhiError {
+) -> GlyphEntry raise @rhi.RhiError {
   self.get_or_rasterize_impl(font, cp, gid, size_px, bold, italic)
 }
 
@@ -1964,7 +1964,7 @@ fn GlyphCache::alloc_glyph(
   gh : Int,
   pixels : Bytes,
   pad : Int,
-) -> (Int, Int, Int, Int)? raise @tycho.RhiError {
+) -> (Int, Int, Int, Int)? raise @rhi.RhiError {
   if msdf {
     let first = self.msdf_atlas.alloc_and_upload_padded(
       gw,
@@ -2017,7 +2017,7 @@ fn GlyphCache::get_or_rasterize_impl(
   size_px : Float,
   bold : Bool,
   italic : Bool,
-) -> GlyphEntry raise @tycho.RhiError {
+) -> GlyphEntry raise @rhi.RhiError {
   // Quantize the requested size to 1/4 px. This keeps animated/zoomed text from
   // re-rasterizing on every integer step while staying small enough to be
   // visually smooth.
@@ -2186,7 +2186,7 @@ pub fn GlyphCache::alloc_coverage(
   w : Int,
   h : Int,
   pixels : Bytes,
-) -> (Float, Float, Float, Float)? raise @tycho.RhiError {
+) -> (Float, Float, Float, Float)? raise @rhi.RhiError {
   if w <= 0 || h <= 0 || w + 2 > self.atlas.width || h + 2 > self.atlas.height {
     return None
   }

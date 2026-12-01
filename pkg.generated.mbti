@@ -2,8 +2,9 @@
 package "laplaceliu/tycho_2d"
 
 import {
-  "laplaceliu/tycho",
   "laplaceliu/tycho/pool",
+  "laplaceliu/tycho/rhi",
+  "laplaceliu/tycho/rhi/types",
   "laplaceliu/tycho_math",
   "moonbitlang/core/debug",
 }
@@ -48,8 +49,8 @@ pub(all) enum BlendMode2D {
   Lighten
   Clear
 }
-pub fn BlendMode2D::to_blend_state(Self) -> @tycho.BlendState?
-pub fn BlendMode2D::to_rhi(Self) -> @tycho.BlendMode
+pub fn BlendMode2D::to_blend_state(Self) -> @types.BlendState?
+pub fn BlendMode2D::to_rhi(Self) -> @types.BlendMode
 
 pub(all) struct BoxShadow {
   dx : Float
@@ -121,7 +122,7 @@ pub fn Color::from_rgba8(Int32, Int32, Int32, a? : Int32) -> Self
 pub fn Color::lerp(Self, Self, Float) -> Self
 pub fn Color::rgb(Float, Float, Float) -> Self
 pub fn Color::rgba(Float, Float, Float, Float) -> Self
-pub fn Color::to_clear_color(Self) -> @tycho.ClearColor
+pub fn Color::to_clear_color(Self) -> @types.ClearColor
 pub fn Color::to_premul(Self) -> (Float, Float, Float, Float)
 pub fn Color::transparent() -> Self
 pub fn Color::white() -> Self
@@ -189,18 +190,18 @@ pub(all) enum DrawOp {
 }
 
 pub struct DynamicAtlas {
-  texture : @tycho.Texture
+  texture : @rhi.Texture
   width : Int32
   height : Int32
   packer : SkylinePacker
   // private fields
 }
-pub fn DynamicAtlas::alloc_and_upload(Self, Int32, Int32, Bytes, padding? : Int32) -> (Int32, Int32)? raise @tycho.RhiError
-pub fn DynamicAtlas::alloc_and_upload_padded(Self, Int32, Int32, Bytes, padding? : Int32) -> (Int32, Int32, Int32, Int32)? raise @tycho.RhiError
+pub fn DynamicAtlas::alloc_and_upload(Self, Int32, Int32, Bytes, padding? : Int32) -> (Int32, Int32)? raise @rhi.RhiError
+pub fn DynamicAtlas::alloc_and_upload_padded(Self, Int32, Int32, Bytes, padding? : Int32) -> (Int32, Int32, Int32, Int32)? raise @rhi.RhiError
 pub fn DynamicAtlas::destroy(Self) -> Unit
-pub fn DynamicAtlas::flush_uploads(Self) -> Unit raise @tycho.RhiError
+pub fn DynamicAtlas::flush_uploads(Self) -> Unit raise @rhi.RhiError
 pub fn DynamicAtlas::generation(Self) -> Int32
-pub fn DynamicAtlas::new(@tycho.Device, Int32, Int32, @tycho.TextureFormat) -> Self raise @tycho.RhiError
+pub fn DynamicAtlas::new(@rhi.Device, Int32, Int32, @types.TextureFormat) -> Self raise @rhi.RhiError
 pub fn DynamicAtlas::reset(Self) -> Unit
 pub fn DynamicAtlas::uv_rect(Self, Int32, Int32, Int32, Int32) -> (Float, Float, Float, Float)
 
@@ -261,7 +262,7 @@ pub struct GlyphCache {
   msdf_atlas : DynamicAtlas
   // private fields
 }
-pub fn GlyphCache::alloc_coverage(Self, Int32, Int32, Bytes) -> (Float, Float, Float, Float)? raise @tycho.RhiError
+pub fn GlyphCache::alloc_coverage(Self, Int32, Int32, Bytes) -> (Float, Float, Float, Float)? raise @rhi.RhiError
 pub fn GlyphCache::atlas_overflow_count(Self) -> Int32
 pub fn GlyphCache::atlas_reset_count(Self) -> Int32
 pub fn GlyphCache::atlas_size(Self) -> (Int32, Int32)
@@ -269,11 +270,11 @@ pub fn GlyphCache::begin_frame(Self, Int32) -> Unit
 pub fn GlyphCache::destroy(Self) -> Unit
 pub fn GlyphCache::entry_count(Self) -> Int32
 pub fn GlyphCache::generation(Self) -> Int32
-pub fn GlyphCache::get_or_rasterize(Self, FontFace, Int32, Float) -> GlyphEntry raise @tycho.RhiError
-pub fn GlyphCache::get_or_rasterize_gid(Self, FontFace, Int32, Int32, Float) -> GlyphEntry raise @tycho.RhiError
-pub fn GlyphCache::get_or_rasterize_styled(Self, FontFace, Int32, Int32, Float, Bool, Bool) -> GlyphEntry raise @tycho.RhiError
+pub fn GlyphCache::get_or_rasterize(Self, FontFace, Int32, Float) -> GlyphEntry raise @rhi.RhiError
+pub fn GlyphCache::get_or_rasterize_gid(Self, FontFace, Int32, Int32, Float) -> GlyphEntry raise @rhi.RhiError
+pub fn GlyphCache::get_or_rasterize_styled(Self, FontFace, Int32, Int32, Float, Bool, Bool) -> GlyphEntry raise @rhi.RhiError
 pub fn GlyphCache::msdf_count(Self) -> Int32
-pub fn GlyphCache::new(@tycho.Device, width? : Int32, height? : Int32) -> Self raise @tycho.RhiError
+pub fn GlyphCache::new(@rhi.Device, width? : Int32, height? : Int32) -> Self raise @rhi.RhiError
 pub fn GlyphCache::sdf_count(Self) -> Int32
 pub fn GlyphCache::set_msdf_enabled(Self, Bool) -> Unit
 pub fn GlyphCache::set_msdf_min_size(Self, Float) -> Unit
@@ -304,13 +305,13 @@ pub(all) struct Image2D {
   width : Int32
   height : Int32
   pixels : Bytes
-  texture : @tycho.Texture?
+  texture : @rhi.Texture?
   srgb : Bool
   premultiplied : Bool
   // private fields
 }
 pub fn Image2D::from_bytes(Int32, Int32, Bytes, srgb? : Bool, premultiplied? : Bool) -> Self
-pub fn Image2D::from_texture(@tycho.Texture) -> Self
+pub fn Image2D::from_texture(@rhi.Texture) -> Self
 pub fn Image2D::id(Self) -> Int32
 
 pub(all) enum ImageFilter {
@@ -566,12 +567,12 @@ pub struct Renderer2D {
 }
 pub fn Renderer2D::dedicated_image_count(Self) -> Int32
 pub fn Renderer2D::destroy(Self) -> Unit
-pub fn Renderer2D::new(@tycho.Device, max_prims_per_frame? : Int32, max_stops_per_frame? : Int32, max_path_verts_per_frame? : Int32) -> Self raise @tycho.RhiError
+pub fn Renderer2D::new(@rhi.Device, max_prims_per_frame? : Int32, max_stops_per_frame? : Int32, max_path_verts_per_frame? : Int32) -> Self raise @rhi.RhiError
 pub fn Renderer2D::path_batch_count(Self) -> Int32
 pub fn Renderer2D::prim_draw_count(Self) -> Int32
-pub fn Renderer2D::render_offscreen(Self, @tycho.Texture, DisplayList, clear_color? : Color, damage? : Rect, load_op? : @tycho.LoadOp) -> Unit raise @tycho.RhiError
-pub fn Renderer2D::render_swapchain(Self, @tycho.Swapchain, DisplayList, clear_color? : Color, dl_size? : (Int32, Int32), load_op? : @tycho.LoadOp) -> Unit raise @tycho.RhiError
-pub fn Renderer2D::render_swapchain_pass(Self, @tycho.CommandBuffer, @tycho.Swapchain, DisplayList, clear_color? : Color, load_op? : @tycho.LoadOp, dl_size? : (Int32, Int32)) -> Unit raise @tycho.RhiError
+pub fn Renderer2D::render_offscreen(Self, @rhi.Texture, DisplayList, clear_color? : Color, damage? : Rect, load_op? : @types.LoadOp) -> Unit raise @rhi.RhiError
+pub fn Renderer2D::render_swapchain(Self, @rhi.Swapchain, DisplayList, clear_color? : Color, dl_size? : (Int32, Int32), load_op? : @types.LoadOp) -> Unit raise @rhi.RhiError
+pub fn Renderer2D::render_swapchain_pass(Self, @rhi.CommandBuffer, @rhi.Swapchain, DisplayList, clear_color? : Color, load_op? : @types.LoadOp, dl_size? : (Int32, Int32)) -> Unit raise @rhi.RhiError
 pub fn Renderer2D::set_coverage_enabled(Self, Bool) -> Unit
 pub fn Renderer2D::set_msdf_enabled(Self, Bool) -> Unit
 pub fn Renderer2D::set_msdf_min_size(Self, Float) -> Unit
@@ -583,7 +584,7 @@ pub(all) enum Shader2D {
   LinearGradient(Point, Point, Array[GradientStop], TileMode)
   RadialGradient(Point, Float, Array[GradientStop], TileMode)
   SweepGradient(Point, Float, Float, Array[GradientStop], TileMode)
-  ImagePattern(Image2D, Matrix3, @tycho.Filter, TileMode, TileMode)
+  ImagePattern(Image2D, Matrix3, @types.Filter, TileMode, TileMode)
 }
 
 #derive(Eq, @debug.Debug)

@@ -80,7 +80,7 @@ test "canvas records ImagePattern, ColorMatrix, DropShadow, and ClipOp::Differen
       Shader2D::ImagePattern(
         img,
         Matrix3::identity(),
-        @tycho.Filter::Linear,
+        @rhi.Filter::Linear,
         TileMode::Repeat,
         TileMode::Mirror,
       ),

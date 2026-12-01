@@ -137,7 +137,7 @@ pub fn SkylinePacker::alloc(self : SkylinePacker, w : Int, h : Int) -> (Int, Int
 
 ///|
 pub struct DynamicAtlas {
-  texture : @tycho.Texture
+  texture : @rhi.Texture
   width : Int
   height : Int
   packer : SkylinePacker
@@ -150,13 +150,13 @@ pub struct DynamicAtlas {
 
 ///|
 pub fn DynamicAtlas::new(
-  dev : @tycho.Device,
+  dev : @rhi.Device,
   width : Int,
   height : Int,
-  format : @tycho.TextureFormat,
-) -> DynamicAtlas raise @tycho.RhiError {
+  format : @rhi.TextureFormat,
+) -> DynamicAtlas raise @rhi.RhiError {
   let bpp = match format {
-    @tycho.TextureFormat::R8 => 1
+    @rhi.TextureFormat::R8 => 1
     _ => 4
   }
   let init_pixels = Bytes::makei(width * height * bpp, fn(_i) { (0 : Byte) })
@@ -177,7 +177,7 @@ pub fn DynamicAtlas::generation(self : DynamicAtlas) -> Int {
 }
 
 ///|
-pub fn DynamicAtlas::flush_uploads(self : DynamicAtlas) -> Unit raise @tycho.RhiError {
+pub fn DynamicAtlas::flush_uploads(self : DynamicAtlas) -> Unit raise @rhi.RhiError {
   if self.pending.length() == 0 {
     return
   }
@@ -192,7 +192,7 @@ pub fn DynamicAtlas::alloc_and_upload(
   h : Int,
   pixels : Bytes,
   padding? : Int = 1,
-) -> (Int, Int)? raise @tycho.RhiError {
+) -> (Int, Int)? raise @rhi.RhiError {
   let pw = w + padding * 2
   let ph = h + padding * 2
   match self.packer.alloc(pw, ph) {
@@ -219,7 +219,7 @@ pub fn DynamicAtlas::alloc_and_upload_padded(
   h : Int,
   pixels : Bytes,
   padding? : Int = 1,
-) -> (Int, Int, Int, Int)? raise @tycho.RhiError {
+) -> (Int, Int, Int, Int)? raise @rhi.RhiError {
   let pw = w + padding * 2
   let ph = h + padding * 2
   match self.packer.alloc(pw, ph) {

@@ -26,8 +26,8 @@ priv struct RenderSaveState {
   // not the 64px-bucketed texture size). Empty when the layer has no content.
   layer_rect : Rect
   layer_empty : Bool
-  outer_tex : @tycho.Texture?
-  outer_ds : @tycho.Texture?
+  outer_tex : @rhi.Texture?
+  outer_ds : @rhi.Texture?
   outer_w : Int
   outer_h : Int
 }
@@ -95,7 +95,7 @@ priv struct CachedPathMesh {
 // forwarded to the fragment shader so it samples the dedicated texture (and its
 // mip chain) instead of the atlas.
 priv struct ImageTexEntry {
-  tex : @tycho.Texture
+  tex : @rhi.Texture
   tex_id : Int
   width : Int
   height : Int
@@ -132,75 +132,75 @@ pub(all) struct RenderStats {
 
 ///|
 pub struct Renderer2D {
-  priv dev : @tycho.Device
-  priv sampler : @tycho.Sampler
+  priv dev : @rhi.Device
+  priv sampler : @rhi.Sampler
   priv glyph_cache : GlyphCache
   priv color_atlas : DynamicAtlas
   priv rt_pool : RenderTargetPool
   priv uploaded_images : Map[Int, (Float, Float, Float, Float)]
   priv image_tex : Map[Int, ImageTexEntry]
-  priv mip_sampler : @tycho.Sampler
+  priv mip_sampler : @rhi.Sampler
   priv msaa_supported : Bool
   // AOT pipelines (depth_format = Depth24Stencil8 for main / layer passes)
-  priv prim_pipe : @tycho.Pipeline
-  priv prim_clip_pipe : @tycho.Pipeline
-  priv bindless_heap : @tycho.BindlessHeap?
-  priv prim_bindless_pipe : @tycho.Pipeline?
-  priv prim_bindless_clip_pipe : @tycho.Pipeline?
-  priv stencil_nz_pipe : @tycho.Pipeline
-  priv stencil_eo_pipe : @tycho.Pipeline
-  priv stencil_clip_pipe : @tycho.Pipeline
-  priv stencil_clear_clip_pipe : @tycho.Pipeline
-  priv st_test_clip : @tycho.StencilState
+  priv prim_pipe : @rhi.Pipeline
+  priv prim_clip_pipe : @rhi.Pipeline
+  priv bindless_heap : @rhi.BindlessHeap?
+  priv prim_bindless_pipe : @rhi.Pipeline?
+  priv prim_bindless_clip_pipe : @rhi.Pipeline?
+  priv stencil_nz_pipe : @rhi.Pipeline
+  priv stencil_eo_pipe : @rhi.Pipeline
+  priv stencil_clip_pipe : @rhi.Pipeline
+  priv stencil_clear_clip_pipe : @rhi.Pipeline
+  priv st_test_clip : @rhi.StencilState
   // Lazily-created Tier-1 pipelines for non-SrcOver blend modes, indexed by
   // (blend_index * 4 + variant), where variant encodes clip/bindless.
-  priv blend_prims : Array[@tycho.Pipeline?]
+  priv blend_prims : Array[@rhi.Pipeline?]
   priv mut cur_blend : BlendMode2D
   // Color format of the active target. Offscreen passes are RGBA8; direct
   // swapchain passes may be BGRA8/sRGB, so prim pipelines are cached per format.
-  priv mut cur_color_format : @tycho.TextureFormat
-  priv path_cover_pipe : @tycho.Pipeline
-  priv path_cover_clip_pipe : @tycho.Pipeline
-  priv stroke_pipe : @tycho.Pipeline
-  priv stroke_clip_pipe : @tycho.Pipeline
-  priv stencil_nz_msaa_pipe : @tycho.Pipeline?
-  priv stencil_eo_msaa_pipe : @tycho.Pipeline?
-  priv path_cover_msaa_pipe : @tycho.Pipeline?
-  priv stroke_msaa_pipe : @tycho.Pipeline?
-  priv composite_ds_pipe : @tycho.Pipeline
-  priv composite_ds_dstin_pipe : @tycho.Pipeline
-  priv composite_ds_srcin_pipe : @tycho.Pipeline
-  priv composite_ds_mul_pipe : @tycho.Pipeline
+  priv mut cur_color_format : @rhi.TextureFormat
+  priv path_cover_pipe : @rhi.Pipeline
+  priv path_cover_clip_pipe : @rhi.Pipeline
+  priv stroke_pipe : @rhi.Pipeline
+  priv stroke_clip_pipe : @rhi.Pipeline
+  priv stencil_nz_msaa_pipe : @rhi.Pipeline?
+  priv stencil_eo_msaa_pipe : @rhi.Pipeline?
+  priv path_cover_msaa_pipe : @rhi.Pipeline?
+  priv stroke_msaa_pipe : @rhi.Pipeline?
+  priv composite_ds_pipe : @rhi.Pipeline
+  priv composite_ds_dstin_pipe : @rhi.Pipeline
+  priv composite_ds_srcin_pipe : @rhi.Pipeline
+  priv composite_ds_mul_pipe : @rhi.Pipeline
   // Depth-free blur pipeline
-  priv blur_pipe : @tycho.Pipeline
-  priv mut present_sc_pipe : @tycho.Pipeline?
-  priv mut present_sc_fmt : @tycho.TextureFormat?
-  priv mut present_sc_depth_fmt : @tycho.TextureFormat?
+  priv blur_pipe : @rhi.Pipeline
+  priv mut present_sc_pipe : @rhi.Pipeline?
+  priv mut present_sc_fmt : @rhi.TextureFormat?
+  priv mut present_sc_depth_fmt : @rhi.TextureFormat?
   // Premultiplied variant used when the present pass loads (R-2D1 overlay).
-  priv mut present_sc_blend_pipe : @tycho.Pipeline?
-  priv mut present_sc_blend_fmt : @tycho.TextureFormat?
-  priv mut present_sc_blend_depth_fmt : @tycho.TextureFormat?
+  priv mut present_sc_blend_pipe : @rhi.Pipeline?
+  priv mut present_sc_blend_fmt : @rhi.TextureFormat?
+  priv mut present_sc_blend_depth_fmt : @rhi.TextureFormat?
   // Double-buffered dynamic buffers
   priv max_prims : Int
   priv max_stops : Int
   priv max_path_verts : Int
-  priv prim_ssbo : @tycho.Buffer
-  priv overflow_prim_ssbos : Array[@tycho.Buffer]
+  priv prim_ssbo : @rhi.Buffer
+  priv overflow_prim_ssbos : Array[@rhi.Buffer]
   priv overflow_last_used : Array[Int]
-  priv mut active_prim_ssbo : @tycho.Buffer
+  priv mut active_prim_ssbo : @rhi.Buffer
   priv mut active_prim_slot_base : Int
   priv mut active_prim_chunk : Int
-  priv grad_ssbo : @tycho.Buffer
-  priv color_mat_ssbo : @tycho.Buffer
-  priv path_vbuf : @tycho.Buffer
+  priv grad_ssbo : @rhi.Buffer
+  priv color_mat_ssbo : @rhi.Buffer
+  priv path_vbuf : @rhi.Buffer
   priv prim_scratch : FixedArray[Float]
   // CPU staging for one prim batch; uploaded in a single call at flush time.
   priv prim_batch_scratch : FixedArray[Float]
   priv stop_scratch : FixedArray[Float]
   priv path_scratch : FixedArray[Float]
-  priv vert_pipes : Array[@tycho.Pipeline?]
-  priv vert_vbuf : @tycho.Buffer
-  priv vert_ibuf : @tycho.Buffer
+  priv vert_pipes : Array[@rhi.Pipeline?]
+  priv vert_vbuf : @rhi.Buffer
+  priv vert_ibuf : @rhi.Buffer
   priv vert_scratch : FixedArray[Float]
   priv vert_index_scratch : FixedArray[UInt32]
   priv mut vert_cursor : Int
@@ -241,8 +241,8 @@ pub struct Renderer2D {
   priv mut cur_scissor : Rect
   priv mut cur_clip_rrect : RRect?
   priv mut has_stencil_clip : Bool
-  priv mut active_tex : @tycho.Texture?
-  priv mut active_ds : @tycho.Texture?
+  priv mut active_tex : @rhi.Texture?
+  priv mut active_ds : @rhi.Texture?
   priv mut active_w : Int
   priv mut active_h : Int
   priv state_stack : Array[RenderSaveState]
@@ -250,30 +250,30 @@ pub struct Renderer2D {
 
 ///|
 fn make_rhi_stencil_pipeline(
-  dev : @tycho.Device,
+  dev : @rhi.Device,
   vert : FixedArray[UInt32],
   frag : FixedArray[UInt32],
-  stencil : @tycho.StencilState,
+  stencil : @rhi.StencilState,
   color_write : Bool,
-  blend_mode : @tycho.BlendMode,
-  samples? : @tycho.SampleCount = @tycho.SampleCount::X1,
-  bindless_heap? : @tycho.BindlessHeap,
-  color_format? : @tycho.TextureFormat = @tycho.TextureFormat::RGBA8,
-  blend_state? : @tycho.BlendState,
-) -> @tycho.Pipeline raise @tycho.RhiError {
+  blend_mode : @rhi.BlendMode,
+  samples? : @rhi.SampleCount = @rhi.SampleCount::X1,
+  bindless_heap? : @rhi.BindlessHeap,
+  color_format? : @rhi.TextureFormat = @rhi.TextureFormat::RGBA8,
+  blend_state? : @rhi.BlendState,
+) -> @rhi.Pipeline raise @rhi.RhiError {
   dev.create_graphics_pipeline(
-    @tycho.PipelineDesc::from_spirv(
+    @rhi.PipelineDesc::from_spirv(
       vert,
       frag,
       blend_mode=blend_mode,
       blend_state?=blend_state,
       color_write~,
-      cull_mode=@tycho.CullMode::None,
+      cull_mode=@rhi.CullMode::None,
       samples~,
       color_format=color_format,
-      depth_format=@tycho.TextureFormat::Depth24Stencil8,
+      depth_format=@rhi.TextureFormat::Depth24Stencil8,
       stencil=stencil,
-      bindless_heap?=bindless_heap,
+      bindless_heap?=heap_id(bindless_heap),
     ),
   )
 }
@@ -292,24 +292,24 @@ pub fn Renderer2D::set_png_decoder(
 
 ///|
 pub fn Renderer2D::new(
-  dev : @tycho.Device,
+  dev : @rhi.Device,
   max_prims_per_frame? : Int = 8192,
   max_stops_per_frame? : Int = 4096,
   max_path_verts_per_frame? : Int = 65536,
-) -> Renderer2D raise @tycho.RhiError {
+) -> Renderer2D raise @rhi.RhiError {
   let sampler = dev.create_sampler_desc(
-    @tycho.SamplerDesc::new(
-      mag=@tycho.Filter::Linear,
-      min=@tycho.Filter::Linear,
-      address=@tycho.AddressMode::ClampToEdge,
+    @rhi.SamplerDesc::new(
+      mag=@rhi.Filter::Linear,
+      min=@rhi.Filter::Linear,
+      address=@rhi.AddressMode::ClampToEdge,
     ),
   )
   let mip_sampler = dev.create_sampler_desc(
-    @tycho.SamplerDesc::new(
-      mag=@tycho.Filter::Linear,
-      min=@tycho.Filter::Linear,
-      mipmap=@tycho.Filter::Linear,
-      address=@tycho.AddressMode::ClampToEdge,
+    @rhi.SamplerDesc::new(
+      mag=@rhi.Filter::Linear,
+      min=@rhi.Filter::Linear,
+      mipmap=@rhi.Filter::Linear,
+      address=@rhi.AddressMode::ClampToEdge,
     ),
   )
   let glyph_cache = GlyphCache::new(dev)
@@ -317,7 +317,7 @@ pub fn Renderer2D::new(
     dev,
     2048,
     2048,
-    @tycho.TextureFormat::RGBA8,
+    @rhi.TextureFormat::RGBA8,
   )
   // Dedicated R8 atlas for CPU coverage bitmaps, so large path coverage does
   // not evict glyphs. Sampled through the bindless heap when available;
@@ -326,23 +326,23 @@ pub fn Renderer2D::new(
     dev,
     2048,
     2048,
-    @tycho.TextureFormat::R8,
+    @rhi.TextureFormat::R8,
   )
   let rt_pool = RenderTargetPool::new(dev)
 
   let prim_pipe = dev.create_graphics_pipeline(
-    @tycho.PipelineDesc::from_spirv(
+    @rhi.PipelineDesc::from_spirv(
       spv_prim2d_vert,
       spv_prim2d_frag,
-      blend_mode=@tycho.BlendMode::Premultiplied,
-      cull_mode=@tycho.CullMode::None,
-      color_format=@tycho.TextureFormat::RGBA8,
-      depth_format=@tycho.TextureFormat::Depth24Stencil8,
+      blend_mode=@rhi.BlendMode::Premultiplied,
+      cull_mode=@rhi.CullMode::None,
+      color_format=@rhi.TextureFormat::RGBA8,
+      depth_format=@rhi.TextureFormat::Depth24Stencil8,
     ),
   )
-  let st_test_clip = @tycho.StencilState::new(
-    front=@tycho.StencilFaceState::new(compare_op=@tycho.CompareOp::Equal),
-    back=@tycho.StencilFaceState::new(compare_op=@tycho.CompareOp::Equal),
+  let st_test_clip = @rhi.StencilState::new(
+    front=@rhi.StencilFaceState::new(compare_op=@rhi.CompareOp::Equal),
+    back=@rhi.StencilFaceState::new(compare_op=@rhi.CompareOp::Equal),
     compare_mask=(0x80 : UInt32),
     write_mask=(0 : UInt32),
     reference=(128 : UInt32),
@@ -353,17 +353,17 @@ pub fn Renderer2D::new(
     spv_prim2d_frag,
     st_test_clip,
     true,
-    @tycho.BlendMode::Premultiplied,
+    @rhi.BlendMode::Premultiplied,
   )
 
-  let st_nz = @tycho.StencilState::new(
-    front=@tycho.StencilFaceState::new(
-      pass_op=@tycho.StencilOp::IncrementAndWrap,
-      compare_op=@tycho.CompareOp::Always,
+  let st_nz = @rhi.StencilState::new(
+    front=@rhi.StencilFaceState::new(
+      pass_op=@rhi.StencilOp::IncrementAndWrap,
+      compare_op=@rhi.CompareOp::Always,
     ),
-    back=@tycho.StencilFaceState::new(
-      pass_op=@tycho.StencilOp::DecrementAndWrap,
-      compare_op=@tycho.CompareOp::Always,
+    back=@rhi.StencilFaceState::new(
+      pass_op=@rhi.StencilOp::DecrementAndWrap,
+      compare_op=@rhi.CompareOp::Always,
     ),
     compare_mask=(0x7F : UInt32),
     write_mask=(0x7F : UInt32),
@@ -375,17 +375,17 @@ pub fn Renderer2D::new(
     spv_path_stencil_frag,
     st_nz,
     false,
-    @tycho.BlendMode::Opaque,
+    @rhi.BlendMode::Opaque,
   )
 
-  let st_eo = @tycho.StencilState::new(
-    front=@tycho.StencilFaceState::new(
-      pass_op=@tycho.StencilOp::Invert,
-      compare_op=@tycho.CompareOp::Always,
+  let st_eo = @rhi.StencilState::new(
+    front=@rhi.StencilFaceState::new(
+      pass_op=@rhi.StencilOp::Invert,
+      compare_op=@rhi.CompareOp::Always,
     ),
-    back=@tycho.StencilFaceState::new(
-      pass_op=@tycho.StencilOp::Invert,
-      compare_op=@tycho.CompareOp::Always,
+    back=@rhi.StencilFaceState::new(
+      pass_op=@rhi.StencilOp::Invert,
+      compare_op=@rhi.CompareOp::Always,
     ),
     compare_mask=(0x7F : UInt32),
     write_mask=(0x7F : UInt32),
@@ -397,17 +397,17 @@ pub fn Renderer2D::new(
     spv_path_stencil_frag,
     st_eo,
     false,
-    @tycho.BlendMode::Opaque,
+    @rhi.BlendMode::Opaque,
   )
 
-  let st_clip_wr = @tycho.StencilState::new(
-    front=@tycho.StencilFaceState::new(
-      pass_op=@tycho.StencilOp::Replace,
-      compare_op=@tycho.CompareOp::Always,
+  let st_clip_wr = @rhi.StencilState::new(
+    front=@rhi.StencilFaceState::new(
+      pass_op=@rhi.StencilOp::Replace,
+      compare_op=@rhi.CompareOp::Always,
     ),
-    back=@tycho.StencilFaceState::new(
-      pass_op=@tycho.StencilOp::Replace,
-      compare_op=@tycho.CompareOp::Always,
+    back=@rhi.StencilFaceState::new(
+      pass_op=@rhi.StencilOp::Replace,
+      compare_op=@rhi.CompareOp::Always,
     ),
     compare_mask=(0x80 : UInt32),
     write_mask=(0x80 : UInt32),
@@ -419,16 +419,16 @@ pub fn Renderer2D::new(
     spv_path_stencil_frag,
     st_clip_wr,
     false,
-    @tycho.BlendMode::Opaque,
+    @rhi.BlendMode::Opaque,
   )
-  let st_clip_clr = @tycho.StencilState::new(
-    front=@tycho.StencilFaceState::new(
-      pass_op=@tycho.StencilOp::Replace,
-      compare_op=@tycho.CompareOp::Always,
+  let st_clip_clr = @rhi.StencilState::new(
+    front=@rhi.StencilFaceState::new(
+      pass_op=@rhi.StencilOp::Replace,
+      compare_op=@rhi.CompareOp::Always,
     ),
-    back=@tycho.StencilFaceState::new(
-      pass_op=@tycho.StencilOp::Replace,
-      compare_op=@tycho.CompareOp::Always,
+    back=@rhi.StencilFaceState::new(
+      pass_op=@rhi.StencilOp::Replace,
+      compare_op=@rhi.CompareOp::Always,
     ),
     compare_mask=(0x80 : UInt32),
     write_mask=(0x80 : UInt32),
@@ -440,21 +440,21 @@ pub fn Renderer2D::new(
     spv_path_stencil_frag,
     st_clip_clr,
     false,
-    @tycho.BlendMode::Opaque,
+    @rhi.BlendMode::Opaque,
   )
 
-  let st_cover = @tycho.StencilState::new(
-    front=@tycho.StencilFaceState::new(
-      pass_op=@tycho.StencilOp::Zero,
-      fail_op=@tycho.StencilOp::Zero,
-      depth_fail_op=@tycho.StencilOp::Zero,
-      compare_op=@tycho.CompareOp::NotEqual,
+  let st_cover = @rhi.StencilState::new(
+    front=@rhi.StencilFaceState::new(
+      pass_op=@rhi.StencilOp::Zero,
+      fail_op=@rhi.StencilOp::Zero,
+      depth_fail_op=@rhi.StencilOp::Zero,
+      compare_op=@rhi.CompareOp::NotEqual,
     ),
-    back=@tycho.StencilFaceState::new(
-      pass_op=@tycho.StencilOp::Zero,
-      fail_op=@tycho.StencilOp::Zero,
-      depth_fail_op=@tycho.StencilOp::Zero,
-      compare_op=@tycho.CompareOp::NotEqual,
+    back=@rhi.StencilFaceState::new(
+      pass_op=@rhi.StencilOp::Zero,
+      fail_op=@rhi.StencilOp::Zero,
+      depth_fail_op=@rhi.StencilOp::Zero,
+      compare_op=@rhi.CompareOp::NotEqual,
     ),
     compare_mask=(0x7F : UInt32),
     write_mask=(0x7F : UInt32),
@@ -466,23 +466,23 @@ pub fn Renderer2D::new(
     spv_path_cover_frag,
     st_cover,
     true,
-    @tycho.BlendMode::Premultiplied,
+    @rhi.BlendMode::Premultiplied,
   )
 
   // When bit 0x80 is active, pass where stencil > 128 (meaning bit 0x80 set AND lower 7 bits != 0),
   // and clear lower 7 bits back to 0 via Replace(128) with write_mask = 0x7F.
-  let st_cover_clip = @tycho.StencilState::new(
-    front=@tycho.StencilFaceState::new(
-      pass_op=@tycho.StencilOp::Replace,
-      fail_op=@tycho.StencilOp::Replace,
-      depth_fail_op=@tycho.StencilOp::Replace,
-      compare_op=@tycho.CompareOp::Less,
+  let st_cover_clip = @rhi.StencilState::new(
+    front=@rhi.StencilFaceState::new(
+      pass_op=@rhi.StencilOp::Replace,
+      fail_op=@rhi.StencilOp::Replace,
+      depth_fail_op=@rhi.StencilOp::Replace,
+      compare_op=@rhi.CompareOp::Less,
     ),
-    back=@tycho.StencilFaceState::new(
-      pass_op=@tycho.StencilOp::Replace,
-      fail_op=@tycho.StencilOp::Replace,
-      depth_fail_op=@tycho.StencilOp::Replace,
-      compare_op=@tycho.CompareOp::Less,
+    back=@rhi.StencilFaceState::new(
+      pass_op=@rhi.StencilOp::Replace,
+      fail_op=@rhi.StencilOp::Replace,
+      depth_fail_op=@rhi.StencilOp::Replace,
+      compare_op=@rhi.CompareOp::Less,
     ),
     compare_mask=(0xFF : UInt32),
     write_mask=(0x7F : UInt32),
@@ -494,17 +494,17 @@ pub fn Renderer2D::new(
     spv_path_cover_frag,
     st_cover_clip,
     true,
-    @tycho.BlendMode::Premultiplied,
+    @rhi.BlendMode::Premultiplied,
   )
 
   let stroke_pipe = dev.create_graphics_pipeline(
-    @tycho.PipelineDesc::from_spirv(
+    @rhi.PipelineDesc::from_spirv(
       spv_path_cover_vert,
       spv_path_cover_frag,
-      blend_mode=@tycho.BlendMode::Premultiplied,
-      cull_mode=@tycho.CullMode::None,
-      color_format=@tycho.TextureFormat::RGBA8,
-      depth_format=@tycho.TextureFormat::Depth24Stencil8,
+      blend_mode=@rhi.BlendMode::Premultiplied,
+      cull_mode=@rhi.CullMode::None,
+      color_format=@rhi.TextureFormat::RGBA8,
+      depth_format=@rhi.TextureFormat::Depth24Stencil8,
     ),
   )
   let stroke_clip_pipe = make_rhi_stencil_pipeline(
@@ -513,56 +513,56 @@ pub fn Renderer2D::new(
     spv_path_cover_frag,
     st_test_clip,
     true,
-    @tycho.BlendMode::Premultiplied,
+    @rhi.BlendMode::Premultiplied,
   )
 
   let composite_ds_pipe = dev.create_graphics_pipeline(
-    @tycho.PipelineDesc::from_spirv(
+    @rhi.PipelineDesc::from_spirv(
       spv_blur_vert,
       spv_blur_frag,
-      blend_mode=@tycho.BlendMode::Premultiplied,
-      cull_mode=@tycho.CullMode::None,
-      color_format=@tycho.TextureFormat::RGBA8,
-      depth_format=@tycho.TextureFormat::Depth24Stencil8,
+      blend_mode=@rhi.BlendMode::Premultiplied,
+      cull_mode=@rhi.CullMode::None,
+      color_format=@rhi.TextureFormat::RGBA8,
+      depth_format=@rhi.TextureFormat::Depth24Stencil8,
     ),
   )
   let composite_ds_dstin_pipe = dev.create_graphics_pipeline(
-    @tycho.PipelineDesc::from_spirv(
+    @rhi.PipelineDesc::from_spirv(
       spv_blur_vert,
       spv_blur_frag,
-      blend_mode=@tycho.BlendMode::DstIn,
-      cull_mode=@tycho.CullMode::None,
-      color_format=@tycho.TextureFormat::RGBA8,
-      depth_format=@tycho.TextureFormat::Depth24Stencil8,
+      blend_mode=@rhi.BlendMode::DstIn,
+      cull_mode=@rhi.CullMode::None,
+      color_format=@rhi.TextureFormat::RGBA8,
+      depth_format=@rhi.TextureFormat::Depth24Stencil8,
     ),
   )
   let composite_ds_srcin_pipe = dev.create_graphics_pipeline(
-    @tycho.PipelineDesc::from_spirv(
+    @rhi.PipelineDesc::from_spirv(
       spv_blur_vert,
       spv_blur_frag,
-      blend_mode=@tycho.BlendMode::SrcIn,
-      cull_mode=@tycho.CullMode::None,
-      color_format=@tycho.TextureFormat::RGBA8,
-      depth_format=@tycho.TextureFormat::Depth24Stencil8,
+      blend_mode=@rhi.BlendMode::SrcIn,
+      cull_mode=@rhi.CullMode::None,
+      color_format=@rhi.TextureFormat::RGBA8,
+      depth_format=@rhi.TextureFormat::Depth24Stencil8,
     ),
   )
   let composite_ds_mul_pipe = dev.create_graphics_pipeline(
-    @tycho.PipelineDesc::from_spirv(
+    @rhi.PipelineDesc::from_spirv(
       spv_blur_vert,
       spv_blur_frag,
-      blend_mode=@tycho.BlendMode::Multiply,
-      cull_mode=@tycho.CullMode::None,
-      color_format=@tycho.TextureFormat::RGBA8,
-      depth_format=@tycho.TextureFormat::Depth24Stencil8,
+      blend_mode=@rhi.BlendMode::Multiply,
+      cull_mode=@rhi.CullMode::None,
+      color_format=@rhi.TextureFormat::RGBA8,
+      depth_format=@rhi.TextureFormat::Depth24Stencil8,
     ),
   )
   let blur_pipe = dev.create_graphics_pipeline(
-    @tycho.PipelineDesc::from_spirv(
+    @rhi.PipelineDesc::from_spirv(
       spv_blur_vert,
       spv_blur_frag,
-      blend_mode=@tycho.BlendMode::Opaque,
-      cull_mode=@tycho.CullMode::None,
-      color_format=@tycho.TextureFormat::RGBA8,
+      blend_mode=@rhi.BlendMode::Opaque,
+      cull_mode=@rhi.CullMode::None,
+      color_format=@rhi.TextureFormat::RGBA8,
     ),
   )
   let msaa_supported = dev.capabilities().max_framebuffer_samples >= 4
@@ -575,8 +575,8 @@ pub fn Renderer2D::new(
           spv_path_stencil_frag,
           st_nz,
           false,
-          @tycho.BlendMode::Opaque,
-          samples=@tycho.SampleCount::X4,
+          @rhi.BlendMode::Opaque,
+          samples=@rhi.SampleCount::X4,
         ),
       ),
       Some(
@@ -586,8 +586,8 @@ pub fn Renderer2D::new(
           spv_path_stencil_frag,
           st_eo,
           false,
-          @tycho.BlendMode::Opaque,
-          samples=@tycho.SampleCount::X4,
+          @rhi.BlendMode::Opaque,
+          samples=@rhi.SampleCount::X4,
         ),
       ),
       Some(
@@ -597,20 +597,20 @@ pub fn Renderer2D::new(
           spv_path_cover_frag,
           st_cover,
           true,
-          @tycho.BlendMode::Premultiplied,
-          samples=@tycho.SampleCount::X4,
+          @rhi.BlendMode::Premultiplied,
+          samples=@rhi.SampleCount::X4,
         ),
       ),
       Some(
         dev.create_graphics_pipeline(
-          @tycho.PipelineDesc::from_spirv(
+          @rhi.PipelineDesc::from_spirv(
             spv_path_cover_vert,
             spv_path_cover_frag,
-            blend_mode=@tycho.BlendMode::Premultiplied,
-            cull_mode=@tycho.CullMode::None,
-            samples=@tycho.SampleCount::X4,
-            color_format=@tycho.TextureFormat::RGBA8,
-            depth_format=@tycho.TextureFormat::Depth24Stencil8,
+            blend_mode=@rhi.BlendMode::Premultiplied,
+            cull_mode=@rhi.CullMode::None,
+            samples=@rhi.SampleCount::X4,
+            color_format=@rhi.TextureFormat::RGBA8,
+            depth_format=@rhi.TextureFormat::Depth24Stencil8,
           ),
         ),
       ),
@@ -620,20 +620,20 @@ pub fn Renderer2D::new(
   }
 
   let (bindless_heap, prim_bindless_pipe, prim_bindless_clip_pipe, coverage_tex_id) = if dev.capabilities().supports_bindless {
-    let heap = dev.create_bindless_heap(max_textures=256)
+    let heap = dev.create_bindless_heap(256)
     let _ = heap.register_texture(glyph_cache.atlas.texture, sampler)
     let _ = heap.register_texture(color_atlas.texture, sampler)
     let _ = heap.register_texture(glyph_cache.msdf_atlas.texture, sampler)
     let cid = heap.register_texture(coverage_atlas.texture, sampler)
     let bp = dev.create_graphics_pipeline(
-      @tycho.PipelineDesc::from_spirv(
+      @rhi.PipelineDesc::from_spirv(
         spv_prim2d_vert,
         spv_prim2d_bindless_frag,
-        blend_mode=@tycho.BlendMode::Premultiplied,
-        cull_mode=@tycho.CullMode::None,
-        color_format=@tycho.TextureFormat::RGBA8,
-        depth_format=@tycho.TextureFormat::Depth24Stencil8,
-        bindless_heap=heap,
+        blend_mode=@rhi.BlendMode::Premultiplied,
+        cull_mode=@rhi.CullMode::None,
+        color_format=@rhi.TextureFormat::RGBA8,
+        depth_format=@rhi.TextureFormat::Depth24Stencil8,
+        bindless_heap=heap.id(),
       ),
     )
     let bcp = make_rhi_stencil_pipeline(
@@ -642,7 +642,7 @@ pub fn Renderer2D::new(
       spv_prim2d_bindless_frag,
       st_test_clip,
       true,
-      @tycho.BlendMode::Premultiplied,
+      @rhi.BlendMode::Premultiplied,
       bindless_heap=heap,
     )
     (Some(heap), Some(bp), Some(bcp), cid)
@@ -652,33 +652,33 @@ pub fn Renderer2D::new(
 
   let prim_ssbo = dev.create_buffer_with(
     2 * max_prims_per_frame * PRIM_BYTES,
-    @tycho.BufferKind::Storage,
-    location=@tycho.MemoryLocation::CpuToGpu,
+    @rhi.BufferKind::Storage,
+    @rhi.MemoryLocation::CpuToGpu,
   )
   let grad_ssbo = dev.create_buffer_with(
     2 * max_stops_per_frame * STOP_BYTES,
-    @tycho.BufferKind::Storage,
-    location=@tycho.MemoryLocation::CpuToGpu,
+    @rhi.BufferKind::Storage,
+    @rhi.MemoryLocation::CpuToGpu,
   )
   let color_mat_ssbo = dev.create_buffer_with(
     512,
-    @tycho.BufferKind::Storage,
-    location=@tycho.MemoryLocation::CpuToGpu,
+    @rhi.BufferKind::Storage,
+    @rhi.MemoryLocation::CpuToGpu,
   )
   let path_vbuf = dev.create_buffer_with(
     2 * max_path_verts_per_frame * PATH_VERT_BYTES,
-    @tycho.BufferKind::Vertex,
-    location=@tycho.MemoryLocation::CpuToGpu,
+    @rhi.BufferKind::Vertex,
+    @rhi.MemoryLocation::CpuToGpu,
   )
   let vert_vbuf = dev.create_buffer_with(
     2 * MAX_VERTS_PER_FRAME * VERT_BYTES,
-    @tycho.BufferKind::Vertex,
-    location=@tycho.MemoryLocation::CpuToGpu,
+    @rhi.BufferKind::Vertex,
+    @rhi.MemoryLocation::CpuToGpu,
   )
   let vert_ibuf = dev.create_buffer_with(
     2 * MAX_INDICES_PER_FRAME * 4,
-    @tycho.BufferKind::Index,
-    location=@tycho.MemoryLocation::CpuToGpu,
+    @rhi.BufferKind::Index,
+    @rhi.MemoryLocation::CpuToGpu,
   )
 
   {
@@ -701,9 +701,9 @@ pub fn Renderer2D::new(
     stencil_clip_pipe,
     stencil_clear_clip_pipe,
     st_test_clip,
-    blend_prims: Array::make(4 * BLEND_MODE_COUNT * 4, (None : @tycho.Pipeline?)),
+    blend_prims: Array::make(4 * BLEND_MODE_COUNT * 4, (None : @rhi.Pipeline?)),
     cur_blend: BlendMode2D::SrcOver,
-    cur_color_format: @tycho.TextureFormat::RGBA8,
+    cur_color_format: @rhi.TextureFormat::RGBA8,
     path_cover_pipe,
     path_cover_clip_pipe,
     stroke_pipe,
@@ -739,7 +739,7 @@ pub fn Renderer2D::new(
     prim_batch_scratch: FixedArray::make(max_prims_per_frame * PRIM_FLOATS, (0.0 : Float)),
     stop_scratch: FixedArray::make(STOP_FLOATS, (0.0 : Float)),
     path_scratch: FixedArray::make(max_path_verts_per_frame * PATH_VERT_FLOATS, (0.0 : Float)),
-    vert_pipes: Array::make(8, (None : @tycho.Pipeline?)),
+    vert_pipes: Array::make(8, (None : @rhi.Pipeline?)),
     vert_vbuf,
     vert_ibuf,
     vert_scratch: FixedArray::make(MAX_VERTS_PER_FRAME * VERT_FLOATS, (0.0 : Float)),
@@ -924,7 +924,7 @@ fn tile_mode_float(m : TileMode) -> Float {
 fn Renderer2D::push_gradient_stops(
   self : Renderer2D,
   stops : Array[GradientStop],
-) -> (Float, Float) raise @tycho.RhiError {
+) -> (Float, Float) raise @rhi.RhiError {
   if stops.length() == 0 {
     return ((0.0 : Float), (0.0 : Float))
   }
@@ -947,8 +947,8 @@ fn Renderer2D::push_gradient_stops(
     self.stop_scratch[7] = (0.0 : Float)
     self.grad_ssbo.upload_floats(
       self.stop_scratch,
-      offset=base_bytes + i * STOP_BYTES,
-      count=STOP_FLOATS,
+      base_bytes + i * STOP_BYTES,
+      STOP_FLOATS,
     )
   }
   self.stop_cursor = start_idx + cnt
@@ -988,7 +988,7 @@ fn tile_mode_int(t : TileMode) -> Int {
 fn Renderer2D::resolve_paint_shader(
   self : Renderer2D,
   paint : Paint,
-) -> ResolvedShader raise @tycho.RhiError {
+) -> ResolvedShader raise @rhi.RhiError {
   match paint.shader {
     None =>
       {
@@ -1131,7 +1131,7 @@ fn Renderer2D::resolve_paint_shader(
 ///|
 fn Renderer2D::emit_prim(
   self : Renderer2D,
-  cmd : @tycho.CommandBuffer,
+  cmd : @rhi.CommandBuffer,
   rx : Float,
   ry : Float,
   rw : Float,
@@ -1161,7 +1161,7 @@ fn Renderer2D::emit_prim(
   extra0? : Float = (-1.0 : Float),
   extra1? : Float = (0.0 : Float),
   radii_y? : (Float, Float, Float, Float),
-) -> Unit raise @tycho.RhiError {
+) -> Unit raise @rhi.RhiError {
   if self.prim_cursor >= self.max_prims {
     self.flush_prims(cmd)
     let ov_idx = self.active_prim_chunk
@@ -1171,8 +1171,8 @@ fn Renderer2D::emit_prim(
     } else {
       let nb = self.dev.create_buffer_with(
         2 * self.max_prims * PRIM_BYTES,
-        @tycho.BufferKind::Storage,
-        location=@tycho.MemoryLocation::CpuToGpu,
+        @rhi.BufferKind::Storage,
+        @rhi.MemoryLocation::CpuToGpu,
       )
       self.overflow_prim_ssbos.push(nb)
       nb
@@ -1279,12 +1279,12 @@ fn blend_mode_index(b : BlendMode2D) -> Int {
 ///|
 // Resolve (creating lazily) the Tier-1 pipeline for a given blend mode and
 // clip/bindless variant. SrcOver reuses the eagerly-created pipelines.
-fn color_format_index(f : @tycho.TextureFormat) -> Int {
+fn color_format_index(f : @rhi.TextureFormat) -> Int {
   match f {
-    @tycho.TextureFormat::RGBA8 => 0
-    @tycho.TextureFormat::BGRA8 => 1
-    @tycho.TextureFormat::RGBA8Srgb => 2
-    @tycho.TextureFormat::BGRA8Srgb => 3
+    @rhi.TextureFormat::RGBA8 => 0
+    @rhi.TextureFormat::BGRA8 => 1
+    @rhi.TextureFormat::RGBA8Srgb => 2
+    @rhi.TextureFormat::BGRA8Srgb => 3
     _ => 0
   }
 }
@@ -1294,7 +1294,7 @@ fn Renderer2D::prim_pipe_for(
   self : Renderer2D,
   has_clip : Bool,
   blend : BlendMode2D,
-) -> @tycho.Pipeline raise @tycho.RhiError {
+) -> @rhi.Pipeline raise @rhi.RhiError {
   let fi = color_format_index(self.cur_color_format)
   if blend == BlendMode2D::SrcOver && fi == 0 {
     return match (has_clip, self.prim_bindless_clip_pipe, self.prim_bindless_pipe) {
@@ -1329,15 +1329,15 @@ fn Renderer2D::prim_pipe_for(
         )
       } else {
         self.dev.create_graphics_pipeline(
-          @tycho.PipelineDesc::from_spirv(
+          @rhi.PipelineDesc::from_spirv(
             spv_prim2d_vert,
             frag,
             blend_mode=blend.to_rhi(),
             blend_state?=blend.to_blend_state(),
-            cull_mode=@tycho.CullMode::None,
+            cull_mode=@rhi.CullMode::None,
             color_format=self.cur_color_format,
-            depth_format=@tycho.TextureFormat::Depth24Stencil8,
-            bindless_heap?=heap,
+            depth_format=@rhi.TextureFormat::Depth24Stencil8,
+            bindless_heap?=heap_id(heap),
           ),
         )
       }
@@ -1350,9 +1350,9 @@ fn Renderer2D::prim_pipe_for(
 ///|
 fn Renderer2D::set_blend(
   self : Renderer2D,
-  cmd : @tycho.CommandBuffer,
+  cmd : @rhi.CommandBuffer,
   blend : BlendMode2D,
-) -> Unit raise @tycho.RhiError {
+) -> Unit raise @rhi.RhiError {
   if blend != self.cur_blend {
     self.flush_prims(cmd)
     self.cur_blend = blend
@@ -1362,8 +1362,8 @@ fn Renderer2D::set_blend(
 ///|
 fn Renderer2D::flush_prims(
   self : Renderer2D,
-  cmd : @tycho.CommandBuffer,
-) -> Unit raise @tycho.RhiError {
+  cmd : @rhi.CommandBuffer,
+) -> Unit raise @rhi.RhiError {
   let count = self.prim_cursor - self.prim_batch_start
   if count <= 0 || self.active_w <= 0 || self.active_h <= 0 {
     self.prim_batch_start = self.prim_cursor
@@ -1378,21 +1378,21 @@ fn Renderer2D::flush_prims(
     pipe,
     0,
     self.active_prim_ssbo,
-    offset=self.active_prim_slot_base,
-    size=self.max_prims * PRIM_BYTES,
+    self.active_prim_slot_base,
+    self.max_prims * PRIM_BYTES,
   )
   cmd.bind_storage(
     pipe,
     1,
     self.grad_ssbo,
-    offset=self.slot_stop_base(),
-    size=self.max_stops * STOP_BYTES,
+    self.slot_stop_base(),
+    self.max_stops * STOP_BYTES,
   )
   cmd.bind_texture(pipe, 0, self.glyph_cache.atlas.texture, self.sampler)
   cmd.bind_texture(pipe, 1, self.color_atlas.texture, self.sampler)
   cmd.bind_texture(pipe, 2, self.glyph_cache.msdf_atlas.texture, self.sampler)
   match self.bindless_heap {
-    Some(heap) => cmd.bind_bindless_heap(pipe, heap, set_index=1)
+    Some(heap) => cmd.bind_bindless_heap(pipe, heap, 1)
     None => ()
   }
   let fw = Float::from_int(self.active_w)
@@ -1429,14 +1429,14 @@ fn Renderer2D::flush_prims(
     (0.0 : Float),
     (0.0 : Float),
     (0.0 : Float),
-  ])
+  ], 0)
   // Clipping is applied per instance in the fragment shader, so the hardware
   // scissor stays at the full target and batches survive rect-clip changes.
   // One upload per batch instead of one per primitive.
   self.active_prim_ssbo.upload_floats(
     self.prim_batch_scratch,
-    offset=self.active_prim_slot_base + self.prim_batch_start * PRIM_BYTES,
-    count=count * PRIM_FLOATS,
+    self.active_prim_slot_base + self.prim_batch_start * PRIM_BYTES,
+    count * PRIM_FLOATS,
   )
   self.upload_bytes = self.upload_bytes + count * PRIM_BYTES
   cmd.set_scissor(0, 0, self.active_w, self.active_h)
@@ -1446,7 +1446,7 @@ fn Renderer2D::flush_prims(
 }
 
 ///|
-fn Renderer2D::flush_atlas_uploads(self : Renderer2D) -> Unit raise @tycho.RhiError {
+fn Renderer2D::flush_atlas_uploads(self : Renderer2D) -> Unit raise @rhi.RhiError {
   self.glyph_cache.atlas.flush_uploads()
   self.glyph_cache.msdf_atlas.flush_uploads()
   self.color_atlas.flush_uploads()
@@ -1562,7 +1562,7 @@ fn image_upload_pixels(img : Image2D) -> Bytes {
 fn Renderer2D::ensure_image_texture(
   self : Renderer2D,
   img : Image2D,
-) -> (Int, Int, Int)? raise @tycho.RhiError {
+) -> (Int, Int, Int)? raise @rhi.RhiError {
   match self.bindless_heap {
     None => return None
     Some(_) => ()
@@ -1579,9 +1579,9 @@ fn Renderer2D::ensure_image_texture(
     return None
   }
   let fmt = if img.srgb {
-    @tycho.TextureFormat::RGBA8Srgb
+    @rhi.TextureFormat::RGBA8Srgb
   } else {
-    @tycho.TextureFormat::RGBA8
+    @rhi.TextureFormat::RGBA8
   }
   let tex = self.dev.create_texture_mipmapped(
     img.width,
@@ -1599,7 +1599,7 @@ fn Renderer2D::ensure_image_texture(
 fn Renderer2D::ensure_image_uv(
   self : Renderer2D,
   img : Image2D,
-) -> (Float, Float, Float, Float) raise @tycho.RhiError {
+) -> (Float, Float, Float, Float) raise @rhi.RhiError {
   match self.uploaded_images.get(img.id) {
     Some(uv) => return uv
     None => ()
@@ -1650,7 +1650,7 @@ fn Renderer2D::ensure_image_uv(
 fn Renderer2D::upload_path_verts(
   self : Renderer2D,
   verts : Array[Float],
-) -> (Int, Int) raise @tycho.RhiError {
+) -> (Int, Int) raise @rhi.RhiError {
   let n_verts = verts.length() / 2
   let avail = self.max_path_verts - self.path_cursor
   let use_verts = if n_verts > avail { avail } else { n_verts }
@@ -1663,7 +1663,7 @@ fn Renderer2D::upload_path_verts(
   }
   let start_vert = self.path_cursor
   let byte_off = self.slot_path_base() + start_vert * PATH_VERT_BYTES
-  self.path_vbuf.upload_floats(self.path_scratch, offset=byte_off, count=n_floats)
+  self.path_vbuf.upload_floats(self.path_scratch, byte_off, n_floats)
   self.upload_bytes = self.upload_bytes + n_floats * 4
   self.path_cursor = start_vert + use_verts
   (start_vert, use_verts)
@@ -1987,14 +1987,14 @@ fn Renderer2D::tessellate_stroke_cached(
 ///|
 fn Renderer2D::draw_path_raw(
   self : Renderer2D,
-  cmd : @tycho.CommandBuffer,
+  cmd : @rhi.CommandBuffer,
   path : Path,
   paint : Paint,
   xf : Matrix3,
   target_w : Int,
   target_h : Int,
   use_msaa : Bool,
-) -> Unit raise @tycho.RhiError {
+) -> Unit raise @rhi.RhiError {
   let fw = Float::from_int(target_w)
   let fh = Float::from_int(target_h)
   if paint.style == PaintStyle::Fill || paint.style == PaintStyle::StrokeAndFill {
@@ -2018,8 +2018,8 @@ fn Renderer2D::draw_path_raw(
         }
       }
       cmd.bind_pipeline(st_pipe)
-      cmd.bind_vertex(0, self.path_vbuf, offset=self.slot_path_base())
-      cmd.push_constants_floats(st_pipe, [fw, fh, (1.0 : Float) / fw, (1.0 : Float) / fh])
+      cmd.bind_vertex(0, self.path_vbuf, self.slot_path_base())
+      cmd.push_constants_floats(st_pipe, [fw, fh, (1.0 : Float) / fw, (1.0 : Float) / fh], 0)
       cmd.draw_instanced(vcnt, 1, vstart, 0)
 
       let cov_pipe = if use_msaa {
@@ -2031,8 +2031,8 @@ fn Renderer2D::draw_path_raw(
       }
       cmd.bind_pipeline(cov_pipe)
       cmd.set_stencil_reference(if !use_msaa && self.has_stencil_clip { 128 } else { 0 })
-      cmd.bind_vertex(0, self.path_vbuf, offset=self.slot_path_base())
-      cmd.push_constants_floats(cov_pipe, path_cover_pc(target_w, target_h, paint))
+      cmd.bind_vertex(0, self.path_vbuf, self.slot_path_base())
+      cmd.push_constants_floats(cov_pipe, path_cover_pc(target_w, target_h, paint), 0)
       cmd.draw_instanced(ccnt, 1, cstart, 0)
     }
   }
@@ -2051,8 +2051,8 @@ fn Renderer2D::draw_path_raw(
       if !use_msaa && self.has_stencil_clip {
         cmd.set_stencil_reference(128)
       }
-      cmd.bind_vertex(0, self.path_vbuf, offset=self.slot_path_base())
-      cmd.push_constants_floats(spipe, path_cover_pc(target_w, target_h, paint))
+      cmd.bind_vertex(0, self.path_vbuf, self.slot_path_base())
+      cmd.push_constants_floats(spipe, path_cover_pc(target_w, target_h, paint), 0)
       cmd.draw_instanced(vcnt, 1, vstart, 0)
     }
   }
@@ -2092,7 +2092,7 @@ fn Renderer2D::coverage_for(
   self : Renderer2D,
   path : Path,
   xf : Matrix3,
-) -> CachedCoverage? raise @tycho.RhiError {
+) -> CachedCoverage? raise @rhi.RhiError {
   if self.coverage_tex_id < 0 {
     // Fallback path stores coverage in the glyph atlas, so glyph compaction
     // invalidates coverage UVs too.
@@ -2255,7 +2255,7 @@ fn Renderer2D::color_glyph_for(
   font : FontFace,
   cp : Int,
   size : Float,
-) -> CachedColorGlyph? raise @tycho.RhiError {
+) -> CachedColorGlyph? raise @rhi.RhiError {
   let q4 = (size * (4.0 : Float) + (0.5 : Float)).to_int()
   let key = font.id()
   let arr = match self.color_glyphs.get(key) {
@@ -2343,10 +2343,10 @@ fn Renderer2D::color_glyph_for(
 // path is too large or could not be allocated (caller falls back to MSAA).
 fn Renderer2D::try_draw_coverage(
   self : Renderer2D,
-  cmd : @tycho.CommandBuffer,
+  cmd : @rhi.CommandBuffer,
   path : Path,
   paint : Paint,
-) -> Bool raise @tycho.RhiError {
+) -> Bool raise @rhi.RhiError {
   if path.is_empty() {
     return false
   }
@@ -2426,30 +2426,30 @@ fn Renderer2D::vert_pipe_for(
   self : Renderer2D,
   fi : Int,
   has_clip : Bool,
-) -> @tycho.Pipeline raise @tycho.RhiError {
+) -> @rhi.Pipeline raise @rhi.RhiError {
   let idx = fi * 2 + (if has_clip { 1 } else { 0 })
   match self.vert_pipes[idx] {
     Some(p) => p
     None => {
       let fmt = match fi {
-        0 => @tycho.TextureFormat::RGBA8
-        1 => @tycho.TextureFormat::BGRA8
-        2 => @tycho.TextureFormat::RGBA8Srgb
-        _ => @tycho.TextureFormat::BGRA8Srgb
+        0 => @rhi.TextureFormat::RGBA8
+        1 => @rhi.TextureFormat::BGRA8
+        2 => @rhi.TextureFormat::RGBA8Srgb
+        _ => @rhi.TextureFormat::BGRA8Srgb
       }
-      let layout = @tycho.VertexBufferLayout::new(VERT_BYTES, [
-        @tycho.VertexAttribute::new(0, @tycho.VertexFormat::Float2, 0),
-        @tycho.VertexAttribute::new(1, @tycho.VertexFormat::Float4, 8),
-        @tycho.VertexAttribute::new(2, @tycho.VertexFormat::Float2, 24),
+      let layout = @rhi.VertexBufferLayout::new(VERT_BYTES, [
+        @rhi.VertexAttribute::new(0, @rhi.VertexFormat::Float2, 0),
+        @rhi.VertexAttribute::new(1, @rhi.VertexFormat::Float4, 8),
+        @rhi.VertexAttribute::new(2, @rhi.VertexFormat::Float2, 24),
       ])
       let pipe = self.dev.create_graphics_pipeline(
-        @tycho.PipelineDesc::from_spirv(
+        @rhi.PipelineDesc::from_spirv(
           spv_vertices_vert,
           spv_vertices_frag,
-          blend_mode=@tycho.BlendMode::Premultiplied,
-          cull_mode=@tycho.CullMode::None,
+          blend_mode=@rhi.BlendMode::Premultiplied,
+          cull_mode=@rhi.CullMode::None,
           color_format=fmt,
-          depth_format=@tycho.TextureFormat::Depth24Stencil8,
+          depth_format=@rhi.TextureFormat::Depth24Stencil8,
           stencil?=if has_clip { Some(self.st_test_clip) } else { None },
           vertex_layouts=[layout],
         ),
@@ -2463,12 +2463,12 @@ fn Renderer2D::vert_pipe_for(
 ///|
 fn Renderer2D::draw_vertices_gpu(
   self : Renderer2D,
-  cmd : @tycho.CommandBuffer,
+  cmd : @rhi.CommandBuffer,
   vertices : Array[Vertex2D],
   indices : Array[Int],
   _paint : Paint,
   image : Image2D?,
-) -> Unit raise @tycho.RhiError {
+) -> Unit raise @rhi.RhiError {
   let n_in = vertices.length()
   if n_in < 3 || self.active_w <= 0 || self.active_h <= 0 {
     return
@@ -2496,8 +2496,8 @@ fn Renderer2D::draw_vertices_gpu(
   let vbase = self.slot_vert_base() + self.vert_cursor * VERT_BYTES
   self.vert_vbuf.upload_floats(
     self.vert_scratch,
-    offset=vbase,
-    count=n * VERT_FLOATS,
+    vbase,
+    n * VERT_FLOATS,
   )
   let idx_avail = MAX_INDICES_PER_FRAME - self.vert_index_cursor
   let idx_want = if indices.length() == 0 { n } else { indices.length() }
@@ -2515,8 +2515,8 @@ fn Renderer2D::draw_vertices_gpu(
   let ibase = self.slot_index_base() + self.vert_index_cursor * 4
   self.vert_ibuf.upload_uint32(
     self.vert_index_scratch,
-    offset=ibase,
-    count=idx_count,
+    ibase,
+    idx_count,
   )
   self.vert_cursor = self.vert_cursor + n
   self.vert_index_cursor = self.vert_index_cursor + idx_count
@@ -2538,8 +2538,8 @@ fn Renderer2D::draw_vertices_gpu(
   if self.has_stencil_clip {
     cmd.set_stencil_reference(128)
   }
-  cmd.bind_vertex(0, self.vert_vbuf, offset=vbase)
-  cmd.bind_index(self.vert_ibuf, @tycho.IndexType::Uint32, offset=ibase)
+  cmd.bind_vertex(0, self.vert_vbuf, vbase)
+  cmd.bind_index(self.vert_ibuf, @rhi.IndexType::Uint32, ibase)
   cmd.bind_texture(pipe, 0, self.color_atlas.texture, self.sampler)
   let fw = Float::from_int(self.active_w)
   let fh = Float::from_int(self.active_h)
@@ -2560,17 +2560,17 @@ fn Renderer2D::draw_vertices_gpu(
     (0.0 : Float),
     (0.0 : Float),
     (0.0 : Float),
-  ])
-  cmd.draw_indexed(idx_count)
+  ], 0)
+  cmd.draw_indexed(idx_count, 1)
 }
 
 ///|
 fn Renderer2D::draw_path_gpu(
   self : Renderer2D,
-  cmd : @tycho.CommandBuffer,
+  cmd : @rhi.CommandBuffer,
   path : Path,
   paint : Paint,
-) -> Unit raise @tycho.RhiError {
+) -> Unit raise @rhi.RhiError {
   self.flush_prims(cmd)
   let use_msaa = paint.anti_alias && self.msaa_supported
   let has_filter = match paint.image_filter {
@@ -2612,31 +2612,31 @@ fn Renderer2D::draw_path_gpu(
         bw,
         bh,
         with_depth_stencil=true,
-        samples=@tycho.SampleCount::X4,
+        samples=@rhi.SampleCount::X4,
         slot=self.active_rt_slot,
       )
       let msaa_ds = msaa_ds_opt.unwrap()
       cmd.render_pass(
         [
-          @tycho.RenderTargetDesc::new(
-            msaa_col,
-            load_op=@tycho.LoadOp::Clear,
-            store_op=@tycho.StoreOp::DontCare,
-            clear_color=@tycho.ClearColor::rgba((0.0 : Float), (0.0 : Float), (0.0 : Float), (0.0 : Float)),
-            resolve_texture=res_col,
+          @rhi.RenderTargetDesc::new(
+            msaa_col.id(),
+            load_op=@rhi.LoadOp::Clear,
+            store_op=@rhi.StoreOp::DontCare,
+            clear_color=@rhi.ClearColor::rgba((0.0 : Float), (0.0 : Float), (0.0 : Float), (0.0 : Float)),
+            resolve_texture=res_col.id(),
           ),
         ],
         depth=
-          @tycho.DepthTargetDesc::new(
-            msaa_ds,
-            load_op=@tycho.LoadOp::Clear,
-            store_op=@tycho.StoreOp::DontCare,
-            stencil_load_op=@tycho.LoadOp::Clear,
-            stencil_store_op=@tycho.StoreOp::DontCare,
+          @rhi.DepthTargetDesc::new(
+            msaa_ds.id(),
+            load_op=@rhi.LoadOp::Clear,
+            store_op=@rhi.StoreOp::DontCare,
+            stencil_load_op=@rhi.LoadOp::Clear,
+            stencil_store_op=@rhi.StoreOp::DontCare,
             clear_stencil=0,
           )
         ,
-  fn(pass) raise @tycho.RhiError {
+  fn(pass) raise @rhi.RhiError {
         pass.set_viewport((0.0 : Float), (0.0 : Float), Float::from_int(msaa_col.width()), Float::from_int(msaa_col.height()))
         pass.set_scissor(0, 0, bw, bh)
         self.draw_path_raw(cmd, path, paint, local_xf, msaa_col.width(), msaa_col.height(), true)
@@ -2650,9 +2650,9 @@ fn Renderer2D::draw_path_gpu(
         res_ds.unwrap(),
         res_col.width(),
         res_col.height(),
-        @tycho.LoadOp::Clear,
+        @rhi.LoadOp::Clear,
         Color::transparent(),
-        @tycho.LoadOp::Clear,
+        @rhi.LoadOp::Clear,
       )
       cmd.set_scissor(0, 0, bw, bh)
       self.draw_path_raw(cmd, path, paint, local_xf, res_col.width(), res_col.height(), false)
@@ -2679,7 +2679,7 @@ fn Renderer2D::draw_path_gpu(
           src_u1=su1,
           src_v1=sv1,
         )
-        self.begin_target_pass(cmd, otex, ods, ow, oh, @tycho.LoadOp::Load, Color::transparent(), @tycho.LoadOp::Load)
+        self.begin_target_pass(cmd, otex, ods, ow, oh, @rhi.LoadOp::Load, Color::transparent(), @rhi.LoadOp::Load)
         let bu1 = Float::from_int(bbw) / Float::from_int(btex.width())
         let bv1 = Float::from_int(bbh) / Float::from_int(btex.height())
         self.composite_texture(cmd, btex, (0.0 : Float), (0.0 : Float), bu1, bv1, dst_r, Color::white(), paint.blend_mode, self.cur_clip_rrect)
@@ -2697,18 +2697,18 @@ fn Renderer2D::draw_path_gpu(
           src_u1=su1,
           src_v1=sv1,
         )
-        self.begin_target_pass(cmd, otex, ods, ow, oh, @tycho.LoadOp::Load, Color::transparent(), @tycho.LoadOp::Load)
+        self.begin_target_pass(cmd, otex, ods, ow, oh, @rhi.LoadOp::Load, Color::transparent(), @rhi.LoadOp::Load)
         let bu1 = Float::from_int(bbw) / Float::from_int(btex.width())
         let bv1 = Float::from_int(bbh) / Float::from_int(btex.height())
         self.composite_texture(cmd, btex, (0.0 : Float), (0.0 : Float), bu1, bv1, dst_r.offset(dx, dy), scol, paint.blend_mode, self.cur_clip_rrect, mode=(3.0 : Float))
         self.composite_texture(cmd, res_col, (0.0 : Float), (0.0 : Float), su1, sv1, dst_r, Color::white(), paint.blend_mode, self.cur_clip_rrect)
       }
       Some(ImageFilter::ColorMatrix(mat)) => {
-        self.begin_target_pass(cmd, otex, ods, ow, oh, @tycho.LoadOp::Load, Color::transparent(), @tycho.LoadOp::Load)
+        self.begin_target_pass(cmd, otex, ods, ow, oh, @rhi.LoadOp::Load, Color::transparent(), @rhi.LoadOp::Load)
         self.composite_texture(cmd, res_col, (0.0 : Float), (0.0 : Float), su1, sv1, dst_r, Color::white(), paint.blend_mode, self.cur_clip_rrect, mode=(2.0 : Float), color_matrix=mat)
       }
       None => {
-        self.begin_target_pass(cmd, otex, ods, ow, oh, @tycho.LoadOp::Load, Color::transparent(), @tycho.LoadOp::Load)
+        self.begin_target_pass(cmd, otex, ods, ow, oh, @rhi.LoadOp::Load, Color::transparent(), @rhi.LoadOp::Load)
         self.composite_texture(cmd, res_col, (0.0 : Float), (0.0 : Float), su1, sv1, dst_r, Color::white(), paint.blend_mode, self.cur_clip_rrect)
       }
     }
@@ -2726,8 +2726,8 @@ fn Renderer2D::draw_path_gpu(
 ///|
 fn Renderer2D::downsample_region(
   self : Renderer2D,
-  cmd : @tycho.CommandBuffer,
-  src : @tycho.Texture,
+  cmd : @rhi.CommandBuffer,
+  src : @rhi.Texture,
   src_w : Int,
   src_h : Int,
   src_u0 : Float,
@@ -2736,7 +2736,7 @@ fn Renderer2D::downsample_region(
   src_v1 : Float,
   dst_w : Int,
   dst_h : Int,
-) -> (@tycho.Texture, Int, Int) raise @tycho.RhiError {
+) -> (@rhi.Texture, Int, Int) raise @rhi.RhiError {
   let (dst, _) = self.rt_pool.acquire(
     dst_w,
     dst_h,
@@ -2750,11 +2750,11 @@ fn Renderer2D::downsample_region(
   let texel_u = (src_u1 - src_u0) / Float::from_int(sw)
   let texel_v = (src_v1 - src_v0) / Float::from_int(sh)
   cmd.render_pass([
-    @tycho.RenderTargetDesc::new(
-      dst,
-      load_op=@tycho.LoadOp::Clear,
-      store_op=@tycho.StoreOp::Store,
-      clear_color=@tycho.ClearColor::rgba((0.0 : Float), (0.0 : Float), (0.0 : Float), (0.0 : Float)),
+    @rhi.RenderTargetDesc::new(
+      dst.id(),
+      load_op=@rhi.LoadOp::Clear,
+      store_op=@rhi.StoreOp::Store,
+      clear_color=@rhi.ClearColor::rgba((0.0 : Float), (0.0 : Float), (0.0 : Float), (0.0 : Float)),
     ),
   ],
   fn(pass) {
@@ -2762,7 +2762,7 @@ fn Renderer2D::downsample_region(
     pass.set_scissor(0, 0, dst_w, dst_h)
     pass.bind_pipeline(self.blur_pipe)
     pass.bind_texture(self.blur_pipe, 0, src, self.sampler)
-    pass.bind_storage(self.blur_pipe, 0, self.color_mat_ssbo, offset=self.slot_cmat_base(), size=80)
+    pass.bind_storage(self.blur_pipe, 0, self.color_mat_ssbo, self.slot_cmat_base(), 80)
     pass.push_constants_floats(self.blur_pipe, [
       (0.0 : Float),
       (0.0 : Float),
@@ -2788,7 +2788,7 @@ fn Renderer2D::downsample_region(
       (0.0 : Float),
       (0.0 : Float),
       (0.0 : Float),
-    ])
+    ], 0)
     pass.draw(6, 1)
   
   },
@@ -2799,8 +2799,8 @@ fn Renderer2D::downsample_region(
 ///|
 fn Renderer2D::run_blur_passes(
   self : Renderer2D,
-  cmd : @tycho.CommandBuffer,
-  src : @tycho.Texture,
+  cmd : @rhi.CommandBuffer,
+  src : @rhi.Texture,
   src_w : Int,
   src_h : Int,
   sx : Float,
@@ -2809,7 +2809,7 @@ fn Renderer2D::run_blur_passes(
   src_v0? : Float = (0.0 : Float),
   src_u1? : Float = (1.0 : Float),
   src_v1? : Float = (1.0 : Float),
-) -> (@tycho.Texture, Int, Int) raise @tycho.RhiError {
+) -> (@rhi.Texture, Int, Int) raise @rhi.RhiError {
   // The embedded 9-tap kernel has sigma ~= 1.7 texels. Downsample by 2 until the
   // requested sigma is representable with a step <= 4 texels, so large-radius
   // blurs stay well sampled instead of becoming sparse and banded.
@@ -2863,11 +2863,11 @@ fn Renderer2D::run_blur_passes(
 
   // Horizontal pass into tex_a
   cmd.render_pass([
-    @tycho.RenderTargetDesc::new(
-      tex_a,
-      load_op=@tycho.LoadOp::Clear,
-      store_op=@tycho.StoreOp::Store,
-      clear_color=@tycho.ClearColor::rgba((0.0 : Float), (0.0 : Float), (0.0 : Float), (0.0 : Float)),
+    @rhi.RenderTargetDesc::new(
+      tex_a.id(),
+      load_op=@rhi.LoadOp::Clear,
+      store_op=@rhi.StoreOp::Store,
+      clear_color=@rhi.ClearColor::rgba((0.0 : Float), (0.0 : Float), (0.0 : Float), (0.0 : Float)),
     ),
   ],
   fn(pass) {
@@ -2875,7 +2875,7 @@ fn Renderer2D::run_blur_passes(
     pass.set_scissor(0, 0, bw, bh)
     pass.bind_pipeline(self.blur_pipe)
     pass.bind_texture(self.blur_pipe, 0, cur_tex, self.sampler)
-    pass.bind_storage(self.blur_pipe, 0, self.color_mat_ssbo, offset=self.slot_cmat_base(), size=80)
+    pass.bind_storage(self.blur_pipe, 0, self.color_mat_ssbo, self.slot_cmat_base(), 80)
     pass.push_constants_floats(self.blur_pipe, [
       (0.0 : Float),
       (0.0 : Float),
@@ -2901,7 +2901,7 @@ fn Renderer2D::run_blur_passes(
       (0.0 : Float),
       (0.0 : Float),
       (0.0 : Float),
-    ])
+    ], 0)
     pass.draw(6, 1)
   
   },
@@ -2911,11 +2911,11 @@ fn Renderer2D::run_blur_passes(
   let btex_w = Float::from_int(tex_b.width())
   let btex_h = Float::from_int(tex_b.height())
   cmd.render_pass([
-    @tycho.RenderTargetDesc::new(
-      tex_b,
-      load_op=@tycho.LoadOp::Clear,
-      store_op=@tycho.StoreOp::Store,
-      clear_color=@tycho.ClearColor::rgba((0.0 : Float), (0.0 : Float), (0.0 : Float), (0.0 : Float)),
+    @rhi.RenderTargetDesc::new(
+      tex_b.id(),
+      load_op=@rhi.LoadOp::Clear,
+      store_op=@rhi.StoreOp::Store,
+      clear_color=@rhi.ClearColor::rgba((0.0 : Float), (0.0 : Float), (0.0 : Float), (0.0 : Float)),
     ),
   ],
   fn(pass) {
@@ -2923,7 +2923,7 @@ fn Renderer2D::run_blur_passes(
     pass.set_scissor(0, 0, bw, bh)
     pass.bind_pipeline(self.blur_pipe)
     pass.bind_texture(self.blur_pipe, 0, tex_a, self.sampler)
-    pass.bind_storage(self.blur_pipe, 0, self.color_mat_ssbo, offset=self.slot_cmat_base(), size=80)
+    pass.bind_storage(self.blur_pipe, 0, self.color_mat_ssbo, self.slot_cmat_base(), 80)
     pass.push_constants_floats(self.blur_pipe, [
       (0.0 : Float),
       (0.0 : Float),
@@ -2949,7 +2949,7 @@ fn Renderer2D::run_blur_passes(
       (0.0 : Float),
       (0.0 : Float),
       (0.0 : Float),
-    ])
+    ], 0)
     pass.draw(6, 1)
   
   },
@@ -2961,31 +2961,30 @@ fn Renderer2D::run_blur_passes(
 ///|
 fn Renderer2D::begin_target_pass(
   self : Renderer2D,
-  cmd : @tycho.CommandBuffer,
-  tex : @tycho.Texture,
-  ds : @tycho.Texture,
+  cmd : @rhi.CommandBuffer,
+  tex : @rhi.Texture,
+  ds : @rhi.Texture,
   logical_w : Int,
   logical_h : Int,
-  load_op : @tycho.LoadOp,
+  load_op : @rhi.LoadOp,
   clear_color : Color,
-  stencil_load_op : @tycho.LoadOp,
-) -> Unit raise @tycho.RhiError {
+  stencil_load_op : @rhi.LoadOp,
+) -> Unit raise @rhi.RhiError {
   cmd.begin_render_pass(
     [
-      @tycho.RenderTargetDesc::new(
-        tex,
+      @rhi.RenderTargetDesc::new(
+        tex.id(),
         load_op~,
-        store_op=@tycho.StoreOp::Store,
+        store_op=@rhi.StoreOp::Store,
         clear_color=clear_color.to_clear_color(),
       ),
     ],
-    depth=
-      @tycho.DepthTargetDesc::new(
-        ds,
-        load_op=@tycho.LoadOp::DontCare,
-        store_op=@tycho.StoreOp::DontCare,
+    @rhi.DepthTargetDesc::new(
+        ds.id(),
+        load_op=@rhi.LoadOp::DontCare,
+        store_op=@rhi.StoreOp::DontCare,
         stencil_load_op~,
-        stencil_store_op=@tycho.StoreOp::Store,
+        stencil_store_op=@rhi.StoreOp::Store,
         clear_stencil=0,
       )
     ,
@@ -3006,8 +3005,8 @@ fn Renderer2D::begin_target_pass(
 ///|
 fn Renderer2D::composite_texture(
   self : Renderer2D,
-  cmd : @tycho.CommandBuffer,
-  src : @tycho.Texture,
+  cmd : @rhi.CommandBuffer,
+  src : @rhi.Texture,
   src_u0 : Float,
   src_v0 : Float,
   src_u1 : Float,
@@ -3018,11 +3017,11 @@ fn Renderer2D::composite_texture(
   clip_rrect : RRect?,
   mode? : Float = (1.0 : Float),
   color_matrix? : FixedArray[Float],
-) -> Unit raise @tycho.RhiError {
+) -> Unit raise @rhi.RhiError {
   match color_matrix {
     Some(mat) =>
       if mat.length() >= 20 {
-        self.color_mat_ssbo.upload_floats(mat, offset=self.slot_cmat_base(), count=20)
+        self.color_mat_ssbo.upload_floats(mat, self.slot_cmat_base(), 20)
       }
     None => ()
   }
@@ -3057,7 +3056,7 @@ fn Renderer2D::composite_texture(
   )
   cmd.bind_pipeline(pipe)
   cmd.bind_texture(pipe, 0, src, self.sampler)
-  cmd.bind_storage(pipe, 0, self.color_mat_ssbo, offset=self.slot_cmat_base(), size=80)
+  cmd.bind_storage(pipe, 0, self.color_mat_ssbo, self.slot_cmat_base(), 80)
   cmd.push_constants_floats(pipe, [
     dst_rect_px.x / aw_f,
     dst_rect_px.y / ah_f,
@@ -3083,7 +3082,7 @@ fn Renderer2D::composite_texture(
     rtr,
     rbr,
     rbl,
-  ])
+  ], 0)
   cmd.draw(6, 1)
 }
 
@@ -3092,10 +3091,10 @@ fn Renderer2D::composite_texture(
 // when batching is not pixel-equivalent (filters, non-SrcOver, stencil clips).
 fn Renderer2D::queue_path(
   self : Renderer2D,
-  cmd : @tycho.CommandBuffer,
+  cmd : @rhi.CommandBuffer,
   path : Path,
   paint : Paint,
-) -> Unit raise @tycho.RhiError {
+) -> Unit raise @rhi.RhiError {
   // Solid antialiased fills go through the CPU coverage atlas first; MSAA
   // remains the fallback for large paths, gradients, and filters.
   let solid_fill = paint.style == PaintStyle::Fill &&
@@ -3156,8 +3155,8 @@ fn Renderer2D::queue_path(
 ///|
 fn Renderer2D::flush_path_batch(
   self : Renderer2D,
-  cmd : @tycho.CommandBuffer,
-) -> Unit raise @tycho.RhiError {
+  cmd : @rhi.CommandBuffer,
+) -> Unit raise @rhi.RhiError {
   if self.path_batch.length() == 0 {
     self.path_batch_bounds = None
     return
@@ -3199,32 +3198,32 @@ fn Renderer2D::flush_path_batch(
     bw,
     bh,
     with_depth_stencil=true,
-    samples=@tycho.SampleCount::X4,
+    samples=@rhi.SampleCount::X4,
     slot=self.active_rt_slot,
   )
   let msaa_ds = msaa_ds_opt.unwrap()
   self.path_batch_count = self.path_batch_count + 1
   cmd.render_pass(
     [
-      @tycho.RenderTargetDesc::new(
-        msaa_col,
-        load_op=@tycho.LoadOp::Clear,
-        store_op=@tycho.StoreOp::DontCare,
-        clear_color=@tycho.ClearColor::rgba((0.0 : Float), (0.0 : Float), (0.0 : Float), (0.0 : Float)),
-        resolve_texture=res_col,
+      @rhi.RenderTargetDesc::new(
+        msaa_col.id(),
+        load_op=@rhi.LoadOp::Clear,
+        store_op=@rhi.StoreOp::DontCare,
+        clear_color=@rhi.ClearColor::rgba((0.0 : Float), (0.0 : Float), (0.0 : Float), (0.0 : Float)),
+        resolve_texture=res_col.id(),
       ),
     ],
     depth=
-      @tycho.DepthTargetDesc::new(
-        msaa_ds,
-        load_op=@tycho.LoadOp::Clear,
-        store_op=@tycho.StoreOp::DontCare,
-        stencil_load_op=@tycho.LoadOp::Clear,
-        stencil_store_op=@tycho.StoreOp::DontCare,
+      @rhi.DepthTargetDesc::new(
+        msaa_ds.id(),
+        load_op=@rhi.LoadOp::Clear,
+        store_op=@rhi.StoreOp::DontCare,
+        stencil_load_op=@rhi.LoadOp::Clear,
+        stencil_store_op=@rhi.StoreOp::DontCare,
         clear_stencil=0,
       )
     ,
-  fn(pass) raise @tycho.RhiError {
+  fn(pass) raise @rhi.RhiError {
     pass.set_viewport(
       (0.0 : Float),
       (0.0 : Float),
@@ -3264,9 +3263,9 @@ fn Renderer2D::flush_path_batch(
     ods,
     ow,
     oh,
-    @tycho.LoadOp::Load,
+    @rhi.LoadOp::Load,
     Color::transparent(),
-    @tycho.LoadOp::Load,
+    @rhi.LoadOp::Load,
   )
   let rw = Float::from_int(res_col.width())
   let rh = Float::from_int(res_col.height())
@@ -3337,9 +3336,9 @@ fn rotate_coverage(
 ///|
 fn Renderer2D::replay_ops(
   self : Renderer2D,
-  cmd : @tycho.CommandBuffer,
+  cmd : @rhi.CommandBuffer,
   ops : FixedArray[DrawOp],
-) -> Unit raise @tycho.RhiError {
+) -> Unit raise @rhi.RhiError {
   for op in ops {
     match op {
       DrawOp::DrawPath(path, paint) => {
@@ -3478,9 +3477,9 @@ fn Renderer2D::replay_ops(
           lds,
           ltex.width(),
           ltex.height(),
-          @tycho.LoadOp::Clear,
+          @rhi.LoadOp::Clear,
           Color::transparent(),
-          @tycho.LoadOp::Clear,
+          @rhi.LoadOp::Clear,
         )
         // Render layer content in layer-local coordinates so the bucket-padded
         // region stays empty and compositing only reads [0, lw] x [0, lh].
@@ -3536,9 +3535,9 @@ fn Renderer2D::replay_ops(
             ods,
             otex.width(),
             otex.height(),
-            @tycho.LoadOp::Load,
+            @rhi.LoadOp::Load,
             Color::transparent(),
-            @tycho.LoadOp::Load,
+            @rhi.LoadOp::Load,
           )
           let b_u1 = Float::from_int(bw) / Float::from_int(btex.width())
           let b_v1 = Float::from_int(bh) / Float::from_int(btex.height())
@@ -3572,7 +3571,7 @@ fn Renderer2D::replay_ops(
               let mut draw_tex = ltex
               let mut src_u1 = base_u1
               let mut src_v1 = base_v1
-              let mut shadow_tex : @tycho.Texture? = None
+              let mut shadow_tex : @rhi.Texture? = None
               let mut shadow_u1 = (1.0 : Float)
               let mut shadow_v1 = (1.0 : Float)
               if !st.layer_empty {
@@ -3622,9 +3621,9 @@ fn Renderer2D::replay_ops(
                 ods,
                 st.outer_w,
                 st.outer_h,
-                @tycho.LoadOp::Load,
+                @rhi.LoadOp::Load,
                 Color::transparent(),
-                @tycho.LoadOp::Load,
+                @rhi.LoadOp::Load,
               )
               self.cur_transform = st.transform
               self.cur_scissor = st.scissor
@@ -3702,11 +3701,10 @@ fn Renderer2D::replay_ops(
                 ])
                 cmd.set_scissor(0, 0, self.active_w, self.active_h)
                 cmd.bind_pipeline(self.stencil_clear_clip_pipe)
-                cmd.bind_vertex(0, self.path_vbuf, offset=self.slot_path_base())
+                cmd.bind_vertex(0, self.path_vbuf, self.slot_path_base())
                 cmd.push_constants_floats(
                   self.stencil_clear_clip_pipe,
-                  [fw, fh, (1.0 : Float) / fw, (1.0 : Float) / fh],
-                )
+                  [fw, fh, (1.0 : Float) / fw, (1.0 : Float) / fh], 0)
                 cmd.draw_instanced(ccnt, 1, cstart, 0)
               }
             }
@@ -3731,8 +3729,8 @@ fn Renderer2D::replay_ops(
               let (sstart, scnt) = self.upload_path_verts([l, t, r_x, t, r_x, b_y, l, t, r_x, b_y, l, b_y])
               cmd.set_scissor(0, 0, self.active_w, self.active_h)
               cmd.bind_pipeline(self.stencil_clip_pipe)
-              cmd.bind_vertex(0, self.path_vbuf, offset=self.slot_path_base())
-              cmd.push_constants_floats(self.stencil_clip_pipe, [fw, fh, (1.0 : Float) / fw, (1.0 : Float) / fh])
+              cmd.bind_vertex(0, self.path_vbuf, self.slot_path_base())
+              cmd.push_constants_floats(self.stencil_clip_pipe, [fw, fh, (1.0 : Float) / fw, (1.0 : Float) / fh], 0)
               cmd.draw_instanced(scnt, 1, sstart, 0)
             }
             let (cstart, ccnt) = self.upload_path_verts([
@@ -3741,8 +3739,8 @@ fn Renderer2D::replay_ops(
             ])
             cmd.set_scissor(0, 0, self.active_w, self.active_h)
             cmd.bind_pipeline(self.stencil_clear_clip_pipe)
-            cmd.bind_vertex(0, self.path_vbuf, offset=self.slot_path_base())
-            cmd.push_constants_floats(self.stencil_clear_clip_pipe, [fw, fh, (1.0 : Float) / fw, (1.0 : Float) / fh])
+            cmd.bind_vertex(0, self.path_vbuf, self.slot_path_base())
+            cmd.push_constants_floats(self.stencil_clear_clip_pipe, [fw, fh, (1.0 : Float) / fw, (1.0 : Float) / fh], 0)
             cmd.draw_instanced(ccnt, 1, cstart, 0)
             self.has_stencil_clip = true
           }
@@ -3792,14 +3790,14 @@ fn Renderer2D::replay_ops(
                 let (sstart, scnt) = self.upload_path_verts([l, t, r_x, t, r_x, b_y, l, t, r_x, b_y, l, b_y])
                 cmd.set_scissor(0, 0, self.active_w, self.active_h)
                 cmd.bind_pipeline(self.stencil_clip_pipe)
-                cmd.bind_vertex(0, self.path_vbuf, offset=self.slot_path_base())
-                cmd.push_constants_floats(self.stencil_clip_pipe, [fw, fh, (1.0 : Float) / fw, (1.0 : Float) / fh])
+                cmd.bind_vertex(0, self.path_vbuf, self.slot_path_base())
+                cmd.push_constants_floats(self.stencil_clip_pipe, [fw, fh, (1.0 : Float) / fw, (1.0 : Float) / fh], 0)
                 cmd.draw_instanced(scnt, 1, sstart, 0)
               }
               cmd.set_scissor(0, 0, self.active_w, self.active_h)
               cmd.bind_pipeline(self.stencil_clear_clip_pipe)
-              cmd.bind_vertex(0, self.path_vbuf, offset=self.slot_path_base())
-              cmd.push_constants_floats(self.stencil_clear_clip_pipe, [fw, fh, (1.0 : Float) / fw, (1.0 : Float) / fh])
+              cmd.bind_vertex(0, self.path_vbuf, self.slot_path_base())
+              cmd.push_constants_floats(self.stencil_clear_clip_pipe, [fw, fh, (1.0 : Float) / fw, (1.0 : Float) / fh], 0)
               cmd.draw_instanced(vcnt, 1, vstart, 0)
               self.has_stencil_clip = true
             }
@@ -3822,11 +3820,10 @@ fn Renderer2D::replay_ops(
                 self.cur_scissor.height.to_int(),
               )
               cmd.bind_pipeline(self.stencil_clip_pipe)
-              cmd.bind_vertex(0, self.path_vbuf, offset=self.slot_path_base())
+              cmd.bind_vertex(0, self.path_vbuf, self.slot_path_base())
               cmd.push_constants_floats(
                 self.stencil_clip_pipe,
-                [fw, fh, (1.0 : Float) / fw, (1.0 : Float) / fh],
-              )
+                [fw, fh, (1.0 : Float) / fw, (1.0 : Float) / fh], 0)
               cmd.draw_instanced(vcnt, 1, vstart, 0)
               self.has_stencil_clip = true
             }
@@ -3839,17 +3836,16 @@ fn Renderer2D::replay_ops(
                 let (sstart, scnt) = self.upload_path_verts([l, t, r_x, t, r_x, b_y, l, t, r_x, b_y, l, b_y])
                 cmd.set_scissor(0, 0, self.active_w, self.active_h)
                 cmd.bind_pipeline(self.stencil_clip_pipe)
-                cmd.bind_vertex(0, self.path_vbuf, offset=self.slot_path_base())
-                cmd.push_constants_floats(self.stencil_clip_pipe, [fw, fh, (1.0 : Float) / fw, (1.0 : Float) / fh])
+                cmd.bind_vertex(0, self.path_vbuf, self.slot_path_base())
+                cmd.push_constants_floats(self.stencil_clip_pipe, [fw, fh, (1.0 : Float) / fw, (1.0 : Float) / fh], 0)
                 cmd.draw_instanced(scnt, 1, sstart, 0)
               }
               cmd.set_scissor(0, 0, self.active_w, self.active_h)
               cmd.bind_pipeline(self.stencil_clear_clip_pipe)
-              cmd.bind_vertex(0, self.path_vbuf, offset=self.slot_path_base())
+              cmd.bind_vertex(0, self.path_vbuf, self.slot_path_base())
               cmd.push_constants_floats(
                 self.stencil_clear_clip_pipe,
-                [fw, fh, (1.0 : Float) / fw, (1.0 : Float) / fh],
-              )
+                [fw, fh, (1.0 : Float) / fw, (1.0 : Float) / fh], 0)
               cmd.draw_instanced(vcnt, 1, vstart, 0)
               self.has_stencil_clip = true
             }
@@ -4396,7 +4392,7 @@ fn Renderer2D::reset_frame_state(
   self.cur_clip_rrect = None
   self.has_stencil_clip = false
   self.cur_blend = BlendMode2D::SrcOver
-  self.cur_color_format = @tycho.TextureFormat::RGBA8
+  self.cur_color_format = @rhi.TextureFormat::RGBA8
   self.path_batch.clear()
   self.path_batch_bounds = None
   self.path_batch_count = 0
@@ -4406,14 +4402,14 @@ fn Renderer2D::reset_frame_state(
 ///|
 fn Renderer2D::render_into_scene(
   self : Renderer2D,
-  cmd : @tycho.CommandBuffer,
+  cmd : @rhi.CommandBuffer,
   dl : DisplayList,
   width : Int,
   height : Int,
   clear_color : Color,
   slot? : Int = 0,
   rt_slot? : Int = 0,
-) -> @tycho.Texture raise @tycho.RhiError {
+) -> @rhi.Texture raise @rhi.RhiError {
   self.reset_frame_state(width, height, slot, rt_slot)
   let (scene_tex, scene_ds_opt) = self.rt_pool.acquire(
     width,
@@ -4428,9 +4424,9 @@ fn Renderer2D::render_into_scene(
     scene_ds,
     width,
     height,
-    @tycho.LoadOp::Clear,
+    @rhi.LoadOp::Clear,
     clear_color,
-    @tycho.LoadOp::Clear,
+    @rhi.LoadOp::Clear,
   )
   self.replay_ops(cmd, dl.ops)
   self.flush_path_batch(cmd)
@@ -4444,10 +4440,10 @@ fn Renderer2D::render_into_scene(
 /// variant so the pass can composite over existing swapchain content.
 fn Renderer2D::present_pipeline(
   self : Renderer2D,
-  fmt : @tycho.TextureFormat,
-  ds_opt : @tycho.TextureFormat?,
+  fmt : @rhi.TextureFormat,
+  ds_opt : @rhi.TextureFormat?,
   blend : Bool,
-) -> @tycho.Pipeline raise @tycho.RhiError {
+) -> @rhi.Pipeline raise @rhi.RhiError {
   if blend {
     match self.present_sc_blend_pipe {
       Some(p) => {
@@ -4460,11 +4456,11 @@ fn Renderer2D::present_pipeline(
       None => ()
     }
     let np = self.dev.create_graphics_pipeline(
-      @tycho.PipelineDesc::from_spirv(
+      @rhi.PipelineDesc::from_spirv(
         spv_blur_vert,
         spv_blur_frag,
-        blend_mode=@tycho.BlendMode::Premultiplied,
-        cull_mode=@tycho.CullMode::None,
+        blend_mode=@rhi.BlendMode::Premultiplied,
+        cull_mode=@rhi.CullMode::None,
         color_format=fmt,
         depth_format?=ds_opt,
       ),
@@ -4484,11 +4480,11 @@ fn Renderer2D::present_pipeline(
       None => ()
     }
     let np = self.dev.create_graphics_pipeline(
-      @tycho.PipelineDesc::from_spirv(
+      @rhi.PipelineDesc::from_spirv(
         spv_blur_vert,
         spv_blur_frag,
-        blend_mode=@tycho.BlendMode::Opaque,
-        cull_mode=@tycho.CullMode::None,
+        blend_mode=@rhi.BlendMode::Opaque,
+        cull_mode=@rhi.CullMode::None,
         color_format=fmt,
         depth_format?=ds_opt,
       ),
@@ -4506,19 +4502,19 @@ fn Renderer2D::present_pipeline(
 /// premultiplied 2D result on top.
 fn Renderer2D::present_scene(
   self : Renderer2D,
-  cmd : @tycho.CommandBuffer,
-  sc : @tycho.Swapchain,
-  scene_tex : @tycho.Texture,
+  cmd : @rhi.CommandBuffer,
+  sc : @rhi.Swapchain,
+  scene_tex : @rhi.Texture,
   scene_w : Int,
   scene_h : Int,
-  load_op : @tycho.LoadOp,
+  load_op : @rhi.LoadOp,
   clear_color : Color,
-) -> Unit raise @tycho.RhiError {
+) -> Unit raise @rhi.RhiError {
   let w = sc.width()
   let h = sc.height()
   let ds_opt = if sc.has_depth() { Some(sc.depth_format()) } else { None }
   let blend = match load_op {
-    @tycho.LoadOp::Load => true
+    @rhi.LoadOp::Load => true
     _ => false
   }
   let sc_pipe = self.present_pipeline(sc.color_format(), ds_opt, blend)
@@ -4528,14 +4524,14 @@ fn Renderer2D::present_scene(
   let dst_h_frac = Float::from_int(scene_h) / Float::from_int(h)
   cmd.swapchain_pass(
     sc,
-    load_op~,
-    clear_color=clear_color.to_clear_color(),
+    load_op,
+    clear_color.to_clear_color(),
   fn(pass) {
     pass.set_viewport((0.0 : Float), (0.0 : Float), Float::from_int(w), Float::from_int(h))
     pass.set_scissor(0, 0, w, h)
     pass.bind_pipeline(sc_pipe)
     pass.bind_texture(sc_pipe, 0, scene_tex, self.sampler)
-    pass.bind_storage(sc_pipe, 0, self.color_mat_ssbo, offset=self.slot_cmat_base(), size=80)
+    pass.bind_storage(sc_pipe, 0, self.color_mat_ssbo, self.slot_cmat_base(), 80)
     pass.push_constants_floats(sc_pipe, [
       (0.0 : Float),
       (0.0 : Float),
@@ -4561,7 +4557,7 @@ fn Renderer2D::present_scene(
       (0.0 : Float),
       (0.0 : Float),
       (0.0 : Float),
-    ])
+    ], 0)
     pass.draw(6, 1)
   
   },
@@ -4572,12 +4568,12 @@ fn Renderer2D::present_scene(
 ///|
 pub fn Renderer2D::render_offscreen(
   self : Renderer2D,
-  target : @tycho.Texture,
+  target : @rhi.Texture,
   dl : DisplayList,
   clear_color? : Color = Color::transparent(),
   damage? : Rect,
-  load_op? : @tycho.LoadOp = @tycho.LoadOp::Clear,
-) -> Unit raise @tycho.RhiError {
+  load_op? : @rhi.LoadOp = @rhi.LoadOp::Clear,
+) -> Unit raise @rhi.RhiError {
   self.frame_idx = self.frame_idx + 1
   self.dev.wait_idle()
   let w = target.width()
@@ -4610,7 +4606,7 @@ pub fn Renderer2D::render_offscreen(
   // Load keeps the existing pixels (3D scene underneath); a damage rect
   // additionally repaints only its clipped region.
   let color_load = match damage_clip {
-    Some(_) => @tycho.LoadOp::Load
+    Some(_) => @rhi.LoadOp::Load
     None => load_op
   }
   self.begin_target_pass(
@@ -4621,7 +4617,7 @@ pub fn Renderer2D::render_offscreen(
     h,
     color_load,
     clear_color,
-    @tycho.LoadOp::Clear,
+    @rhi.LoadOp::Clear,
   )
   match damage_clip {
     Some(d) => {
@@ -4675,12 +4671,12 @@ pub fn Renderer2D::render_offscreen(
 ///|
 pub fn Renderer2D::render_swapchain(
   self : Renderer2D,
-  sc : @tycho.Swapchain,
+  sc : @rhi.Swapchain,
   dl : DisplayList,
   clear_color? : Color = Color::black(),
   dl_size? : (Int, Int),
-  load_op? : @tycho.LoadOp = @tycho.LoadOp::Clear,
-) -> Unit raise @tycho.RhiError {
+  load_op? : @rhi.LoadOp = @rhi.LoadOp::Clear,
+) -> Unit raise @rhi.RhiError {
   self.frame_idx = self.frame_idx + 1
   let w = sc.width()
   let h = sc.height()
@@ -4692,7 +4688,7 @@ pub fn Renderer2D::render_swapchain(
   // carry a Depth24Stencil8 attachment (matching the prim pipelines) can skip
   // the offscreen scene texture and the full-screen presentation blit.
   if sc.has_depth() &&
-    sc.depth_format() == @tycho.TextureFormat::Depth24Stencil8 &&
+    sc.depth_format() == @rhi.TextureFormat::Depth24Stencil8 &&
     !dl.needs_offscreen() &&
     scene_w == w &&
     scene_h == h {
@@ -4706,8 +4702,8 @@ pub fn Renderer2D::render_swapchain(
     self.cur_color_format = sc.color_format()
     cmd.begin_swapchain_pass(
       sc,
-      load_op~,
-      clear_color=clear_color.to_clear_color(),
+      load_op,
+      clear_color.to_clear_color(),
     )
     self.replay_ops(cmd, dl.ops)
     self.flush_path_batch(cmd)
@@ -4739,13 +4735,13 @@ pub fn Renderer2D::render_swapchain(
 /// Defaults to `Load` with a transparent clear so the 3D image survives.
 pub fn Renderer2D::render_swapchain_pass(
   self : Renderer2D,
-  cmd : @tycho.CommandBuffer,
-  sc : @tycho.Swapchain,
+  cmd : @rhi.CommandBuffer,
+  sc : @rhi.Swapchain,
   dl : DisplayList,
   clear_color? : Color = Color::transparent(),
-  load_op? : @tycho.LoadOp = @tycho.LoadOp::Load,
+  load_op? : @rhi.LoadOp = @rhi.LoadOp::Load,
   dl_size? : (Int, Int),
-) -> Unit raise @tycho.RhiError {
+) -> Unit raise @rhi.RhiError {
   self.frame_idx = self.frame_idx + 1
   let w = sc.width()
   let h = sc.height()
@@ -4764,4 +4760,22 @@ pub fn Renderer2D::render_swapchain_pass(
     rt_slot=sc_slot,
   )
   self.present_scene(cmd, sc, scene_tex, scene_w, scene_h, load_op, clear_color)
+}
+
+///|
+// Descriptors carry handle ids (`UInt64`), not handles: `rhi/types` cannot
+// depend on the handle types, so the core resolves ids at the call boundary.
+// These two helpers are the conversion, kept in one place per package.
+fn heap_id(h : @rhi.BindlessHeap?) -> UInt64? {
+  match h {
+    Some(x) => Some(x.id())
+    None => None
+  }
+}
+
+fn texture_id(t : @rhi.Texture?) -> UInt64? {
+  match t {
+    Some(x) => Some(x.id())
+    None => None
+  }
 }

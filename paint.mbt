@@ -56,65 +56,65 @@ pub(all) enum BlendMode2D {
 }
 
 ///|
-pub fn BlendMode2D::to_rhi(self : BlendMode2D) -> @tycho.BlendMode {
+pub fn BlendMode2D::to_rhi(self : BlendMode2D) -> @rhi.BlendMode {
   match self {
-    SrcOver => @tycho.BlendMode::Premultiplied
-    Src => @tycho.BlendMode::Opaque
-    Dst => @tycho.BlendMode::Opaque
-    DstOver => @tycho.BlendMode::Premultiplied
-    SrcIn => @tycho.BlendMode::SrcIn
-    DstIn => @tycho.BlendMode::DstIn
-    SrcOut => @tycho.BlendMode::Premultiplied
-    DstOut => @tycho.BlendMode::Premultiplied
-    SrcAtop => @tycho.BlendMode::Premultiplied
-    DstAtop => @tycho.BlendMode::Premultiplied
-    Xor => @tycho.BlendMode::Premultiplied
-    Plus => @tycho.BlendMode::Additive
-    Multiply => @tycho.BlendMode::Multiply
-    Screen => @tycho.BlendMode::Additive
-    Darken => @tycho.BlendMode::Opaque
-    Lighten => @tycho.BlendMode::Opaque
-    Clear => @tycho.BlendMode::Clear
+    SrcOver => @rhi.BlendMode::Premultiplied
+    Src => @rhi.BlendMode::Opaque
+    Dst => @rhi.BlendMode::Opaque
+    DstOver => @rhi.BlendMode::Premultiplied
+    SrcIn => @rhi.BlendMode::SrcIn
+    DstIn => @rhi.BlendMode::DstIn
+    SrcOut => @rhi.BlendMode::Premultiplied
+    DstOut => @rhi.BlendMode::Premultiplied
+    SrcAtop => @rhi.BlendMode::Premultiplied
+    DstAtop => @rhi.BlendMode::Premultiplied
+    Xor => @rhi.BlendMode::Premultiplied
+    Plus => @rhi.BlendMode::Additive
+    Multiply => @rhi.BlendMode::Multiply
+    Screen => @rhi.BlendMode::Additive
+    Darken => @rhi.BlendMode::Opaque
+    Lighten => @rhi.BlendMode::Opaque
+    Clear => @rhi.BlendMode::Clear
   }
 }
 
 ///|
 // Explicit blend equations for modes the preset `BlendMode` values do not
 // cover. `None` means the preset is exact.
-pub fn BlendMode2D::to_blend_state(self : BlendMode2D) -> @tycho.BlendState? {
-  let one = @tycho.BlendFactor::One
-  let zero = @tycho.BlendFactor::Zero
-  let sa = @tycho.BlendFactor::SrcAlpha
-  let osa = @tycho.BlendFactor::OneMinusSrcAlpha
-  let da = @tycho.BlendFactor::DstAlpha
-  let oda = @tycho.BlendFactor::OneMinusDstAlpha
+pub fn BlendMode2D::to_blend_state(self : BlendMode2D) -> @rhi.BlendState? {
+  let one = @rhi.BlendFactor::One
+  let zero = @rhi.BlendFactor::Zero
+  let sa = @rhi.BlendFactor::SrcAlpha
+  let osa = @rhi.BlendFactor::OneMinusSrcAlpha
+  let da = @rhi.BlendFactor::DstAlpha
+  let oda = @rhi.BlendFactor::OneMinusDstAlpha
   match self {
     SrcOver => None
     Src => None
-    Dst => Some(@tycho.BlendState::new(zero, one, zero, one))
-    DstOver => Some(@tycho.BlendState::new(oda, one, oda, one))
+    Dst => Some(@rhi.BlendState::new(zero, one, zero, one))
+    DstOver => Some(@rhi.BlendState::new(oda, one, oda, one))
     SrcIn => None
     DstIn => None
-    SrcOut => Some(@tycho.BlendState::new(oda, zero, oda, zero))
-    DstOut => Some(@tycho.BlendState::new(zero, osa, zero, osa))
-    SrcAtop => Some(@tycho.BlendState::new(da, osa, da, osa))
-    DstAtop => Some(@tycho.BlendState::new(oda, sa, oda, sa))
-    Xor => Some(@tycho.BlendState::new(oda, osa, oda, osa))
-    Plus => Some(@tycho.BlendState::new(one, one, one, one))
+    SrcOut => Some(@rhi.BlendState::new(oda, zero, oda, zero))
+    DstOut => Some(@rhi.BlendState::new(zero, osa, zero, osa))
+    SrcAtop => Some(@rhi.BlendState::new(da, osa, da, osa))
+    DstAtop => Some(@rhi.BlendState::new(oda, sa, oda, sa))
+    Xor => Some(@rhi.BlendState::new(oda, osa, oda, osa))
+    Plus => Some(@rhi.BlendState::new(one, one, one, one))
     Multiply => None
     Screen => Some(
-      @tycho.BlendState::new(
-        @tycho.BlendFactor::OneMinusDstColor,
+      @rhi.BlendState::new(
+        @rhi.BlendFactor::OneMinusDstColor,
         one,
         one,
         osa,
       ),
     )
     Darken => Some(
-      @tycho.BlendState::new(one, one, one, osa, color_op=@tycho.BlendOp::Min),
+      @rhi.BlendState::new(one, one, one, osa, color_op=@rhi.BlendOp::Min),
     )
     Lighten => Some(
-      @tycho.BlendState::new(one, one, one, osa, color_op=@tycho.BlendOp::Max),
+      @rhi.BlendState::new(one, one, one, osa, color_op=@rhi.BlendOp::Max),
     )
     Clear => None
   }
@@ -151,7 +151,7 @@ pub(all) struct Image2D {
   width : Int
   height : Int
   pixels : Bytes
-  texture : @tycho.Texture?
+  texture : @rhi.Texture?
   // Pixel encoding hints. `pixels` is straight-alpha RGBA8 by default;
   // `premultiplied` marks data that is already premultiplied. `srgb` selects
   // an sRGB texture format when the image is promoted out of the atlas.
@@ -166,10 +166,10 @@ pub fn Image2D::id(self : Image2D) -> Int {
 }
 
 ///|
-fn is_srgb_texture_format(f : @tycho.TextureFormat) -> Bool {
+fn is_srgb_texture_format(f : @rhi.TextureFormat) -> Bool {
   match f {
-    @tycho.TextureFormat::RGBA8Srgb => true
-    @tycho.TextureFormat::BGRA8Srgb => true
+    @rhi.TextureFormat::RGBA8Srgb => true
+    @rhi.TextureFormat::BGRA8Srgb => true
     _ => false
   }
 }
@@ -194,7 +194,7 @@ pub fn Image2D::from_bytes(
 }
 
 ///|
-pub fn Image2D::from_texture(texture : @tycho.Texture) -> Image2D {
+pub fn Image2D::from_texture(texture : @rhi.Texture) -> Image2D {
   {
     id: alloc_image_id(),
     width: texture.width(),
@@ -212,7 +212,7 @@ pub(all) enum Shader2D {
   LinearGradient(Point, Point, Array[GradientStop], TileMode)
   RadialGradient(Point, Float, Array[GradientStop], TileMode)
   SweepGradient(Point, Float, Float, Array[GradientStop], TileMode)
-  ImagePattern(Image2D, Matrix3, @tycho.Filter, TileMode, TileMode)
+  ImagePattern(Image2D, Matrix3, @rhi.Filter, TileMode, TileMode)
 }
 
 ///|
