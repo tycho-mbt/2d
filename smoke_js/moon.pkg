@@ -1,0 +1,14 @@
+import {
+  "moonbitlang/core/async" @async,
+  "laplaceliu/tycho/rhi" @rhi,
+  "laplaceliu/tycho/app" @app,
+  "laplaceliu/tycho_2d" @g2d,
+}
+
+pkgtype(kind: "executable")
+supported_targets = "js"
+
+options(overrides: [
+  "laplaceliu/tycho/rhi/backend/js",
+  "laplaceliu/tycho/plat/backend/js",
+])
