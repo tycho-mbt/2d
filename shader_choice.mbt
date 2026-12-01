@@ -18,9 +18,19 @@ fn prefer_wgsl(
   desc : @rhi.PipelineDesc,
   vert_wgsl : String,
   frag_wgsl : String,
+  layout? : @rhi.BindingLayout,
 ) -> @rhi.PipelineDesc {
   match dev.shader_language() {
-    @rhi.ShaderLanguage::Wgsl => desc.with_wgsl(vert_wgsl, frag_wgsl)
+    @rhi.ShaderLanguage::Wgsl => {
+      let swapped = desc.with_wgsl(vert_wgsl, frag_wgsl)
+      // `layout` only matters when the WGSL actually replaced the SPIR-V: the
+      // binding numbers a SPIR-V pipeline uses are the ones its GLSL declares,
+      // and `BindingLayout::legacy` already describes those.
+      match layout {
+        Some(l) => { ..swapped, layout: l }
+        None => swapped
+      }
+    }
     _ => desc
   }
 }

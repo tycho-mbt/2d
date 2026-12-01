@@ -4,6 +4,608 @@
 // samplers as separate texture/sampler bindings.
 
 ///|
+pub let wgsl_blur_vert : String =
+  "struct BlurPCWgpu {\n" +
+  "    dst_rect: vec4<f32>,\n" +
+  "    src_uv: vec4<f32>,\n" +
+  "    params: vec4<f32>,\n" +
+  "    tint: vec4<f32>,\n" +
+  "    clip_rect: vec4<f32>,\n" +
+  "    clip_radii: vec4<f32>,\n" +
+  "}\n" +
+  "struct gl_PerVertex {\n" +
+  "    @builtin(position) gl_Position: vec4<f32>,\n" +
+  "    gl_PointSize: f32,\n" +
+  "    gl_ClipDistance: array<f32, 1>,\n" +
+  "    gl_CullDistance: array<f32, 1>,\n" +
+  "}\n" +
+  "struct VertexOutput {\n" +
+  "    @builtin(position) gl_Position: vec4<f32>,\n" +
+  "    @location(0) member: vec2<f32>,\n" +
+  "    @location(1) member_1: vec2<f32>,\n" +
+  "}\n" +
+  "var<private> gl_VertexIndex_1: i32;\n" +
+  "@group(0) @binding(3) \n" +
+  "var<uniform> pc: BlurPCWgpu;\n" +
+  "var<private> unnamed: gl_PerVertex = gl_PerVertex(vec4<f32>(0f, 0f, 0f, 1f), 1f, array<f32, 1>(), array<f32, 1>());\n" +
+  "var<private> v_uv: vec2<f32>;\n" +
+  "var<private> v_px: vec2<f32>;\n" +
+  "fn main_1() {\n" +
+  "    var c: vec2<f32>;\n" +
+  "    var indexable: array<vec2<f32>, 6>;\n" +
+  "    var pos: vec2<f32>;\n" +
+  "    var local: f32;\n" +
+  "    let _e26 = gl_VertexIndex_1;\n" +
+  "    indexable = array<vec2<f32>, 6>(vec2<f32>(0f, 0f), vec2<f32>(1f, 0f), vec2<f32>(1f, 1f), vec2<f32>(0f, 0f), vec2<f32>(1f, 1f), vec2<f32>(0f, 1f));\n" +
+  "    let _e28 = indexable[_e26];\n" +
+  "    c = _e28;\n" +
+  "    let _e30 = pc.dst_rect;\n" +
+  "    let _e32 = c;\n" +
+  "    let _e34 = pc.dst_rect;\n" +
+  "    pos = (_e30.xy + (_e32 * _e34.zw));\n" +
+  "    let _e38 = pos;\n" +
+  "    let _e41 = ((_e38 * 2f) - vec2(1f));\n" +
+  "    unnamed.gl_Position = vec4<f32>(_e41.x, _e41.y, 0f, 1f);\n" +
+  "    let _e47 = pc.src_uv;\n" +
+  "    let _e50 = pc.src_uv;\n" +
+  "    let _e52 = c;\n" +
+  "    v_uv = mix(_e47.xy, _e50.zw, _e52);\n" +
+  "    let _e54 = pos;\n" +
+  "    let _e57 = pc.params[2u];\n" +
+  "    let _e60 = pc.tint[3u];\n" +
+  "    if (_e60 > 1.5f) {\n" +
+  "        let _e64 = pc.tint[3u];\n" +
+  "        local = _e64;\n" +
+  "    } else {\n" +
+  "        let _e67 = pc.params[2u];\n" +
+  "        local = _e67;\n" +
+  "    }\n" +
+  "    let _e68 = local;\n" +
+  "    v_px = (_e54 * vec2<f32>(_e57, _e68));\n" +
+  "    return;\n" +
+  "}\n" +
+  "@vertex \n" +
+  "fn main(@builtin(vertex_index) gl_VertexIndex: u32) -> VertexOutput {\n" +
+  "    gl_VertexIndex_1 = i32(gl_VertexIndex);\n" +
+  "    main_1();\n" +
+  "    let _e8 = unnamed.gl_Position.y;\n" +
+  "    unnamed.gl_Position.y = -(_e8);\n" +
+  "    let _e10 = unnamed.gl_Position;\n" +
+  "    let _e11 = v_uv;\n" +
+  "    let _e12 = v_px;\n" +
+  "    return VertexOutput(_e10, _e11, _e12);\n" +
+  "}\n"
+
+///|
+pub let wgsl_blur_frag : String =
+  "struct BlurPCWgpu {\n" +
+  "    dst_rect: vec4<f32>,\n" +
+  "    src_uv: vec4<f32>,\n" +
+  "    params: vec4<f32>,\n" +
+  "    tint: vec4<f32>,\n" +
+  "    clip_rect: vec4<f32>,\n" +
+  "    clip_radii: vec4<f32>,\n" +
+  "}\n" +
+  "struct ColorMatBuf {\n" +
+  "    m: array<vec4<f32>, 5>,\n" +
+  "}\n" +
+  "@group(0) @binding(3) \n" +
+  "var<uniform> pc: BlurPCWgpu;\n" +
+  "@group(0) @binding(0) \n" +
+  "var u_tex: texture_2d<f32>;\n" +
+  "@group(0) @binding(2) \n" +
+  "var u_tex_sampler: sampler;\n" +
+  "var<private> v_uv_1: vec2<f32>;\n" +
+  "var<private> out_color: vec4<f32>;\n" +
+  "var<private> gl_FragCoord_1: vec4<f32>;\n" +
+  "@group(0) @binding(1) \n" +
+  "var<storage> cmat: ColorMatBuf;\n" +
+  "var<private> v_px_1: vec2<f32>;\n" +
+  "fn sdRoundedBox_u0028_vf2_u003b_vf2_u003b_vf4_u003b(p: ptr<function, vec2<f32>>, b: ptr<function, vec2<f32>>, r: ptr<function, vec4<f32>>) -> f32 {\n" +
+  "    var rr: vec2<f32>;\n" +
+  "    var local: vec2<f32>;\n" +
+  "    var rad: f32;\n" +
+  "    var local_1: f32;\n" +
+  "    var q: vec2<f32>;\n" +
+  "    let _e44 = (*p)[0u];\n" +
+  "    if (_e44 > 0f) {\n" +
+  "        let _e47 = (*r)[1u];\n" +
+  "        let _e49 = (*r)[2u];\n" +
+  "        local = vec2<f32>(_e47, _e49);\n" +
+  "    } else {\n" +
+  "        let _e52 = (*r)[0u];\n" +
+  "        let _e54 = (*r)[3u];\n" +
+  "        local = vec2<f32>(_e52, _e54);\n" +
+  "    }\n" +
+  "    let _e56 = local;\n" +
+  "    rr = _e56;\n" +
+  "    let _e58 = (*p)[1u];\n" +
+  "    if (_e58 > 0f) {\n" +
+  "        let _e61 = rr[1u];\n" +
+  "        local_1 = _e61;\n" +
+  "    } else {\n" +
+  "        let _e63 = rr[0u];\n" +
+  "        local_1 = _e63;\n" +
+  "    }\n" +
+  "    let _e64 = local_1;\n" +
+  "    rad = _e64;\n" +
+  "    let _e65 = rad;\n" +
+  "    let _e67 = (*b)[0u];\n" +
+  "    let _e69 = (*b)[1u];\n" +
+  "    rad = min(_e65, min(_e67, _e69));\n" +
+  "    let _e72 = (*p);\n" +
+  "    let _e74 = (*b);\n" +
+  "    let _e76 = rad;\n" +
+  "    q = ((abs(_e72) - _e74) + vec2(_e76));\n" +
+  "    let _e80 = q[0u];\n" +
+  "    let _e82 = q[1u];\n" +
+  "    let _e85 = q;\n" +
+  "    let _e90 = rad;\n" +
+  "    return ((min(max(_e80, _e82), 0f) + length(max(_e85, vec2(0f)))) - _e90);\n" +
+  "}\n" +
+  "fn main_1() {\n" +
+  "    var mode: i32;\n" +
+  "    var uv_min: vec2<f32>;\n" +
+  "    var uv_max: vec2<f32>;\n" +
+  "    var t: vec2<f32>;\n" +
+  "    var s: vec4<f32>;\n" +
+  "    var cov: f32;\n" +
+  "    var chalf: vec2<f32>;\n" +
+  "    var ccenter: vec2<f32>;\n" +
+  "    var d: f32;\n" +
+  "    var param: vec2<f32>;\n" +
+  "    var param_1: vec2<f32>;\n" +
+  "    var param_2: vec4<f32>;\n" +
+  "    var s_1: vec4<f32>;\n" +
+  "    var rgb: vec3<f32>;\n" +
+  "    var local_2: vec3<f32>;\n" +
+  "    var u: vec4<f32>;\n" +
+  "    var r0_: vec4<f32>;\n" +
+  "    var r1_: vec4<f32>;\n" +
+  "    var r2_: vec4<f32>;\n" +
+  "    var r3_: vec4<f32>;\n" +
+  "    var r_1: f32;\n" +
+  "    var g: f32;\n" +
+  "    var b_1: f32;\n" +
+  "    var a: f32;\n" +
+  "    var a_1: f32;\n" +
+  "    var step_uv: vec2<f32>;\n" +
+  "    var sum: vec4<f32>;\n" +
+  "    var w1_: f32;\n" +
+  "    var w2_: f32;\n" +
+  "    var w3_: f32;\n" +
+  "    var w4_: f32;\n" +
+  "    var phi_212_: bool;\n" +
+  "    let _e68 = pc.params[3u];\n" +
+  "    mode = i32((_e68 + 0.5f));\n" +
+  "    let _e72 = pc.src_uv;\n" +
+  "    let _e75 = pc.src_uv;\n" +
+  "    uv_min = min(_e72.xy, _e75.zw);\n" +
+  "    let _e79 = pc.src_uv;\n" +
+  "    let _e82 = pc.src_uv;\n" +
+  "    uv_max = max(_e79.xy, _e82.zw);\n" +
+  "    let _e85 = mode;\n" +
+  "    if (_e85 == 4i) {\n" +
+  "        let _e88 = pc.params;\n" +
+  "        t = _e88.xy;\n" +
+  "        let _e90 = v_uv_1;\n" +
+  "        let _e91 = uv_min;\n" +
+  "        let _e92 = uv_max;\n" +
+  "        let _e94 = textureSample(u_tex, u_tex_sampler, clamp(_e90, _e91, _e92));\n" +
+  "        s = _e94;\n" +
+  "        let _e95 = v_uv_1;\n" +
+  "        let _e97 = t[0u];\n" +
+  "        let _e100 = uv_min;\n" +
+  "        let _e101 = uv_max;\n" +
+  "        let _e103 = textureSample(u_tex, u_tex_sampler, clamp((_e95 + vec2<f32>(_e97, 0f)), _e100, _e101));\n" +
+  "        let _e104 = s;\n" +
+  "        s = (_e104 + _e103);\n" +
+  "        let _e106 = v_uv_1;\n" +
+  "        let _e108 = t[1u];\n" +
+  "        let _e111 = uv_min;\n" +
+  "        let _e112 = uv_max;\n" +
+  "        let _e114 = textureSample(u_tex, u_tex_sampler, clamp((_e106 + vec2<f32>(0f, _e108)), _e111, _e112));\n" +
+  "        let _e115 = s;\n" +
+  "        s = (_e115 + _e114);\n" +
+  "        let _e117 = v_uv_1;\n" +
+  "        let _e118 = t;\n" +
+  "        let _e120 = uv_min;\n" +
+  "        let _e121 = uv_max;\n" +
+  "        let _e123 = textureSample(u_tex, u_tex_sampler, clamp((_e117 + _e118), _e120, _e121));\n" +
+  "        let _e124 = s;\n" +
+  "        s = (_e124 + _e123);\n" +
+  "        let _e126 = s;\n" +
+  "        out_color = (_e126 * 0.25f);\n" +
+  "        return;\n" +
+  "    }\n" +
+  "    let _e128 = mode;\n" +
+  "    let _e130 = mode;\n" +
+  "    let _e133 = mode;\n" +
+  "    if (((_e128 == 1i) || (_e130 == 2i)) || (_e133 == 3i)) {\n" +
+  "        cov = 1f;\n" +
+  "        let _e138 = pc.clip_rect[2u];\n" +
+  "        let _e139 = (_e138 > 0f);\n" +
+  "        phi_212_ = _e139;\n" +
+  "        if _e139 {\n" +
+  "            let _e142 = pc.clip_rect[3u];\n" +
+  "            phi_212_ = (_e142 > 0f);\n" +
+  "        }\n" +
+  "        let _e145 = phi_212_;\n" +
+  "        if _e145 {\n" +
+  "            let _e147 = pc.clip_rect;\n" +
+  "            chalf = (_e147.zw * 0.5f);\n" +
+  "            let _e151 = pc.clip_rect;\n" +
+  "            let _e153 = chalf;\n" +
+  "            ccenter = (_e151.xy + _e153);\n" +
+  "            let _e155 = gl_FragCoord_1;\n" +
+  "            let _e157 = ccenter;\n" +
+  "            param = (_e155.xy - _e157);\n" +
+  "            let _e159 = chalf;\n" +
+  "            param_1 = _e159;\n" +
+  "            let _e161 = pc.clip_radii;\n" +
+  "            param_2 = _e161;\n" +
+  "            let _e162 = sdRoundedBox_u0028_vf2_u003b_vf2_u003b_vf4_u003b((&param), (&param_1), (&param_2));\n" +
+  "            d = _e162;\n" +
+  "            let _e163 = d;\n" +
+  "            cov = clamp((0.5f - _e163), 0f, 1f);\n" +
+  "            let _e166 = cov;\n" +
+  "            if (_e166 <= 0.001f) {\n" +
+  "                out_color = vec4<f32>(0f, 0f, 0f, 0f);\n" +
+  "                return;\n" +
+  "            }\n" +
+  "        }\n" +
+  "        let _e168 = v_uv_1;\n" +
+  "        let _e169 = uv_min;\n" +
+  "        let _e170 = uv_max;\n" +
+  "        let _e172 = textureSample(u_tex, u_tex_sampler, clamp(_e168, _e169, _e170));\n" +
+  "        s_1 = _e172;\n" +
+  "        let _e173 = mode;\n" +
+  "        if (_e173 == 2i) {\n" +
+  "            let _e176 = s_1[3u];\n" +
+  "            if (_e176 > 0.00001f) {\n" +
+  "                let _e178 = s_1;\n" +
+  "                let _e181 = s_1[3u];\n" +
+  "                local_2 = (_e178.xyz / vec3(_e181));\n" +
+  "            } else {\n" +
+  "                local_2 = vec3<f32>(0f, 0f, 0f);\n" +
+  "            }\n" +
+  "            let _e184 = local_2;\n" +
+  "            rgb = _e184;\n" +
+  "            let _e185 = rgb;\n" +
+  "            let _e187 = s_1[3u];\n" +
+  "            u = vec4<f32>(_e185.x, _e185.y, _e185.z, _e187);\n" +
+  "            let _e194 = cmat.m[0i];\n" +
+  "            r0_ = _e194;\n" +
+  "            let _e197 = cmat.m[1i];\n" +
+  "            let _e198 = _e197.yzw;\n" +
+  "            let _e202 = cmat.m[2i][0u];\n" +
+  "            r1_ = vec4<f32>(_e198.x, _e198.y, _e198.z, _e202);\n" +
+  "            let _e209 = cmat.m[2i];\n" +
+  "            let _e210 = _e209.zw;\n" +
+  "            let _e213 = cmat.m[3i];\n" +
+  "            let _e214 = _e213.xy;\n" +
+  "            r2_ = vec4<f32>(_e210.x, _e210.y, _e214.x, _e214.y);\n" +
+  "            let _e223 = cmat.m[3i][3u];\n" +
+  "            let _e226 = cmat.m[4i];\n" +
+  "            let _e227 = _e226.xyz;\n" +
+  "            r3_ = vec4<f32>(_e223, _e227.x, _e227.y, _e227.z);\n" +
+  "            let _e232 = r0_;\n" +
+  "            let _e233 = u;\n" +
+  "            let _e238 = cmat.m[1i][0u];\n" +
+  "            r_1 = clamp((dot(_e232, _e233) + _e238), 0f, 1f);\n" +
+  "            let _e241 = r1_;\n" +
+  "            let _e242 = u;\n" +
+  "            let _e247 = cmat.m[2i][1u];\n" +
+  "            g = clamp((dot(_e241, _e242) + _e247), 0f, 1f);\n" +
+  "            let _e250 = r2_;\n" +
+  "            let _e251 = u;\n" +
+  "            let _e256 = cmat.m[3i][2u];\n" +
+  "            b_1 = clamp((dot(_e250, _e251) + _e256), 0f, 1f);\n" +
+  "            let _e259 = r3_;\n" +
+  "            let _e260 = u;\n" +
+  "            let _e265 = cmat.m[4i][3u];\n" +
+  "            let _e270 = pc.tint[3u];\n" +
+  "            let _e272 = cov;\n" +
+  "            a = ((clamp((dot(_e259, _e260) + _e265), 0f, 1f) * _e270) * _e272);\n" +
+  "            let _e274 = r_1;\n" +
+  "            let _e275 = g;\n" +
+  "            let _e276 = b_1;\n" +
+  "            let _e278 = a;\n" +
+  "            let _e279 = (vec3<f32>(_e274, _e275, _e276) * _e278);\n" +
+  "            let _e280 = a;\n" +
+  "            out_color = vec4<f32>(_e279.x, _e279.y, _e279.z, _e280);\n" +
+  "            return;\n" +
+  "        }\n" +
+  "        let _e285 = mode;\n" +
+  "        if (_e285 == 3i) {\n" +
+  "            let _e288 = s_1[3u];\n" +
+  "            let _e291 = pc.tint[3u];\n" +
+  "            let _e293 = cov;\n" +
+  "            a_1 = ((_e288 * _e291) * _e293);\n" +
+  "            let _e296 = pc.tint;\n" +
+  "            let _e298 = a_1;\n" +
+  "            let _e299 = (_e296.xyz * _e298);\n" +
+  "            let _e300 = a_1;\n" +
+  "            out_color = vec4<f32>(_e299.x, _e299.y, _e299.z, _e300);\n" +
+  "            return;\n" +
+  "        }\n" +
+  "        let _e305 = s_1;\n" +
+  "        let _e308 = pc.tint;\n" +
+  "        let _e313 = pc.tint[3u];\n" +
+  "        let _e315 = cov;\n" +
+  "        let _e316 = (((_e305.xyz * _e308.xyz) * _e313) * _e315);\n" +
+  "        let _e318 = s_1[3u];\n" +
+  "        let _e321 = pc.tint[3u];\n" +
+  "        let _e323 = cov;\n" +
+  "        out_color = vec4<f32>(_e316.x, _e316.y, _e316.z, ((_e318 * _e321) * _e323));\n" +
+  "        return;\n" +
+  "    }\n" +
+  "    let _e330 = pc.params;\n" +
+  "    step_uv = _e330.xy;\n" +
+  "    let _e332 = v_uv_1;\n" +
+  "    let _e333 = uv_min;\n" +
+  "    let _e334 = uv_max;\n" +
+  "    let _e336 = textureSample(u_tex, u_tex_sampler, clamp(_e332, _e333, _e334));\n" +
+  "    sum = (_e336 * 0.227027f);\n" +
+  "    w1_ = 0.1945946f;\n" +
+  "    w2_ = 0.1216216f;\n" +
+  "    w3_ = 0.054054f;\n" +
+  "    w4_ = 0.016216f;\n" +
+  "    let _e338 = v_uv_1;\n" +
+  "    let _e339 = step_uv;\n" +
+  "    let _e342 = uv_min;\n" +
+  "    let _e343 = uv_max;\n" +
+  "    let _e345 = textureSample(u_tex, u_tex_sampler, clamp((_e338 + (_e339 * 1f)), _e342, _e343));\n" +
+  "    let _e346 = w1_;\n" +
+  "    let _e348 = sum;\n" +
+  "    sum = (_e348 + (_e345 * _e346));\n" +
+  "    let _e350 = v_uv_1;\n" +
+  "    let _e351 = step_uv;\n" +
+  "    let _e354 = uv_min;\n" +
+  "    let _e355 = uv_max;\n" +
+  "    let _e357 = textureSample(u_tex, u_tex_sampler, clamp((_e350 - (_e351 * 1f)), _e354, _e355));\n" +
+  "    let _e358 = w1_;\n" +
+  "    let _e360 = sum;\n" +
+  "    sum = (_e360 + (_e357 * _e358));\n" +
+  "    let _e362 = v_uv_1;\n" +
+  "    let _e363 = step_uv;\n" +
+  "    let _e366 = uv_min;\n" +
+  "    let _e367 = uv_max;\n" +
+  "    let _e369 = textureSample(u_tex, u_tex_sampler, clamp((_e362 + (_e363 * 2f)), _e366, _e367));\n" +
+  "    let _e370 = w2_;\n" +
+  "    let _e372 = sum;\n" +
+  "    sum = (_e372 + (_e369 * _e370));\n" +
+  "    let _e374 = v_uv_1;\n" +
+  "    let _e375 = step_uv;\n" +
+  "    let _e378 = uv_min;\n" +
+  "    let _e379 = uv_max;\n" +
+  "    let _e381 = textureSample(u_tex, u_tex_sampler, clamp((_e374 - (_e375 * 2f)), _e378, _e379));\n" +
+  "    let _e382 = w2_;\n" +
+  "    let _e384 = sum;\n" +
+  "    sum = (_e384 + (_e381 * _e382));\n" +
+  "    let _e386 = v_uv_1;\n" +
+  "    let _e387 = step_uv;\n" +
+  "    let _e390 = uv_min;\n" +
+  "    let _e391 = uv_max;\n" +
+  "    let _e393 = textureSample(u_tex, u_tex_sampler, clamp((_e386 + (_e387 * 3f)), _e390, _e391));\n" +
+  "    let _e394 = w3_;\n" +
+  "    let _e396 = sum;\n" +
+  "    sum = (_e396 + (_e393 * _e394));\n" +
+  "    let _e398 = v_uv_1;\n" +
+  "    let _e399 = step_uv;\n" +
+  "    let _e402 = uv_min;\n" +
+  "    let _e403 = uv_max;\n" +
+  "    let _e405 = textureSample(u_tex, u_tex_sampler, clamp((_e398 - (_e399 * 3f)), _e402, _e403));\n" +
+  "    let _e406 = w3_;\n" +
+  "    let _e408 = sum;\n" +
+  "    sum = (_e408 + (_e405 * _e406));\n" +
+  "    let _e410 = v_uv_1;\n" +
+  "    let _e411 = step_uv;\n" +
+  "    let _e414 = uv_min;\n" +
+  "    let _e415 = uv_max;\n" +
+  "    let _e417 = textureSample(u_tex, u_tex_sampler, clamp((_e410 + (_e411 * 4f)), _e414, _e415));\n" +
+  "    let _e418 = w4_;\n" +
+  "    let _e420 = sum;\n" +
+  "    sum = (_e420 + (_e417 * _e418));\n" +
+  "    let _e422 = v_uv_1;\n" +
+  "    let _e423 = step_uv;\n" +
+  "    let _e426 = uv_min;\n" +
+  "    let _e427 = uv_max;\n" +
+  "    let _e429 = textureSample(u_tex, u_tex_sampler, clamp((_e422 - (_e423 * 4f)), _e426, _e427));\n" +
+  "    let _e430 = w4_;\n" +
+  "    let _e432 = sum;\n" +
+  "    sum = (_e432 + (_e429 * _e430));\n" +
+  "    let _e434 = sum;\n" +
+  "    out_color = _e434;\n" +
+  "    return;\n" +
+  "}\n" +
+  "@fragment \n" +
+  "fn main(@location(0) v_uv: vec2<f32>, @builtin(position) gl_FragCoord: vec4<f32>, @location(1) v_px: vec2<f32>) -> @location(0) vec4<f32> {\n" +
+  "    v_uv_1 = v_uv;\n" +
+  "    gl_FragCoord_1 = gl_FragCoord;\n" +
+  "    v_px_1 = v_px;\n" +
+  "    main_1();\n" +
+  "    let _e7 = out_color;\n" +
+  "    return _e7;\n" +
+  "}\n"
+
+///|
+pub let wgsl_blur_texture_slots : Int = 1
+
+///|
+pub let wgsl_blur_push_bytes : Int = 96
+
+///|
+pub let wgsl_blur_texture_base : Int = 0
+
+///|
+pub let wgsl_blur_sampler_base : Int = 2
+
+///|
+pub let wgsl_blur_push_binding : Int = 3
+
+///|
+pub let wgsl_path_cover_vert : String =
+  "struct CoverPCWgpu {\n" +
+  "    vp: vec4<f32>,\n" +
+  "    color0_: vec4<f32>,\n" +
+  "    color1_: vec4<f32>,\n" +
+  "    grad_pts: vec4<f32>,\n" +
+  "    grad_params: vec4<f32>,\n" +
+  "}\n" +
+  "struct gl_PerVertex {\n" +
+  "    @builtin(position) gl_Position: vec4<f32>,\n" +
+  "    gl_PointSize: f32,\n" +
+  "    gl_ClipDistance: array<f32, 1>,\n" +
+  "    gl_CullDistance: array<f32, 1>,\n" +
+  "}\n" +
+  "struct VertexOutput {\n" +
+  "    @builtin(position) gl_Position: vec4<f32>,\n" +
+  "    @location(0) member: vec2<f32>,\n" +
+  "}\n" +
+  "var<private> in_pos_1: vec2<f32>;\n" +
+  "@group(0) @binding(0) \n" +
+  "var<uniform> pc: CoverPCWgpu;\n" +
+  "var<private> unnamed: gl_PerVertex = gl_PerVertex(vec4<f32>(0f, 0f, 0f, 1f), 1f, array<f32, 1>(), array<f32, 1>());\n" +
+  "var<private> v_pos: vec2<f32>;\n" +
+  "fn main_1() {\n" +
+  "    var ndc: vec2<f32>;\n" +
+  "    let _e10 = in_pos_1;\n" +
+  "    let _e12 = pc.vp;\n" +
+  "    ndc = (((_e10 * _e12.zw) * 2f) - vec2(1f));\n" +
+  "    let _e18 = ndc;\n" +
+  "    unnamed.gl_Position = vec4<f32>(_e18.x, _e18.y, 0f, 1f);\n" +
+  "    let _e23 = in_pos_1;\n" +
+  "    v_pos = _e23;\n" +
+  "    return;\n" +
+  "}\n" +
+  "@vertex \n" +
+  "fn main(@location(0) in_pos: vec2<f32>) -> VertexOutput {\n" +
+  "    in_pos_1 = in_pos;\n" +
+  "    main_1();\n" +
+  "    let _e6 = unnamed.gl_Position.y;\n" +
+  "    unnamed.gl_Position.y = -(_e6);\n" +
+  "    let _e8 = unnamed.gl_Position;\n" +
+  "    let _e9 = v_pos;\n" +
+  "    return VertexOutput(_e8, _e9);\n" +
+  "}\n"
+
+///|
+pub let wgsl_path_cover_frag : String =
+  "struct CoverPCWgpu {\n" +
+  "    vp: vec4<f32>,\n" +
+  "    color0_: vec4<f32>,\n" +
+  "    color1_: vec4<f32>,\n" +
+  "    grad_pts: vec4<f32>,\n" +
+  "    grad_params: vec4<f32>,\n" +
+  "}\n" +
+  "@group(0) @binding(0) \n" +
+  "var<uniform> pc: CoverPCWgpu;\n" +
+  "var<private> v_pos_1: vec2<f32>;\n" +
+  "var<private> out_color: vec4<f32>;\n" +
+  "fn tileParam_u0028_f1_u003b_i1_u003b(t: ptr<function, f32>, mode: ptr<function, i32>) -> f32 {\n" +
+  "    var p: f32;\n" +
+  "    var local: f32;\n" +
+  "    let _e22 = (*mode);\n" +
+  "    if (_e22 == 1i) {\n" +
+  "        let _e24 = (*t);\n" +
+  "        return fract(_e24);\n" +
+  "    }\n" +
+  "    let _e26 = (*mode);\n" +
+  "    if (_e26 == 2i) {\n" +
+  "        let _e28 = (*t);\n" +
+  "        p = (_e28 - (floor((_e28 / 2f)) * 2f));\n" +
+  "        let _e33 = p;\n" +
+  "        if (_e33 <= 1f) {\n" +
+  "            let _e35 = p;\n" +
+  "            local = _e35;\n" +
+  "        } else {\n" +
+  "            let _e36 = p;\n" +
+  "            local = (2f - _e36);\n" +
+  "        }\n" +
+  "        let _e38 = local;\n" +
+  "        return _e38;\n" +
+  "    }\n" +
+  "    let _e39 = (*t);\n" +
+  "    return clamp(_e39, 0f, 1f);\n" +
+  "}\n" +
+  "fn main_1() {\n" +
+  "    var gtype: i32;\n" +
+  "    var col: vec4<f32>;\n" +
+  "    var tile: i32;\n" +
+  "    var t_1: f32;\n" +
+  "    var a: vec2<f32>;\n" +
+  "    var ab: vec2<f32>;\n" +
+  "    var param: f32;\n" +
+  "    var param_1: i32;\n" +
+  "    let _e28 = pc.grad_params[0u];\n" +
+  "    gtype = i32((_e28 + 0.5f));\n" +
+  "    let _e32 = pc.color0_;\n" +
+  "    col = _e32;\n" +
+  "    let _e33 = gtype;\n" +
+  "    if (_e33 != 0i) {\n" +
+  "        let _e37 = pc.grad_params[1u];\n" +
+  "        tile = i32((_e37 + 0.5f));\n" +
+  "        t_1 = 0f;\n" +
+  "        let _e40 = gtype;\n" +
+  "        if (_e40 == 1i) {\n" +
+  "            let _e43 = pc.grad_pts;\n" +
+  "            a = _e43.xy;\n" +
+  "            let _e46 = pc.grad_pts;\n" +
+  "            let _e48 = a;\n" +
+  "            ab = (_e46.zw - _e48);\n" +
+  "            let _e50 = v_pos_1;\n" +
+  "            let _e51 = a;\n" +
+  "            let _e53 = ab;\n" +
+  "            let _e55 = ab;\n" +
+  "            let _e56 = ab;\n" +
+  "            t_1 = (dot((_e50 - _e51), _e53) / max(dot(_e55, _e56), 0.000001f));\n" +
+  "        } else {\n" +
+  "            let _e60 = v_pos_1;\n" +
+  "            let _e62 = pc.grad_pts;\n" +
+  "            let _e68 = pc.grad_pts[2u];\n" +
+  "            t_1 = (length((_e60 - _e62.xy)) / max(_e68, 0.0001f));\n" +
+  "        }\n" +
+  "        let _e72 = pc.color0_;\n" +
+  "        let _e74 = pc.color1_;\n" +
+  "        let _e75 = t_1;\n" +
+  "        param = _e75;\n" +
+  "        let _e76 = tile;\n" +
+  "        param_1 = _e76;\n" +
+  "        let _e77 = tileParam_u0028_f1_u003b_i1_u003b((&param), (&param_1));\n" +
+  "        col = mix(_e72, _e74, vec4(_e77));\n" +
+  "    }\n" +
+  "    let _e80 = col;\n" +
+  "    let _e83 = col[3u];\n" +
+  "    let _e84 = (_e80.xyz * _e83);\n" +
+  "    let _e86 = col[3u];\n" +
+  "    out_color = vec4<f32>(_e84.x, _e84.y, _e84.z, _e86);\n" +
+  "    return;\n" +
+  "}\n" +
+  "@fragment \n" +
+  "fn main(@location(0) v_pos: vec2<f32>) -> @location(0) vec4<f32> {\n" +
+  "    v_pos_1 = v_pos;\n" +
+  "    main_1();\n" +
+  "    let _e3 = out_color;\n" +
+  "    return _e3;\n" +
+  "}\n"
+
+///|
+pub let wgsl_path_cover_texture_slots : Int = 0
+
+///|
+pub let wgsl_path_cover_push_bytes : Int = 80
+
+///|
+pub let wgsl_path_cover_texture_base : Int = 0
+
+///|
+pub let wgsl_path_cover_sampler_base : Int = 0
+
+///|
+pub let wgsl_path_cover_push_binding : Int = 0
+
+///|
 pub let wgsl_vertices_vert : String =
   "struct PCWgpu {\n" +
   "    vp: vec4<f32>,\n" +
@@ -108,3 +710,12 @@ pub let wgsl_vertices_texture_slots : Int = 1
 
 ///|
 pub let wgsl_vertices_push_bytes : Int = 64
+
+///|
+pub let wgsl_vertices_texture_base : Int = 0
+
+///|
+pub let wgsl_vertices_sampler_base : Int = 1
+
+///|
+pub let wgsl_vertices_push_binding : Int = 2
