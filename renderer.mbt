@@ -2443,15 +2443,20 @@ fn Renderer2D::vert_pipe_for(
         @rhi.VertexAttribute::new(2, @rhi.VertexFormat::Float2, 24),
       ])
       let pipe = self.dev.create_graphics_pipeline(
-        @rhi.PipelineDesc::from_spirv(
-          spv_vertices_vert,
-          spv_vertices_frag,
-          blend_mode=@rhi.BlendMode::Premultiplied,
-          cull_mode=@rhi.CullMode::None,
-          color_format=fmt,
-          depth_format=@rhi.TextureFormat::Depth24Stencil8,
-          stencil?=if has_clip { Some(self.st_test_clip) } else { None },
-          vertex_layouts=[layout],
+        prefer_wgsl(
+          self.dev,
+          @rhi.PipelineDesc::from_spirv(
+            spv_vertices_vert,
+            spv_vertices_frag,
+            blend_mode=@rhi.BlendMode::Premultiplied,
+            cull_mode=@rhi.CullMode::None,
+            color_format=fmt,
+            depth_format=@rhi.TextureFormat::Depth24Stencil8,
+            stencil?=if has_clip { Some(self.st_test_clip) } else { None },
+            vertex_layouts=[layout],
+          ),
+          wgsl_vertices_vert,
+          wgsl_vertices_frag,
         ),
       )
       self.vert_pipes[idx] = Some(pipe)
