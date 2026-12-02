@@ -724,8 +724,9 @@ pub fn Renderer2D::new(
           depth_format=@rhi.TextureFormat::Depth24Stencil8,
           bindless_heap=heap.id(),
         ),
-        "",
-        "",
+        wgsl_prim2d_bindless_vert,
+        wgsl_prim2d_bindless_frag,
+        layout=prim2d_layout(),
       ),
     )
     let bcp = make_rhi_stencil_pipeline(
@@ -736,6 +737,9 @@ pub fn Renderer2D::new(
       true,
       @rhi.BlendMode::Premultiplied,
       bindless_heap=heap,
+      wgsl_vert=wgsl_prim2d_bindless_vert,
+      wgsl_frag=wgsl_prim2d_bindless_frag,
+      layout=prim2d_layout(),
     )
     (Some(heap), Some(bp), Some(bcp), cid)
   } else {
@@ -1407,14 +1411,17 @@ fn Renderer2D::prim_pipe_for(
     None => {
       let heap = if use_bindless { self.bindless_heap } else { None }
       let frag = if use_bindless { spv_prim2d_bindless_frag } else { spv_prim2d_frag }
-      // Bindless is a native-only shape: WebGPU has no unbounded descriptor array,
-      // so there is no WGSL for `prim2d_bindless.frag` and none can exist. Passing
-      // empty sources leaves the SPIR-V in place, and the js backend rejects it by
-      // magic number -- but a js device never reports bindless support, so that
-      // branch is unreachable there rather than merely unlikely.
-      let wgsl_vert = if use_bindless { "" } else { wgsl_prim2d_vert }
-      let wgsl_frag = if use_bindless { "" } else { wgsl_prim2d_frag }
-      let wgsl_layout = if use_bindless { None } else { Some(prim2d_layout()) }
+      let wgsl_vert = if use_bindless {
+        wgsl_prim2d_bindless_vert
+      } else {
+        wgsl_prim2d_vert
+      }
+      let wgsl_frag = if use_bindless {
+        wgsl_prim2d_bindless_frag
+      } else {
+        wgsl_prim2d_frag
+      }
+      let wgsl_layout = Some(prim2d_layout())
       let pipe = if has_clip {
         make_rhi_stencil_pipeline(
           self.dev,

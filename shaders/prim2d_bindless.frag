@@ -170,6 +170,14 @@ vec4 evalGradient(vec2 pt) {
 }
 
 void main() {
+#ifdef TYCHO_WGSL
+  vec2 uv_hoist = clamp(v_uv, v_uv_rect.xy, v_uv_rect.zw);
+  float s_glyph = texture(u_glyph_atlas, uv_hoist).r;
+  vec3 s_msdf = texture(u_msdf_atlas, uv_hoist).rgb;
+  float d_msdf = max(min(s_msdf.r, s_msdf.g), min(max(s_msdf.r, s_msdf.g), s_msdf.b));
+  float w_glyph = max(fwidth(s_glyph), 0.0001);
+  float w_msdf = max(fwidth(d_msdf), 0.0001);
+#endif
   float clip_cov = rectClipCov(v_screen_pos, v_clip);
   if (pc.clip_rect.z > 0.0 && pc.clip_rect.w > 0.0) {
     vec2 chalf = pc.clip_rect.zw * 0.5;
@@ -201,7 +209,11 @@ void main() {
     if (cid >= 0) {
       ga = texture(u_bindless_textures[nonuniformEXT(cid)], clamp(v_uv, v_uv_rect.xy, v_uv_rect.zw)).r;
     } else {
+#ifdef TYCHO_WGSL
+      ga = s_glyph;
+#else
       ga = texture(u_glyph_atlas, clamp(v_uv, v_uv_rect.xy, v_uv_rect.zw)).r;
+#endif
     }
     float a = v_fill.a * ga * clip_cov;
     out_color = vec4(v_fill.rgb * a, a);
@@ -218,8 +230,13 @@ void main() {
 
   if (kind == 8) {
     // Signed-distance glyph: d > 0.5 is inside.
+#ifdef TYCHO_WGSL
+    float d = s_glyph;
+    float w = w_glyph;
+#else
     float d = texture(u_glyph_atlas, clamp(v_uv, v_uv_rect.xy, v_uv_rect.zw)).r;
     float w = max(fwidth(d), 0.0001);
+#endif
     float a = smoothstep(0.5 - w, 0.5 + w, d) * v_fill.a * clip_cov;
     out_color = vec4(v_fill.rgb * a, a);
     return;
@@ -227,9 +244,14 @@ void main() {
 
   if (kind == 9) {
     // MSDF glyph from the dedicated RGBA atlas; median of RGB keeps corners.
+#ifdef TYCHO_WGSL
+    float d = d_msdf;
+    float w = w_msdf;
+#else
     vec3 msd = texture(u_msdf_atlas, clamp(v_uv, v_uv_rect.xy, v_uv_rect.zw)).rgb;
     float d = max(min(msd.r, msd.g), min(max(msd.r, msd.g), msd.b));
     float w = max(fwidth(d), 0.0001);
+#endif
     float a = smoothstep(0.5 - w, 0.5 + w, d) * v_fill.a * clip_cov;
     out_color = vec4(v_fill.rgb * a, a);
     return;

@@ -66,6 +66,22 @@ pub let wgsl_path_stencil_texture_slots : Int32
 
 pub let wgsl_path_stencil_vert : String
 
+pub let wgsl_prim2d_bindless_frag : String
+
+pub let wgsl_prim2d_bindless_push_binding : Int32
+
+pub let wgsl_prim2d_bindless_push_bytes : Int32
+
+pub let wgsl_prim2d_bindless_sampler_base : Int32
+
+pub let wgsl_prim2d_bindless_storage_base : Int32
+
+pub let wgsl_prim2d_bindless_texture_base : Int32
+
+pub let wgsl_prim2d_bindless_texture_slots : Int32
+
+pub let wgsl_prim2d_bindless_vert : String
+
 pub let wgsl_prim2d_frag : String
 
 pub let wgsl_prim2d_push_binding : Int32
