@@ -713,14 +713,19 @@ pub fn Renderer2D::new(
     let _ = heap.register_texture(glyph_cache.msdf_atlas.texture, sampler)
     let cid = heap.register_texture(coverage_atlas.texture, sampler)
     let bp = dev.create_graphics_pipeline(
-      @rhi.PipelineDesc::from_spirv(
-        spv_prim2d_vert,
-        spv_prim2d_bindless_frag,
-        blend_mode=@rhi.BlendMode::Premultiplied,
-        cull_mode=@rhi.CullMode::None,
-        color_format=@rhi.TextureFormat::RGBA8,
-        depth_format=@rhi.TextureFormat::Depth24Stencil8,
-        bindless_heap=heap.id(),
+      prefer_wgsl(
+        dev,
+        @rhi.PipelineDesc::from_spirv(
+          spv_prim2d_vert,
+          spv_prim2d_bindless_frag,
+          blend_mode=@rhi.BlendMode::Premultiplied,
+          cull_mode=@rhi.CullMode::None,
+          color_format=@rhi.TextureFormat::RGBA8,
+          depth_format=@rhi.TextureFormat::Depth24Stencil8,
+          bindless_heap=heap.id(),
+        ),
+        "",
+        "",
       ),
     )
     let bcp = make_rhi_stencil_pipeline(

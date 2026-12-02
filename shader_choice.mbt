@@ -13,6 +13,44 @@
 //     error than a pipeline built from an empty module.
 
 ///|
+fn same_spv(a : FixedArray[UInt32], b : FixedArray[UInt32]) -> Bool {
+  let n = a.length()
+  if n != b.length() || n == 0 {
+    return false
+  }
+  a[0] == b[0] && a[n / 2] == b[n / 2] && a[n - 1] == b[n - 1]
+}
+
+///|
+fn spv_to_dxil(spv : FixedArray[UInt32]) -> FixedArray[UInt32] {
+  if same_spv(spv, spv_prim2d_vert) {
+    dxil_prim2d_vert
+  } else if same_spv(spv, spv_prim2d_frag) {
+    dxil_prim2d_frag
+  } else if same_spv(spv, spv_prim2d_bindless_frag) {
+    dxil_prim2d_bindless_frag
+  } else if same_spv(spv, spv_path_stencil_vert) {
+    dxil_path_stencil_vert
+  } else if same_spv(spv, spv_path_stencil_frag) {
+    dxil_path_stencil_frag
+  } else if same_spv(spv, spv_path_cover_vert) {
+    dxil_path_cover_vert
+  } else if same_spv(spv, spv_path_cover_frag) {
+    dxil_path_cover_frag
+  } else if same_spv(spv, spv_blur_vert) {
+    dxil_blur_vert
+  } else if same_spv(spv, spv_blur_frag) {
+    dxil_blur_frag
+  } else if same_spv(spv, spv_vertices_vert) {
+    dxil_vertices_vert
+  } else if same_spv(spv, spv_vertices_frag) {
+    dxil_vertices_frag
+  } else {
+    spv
+  }
+}
+
+///|
 fn prefer_wgsl(
   dev : @rhi.Device,
   desc : @rhi.PipelineDesc,
@@ -31,6 +69,8 @@ fn prefer_wgsl(
         None => swapped
       }
     }
+    @rhi.ShaderLanguage::Dxil =>
+      { ..desc, vert: spv_to_dxil(desc.vert), frag: spv_to_dxil(desc.frag) }
     _ => desc
   }
 }
