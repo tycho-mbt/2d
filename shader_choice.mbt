@@ -51,6 +51,35 @@ fn spv_to_dxil(spv : FixedArray[UInt32]) -> FixedArray[UInt32] {
 }
 
 ///|
+fn spv_to_msl(spv : FixedArray[UInt32]) -> FixedArray[UInt32] {
+  if same_spv(spv, spv_prim2d_vert) {
+    msl_prim2d_vert
+  } else if same_spv(spv, spv_prim2d_frag) {
+    msl_prim2d_frag
+  } else if same_spv(spv, spv_prim2d_bindless_frag) {
+    msl_prim2d_bindless_frag
+  } else if same_spv(spv, spv_path_stencil_vert) {
+    msl_path_stencil_vert
+  } else if same_spv(spv, spv_path_stencil_frag) {
+    msl_path_stencil_frag
+  } else if same_spv(spv, spv_path_cover_vert) {
+    msl_path_cover_vert
+  } else if same_spv(spv, spv_path_cover_frag) {
+    msl_path_cover_frag
+  } else if same_spv(spv, spv_blur_vert) {
+    msl_blur_vert
+  } else if same_spv(spv, spv_blur_frag) {
+    msl_blur_frag
+  } else if same_spv(spv, spv_vertices_vert) {
+    msl_vertices_vert
+  } else if same_spv(spv, spv_vertices_frag) {
+    msl_vertices_frag
+  } else {
+    spv
+  }
+}
+
+///|
 fn prefer_wgsl(
   dev : @rhi.Device,
   desc : @rhi.PipelineDesc,
@@ -71,6 +100,8 @@ fn prefer_wgsl(
     }
     @rhi.ShaderLanguage::Dxil =>
       { ..desc, vert: spv_to_dxil(desc.vert), frag: spv_to_dxil(desc.frag) }
+    @rhi.ShaderLanguage::Msl =>
+      { ..desc, vert: spv_to_msl(desc.vert), frag: spv_to_msl(desc.frag) }
     _ => desc
   }
 }
