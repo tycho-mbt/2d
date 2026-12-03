@@ -186,11 +186,24 @@ pub fn Canvas::clear(self : Canvas, color : Color) -> Unit {
 // Paint-level filters apply per draw: wrap the draw in a single-op layer so
 // the layer composite performs the blur/color-matrix. Returns the paint to use
 // for the inner draw and whether a matching restore is required.
+//
+// `inline_ok` marks draws whose shading runs through the Tier-1 prim pipeline
+// (rect / rrect / circle / line / image / glyph): an affine-only color filter
+// there is applied *inline* in the fragment stage (M3, design doc 4.4) and no
+// layer is needed. Path-based draws keep the layer wrap.
 fn Canvas::begin_filtered(
   self : Canvas,
   bounds : Rect,
   paint : Paint,
+  inline_ok? : Bool = false,
 ) -> (Paint, Bool) {
+  let cf_inline = match (paint.color_filter, paint.mask_filter, paint.image_filter) {
+    (Some(cf), None, None) => cf.is_inline_capable()
+    _ => false
+  }
+  if inline_ok && cf_inline {
+    return (paint, false)
+  }
   let has = match (paint.color_filter, paint.mask_filter) {
     (None, None) => false
     _ => true
@@ -212,7 +225,7 @@ fn Canvas::end_filtered(self : Canvas, layered : Bool) -> Unit {
 
 ///|
 pub fn Canvas::draw_rect(self : Canvas, rect : Rect, paint : Paint) -> Unit {
-  let (p, layered) = self.begin_filtered(rect, paint)
+  let (p, layered) = self.begin_filtered(rect, paint, inline_ok=true)
   self.emit(DrawOp::DrawRect(rect, p), rect)
   self.end_filtered(layered)
 }
@@ -225,7 +238,7 @@ pub fn Canvas::draw_rrect(self : Canvas, rrect : RRect, paint : Paint) -> Unit {
     paint.stroke_width * (0.5 : Float)
   }
   let bounds = rrect.rect.inflate(pad)
-  let (p, layered) = self.begin_filtered(bounds, paint)
+  let (p, layered) = self.begin_filtered(bounds, paint, inline_ok=true)
   self.emit(DrawOp::DrawRRect(rrect, p), rrect.rect)
   self.end_filtered(layered)
 }
@@ -239,7 +252,7 @@ pub fn Canvas::draw_circle(
 ) -> Unit {
   let d = radius * (2.0 : Float)
   let bounds = Rect::new(center.x - radius, center.y - radius, d, d)
-  let (p, layered) = self.begin_filtered(bounds, paint)
+  let (p, layered) = self.begin_filtered(bounds, paint, inline_ok=true)
   self.emit(DrawOp::DrawCircle(center, radius, p), bounds)
   self.end_filtered(layered)
 }
@@ -258,7 +271,7 @@ pub fn Canvas::draw_line(
     @tmath.max_f(p0.x, p1.x) + pad,
     @tmath.max_f(p0.y, p1.y) + pad,
   )
-  let (p, layered) = self.begin_filtered(r, paint)
+  let (p, layered) = self.begin_filtered(r, paint, inline_ok=true)
   self.emit(DrawOp::DrawLine(p0, p1, p), r)
   self.end_filtered(layered)
 }
@@ -439,7 +452,7 @@ pub fn Canvas::draw_image_rect(
   dst : Rect,
   paint? : Paint = Paint::new(),
 ) -> Unit {
-  let (p, layered) = self.begin_filtered(dst, paint)
+  let (p, layered) = self.begin_filtered(dst, paint, inline_ok=true)
   self.emit(DrawOp::DrawImage(image, src, dst, p), dst)
   self.end_filtered(layered)
 }

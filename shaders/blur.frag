@@ -26,6 +26,22 @@ float sdRoundedBox(vec2 p, vec2 b, vec4 r) {
   return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - rad;
 }
 
+// Tile-mode-aware sample for the blur taps. `t` is in content-normalized
+// space; Repeat wraps, Mirror reflects, Decal drops out-of-range taps.
+vec4 sample_blur_tiled(vec2 t, vec2 uv_min, vec2 span, int mode) {
+  if (mode == 3 && (t.x < 0.0 || t.x > 1.0 || t.y < 0.0 || t.y > 1.0)) {
+    return vec4(0.0);
+  }
+  vec2 tt = t;
+  if (mode == 1) {
+    tt = fract(t);
+  } else if (mode == 2) {
+    vec2 q = mod(t, 2.0);
+    tt = mix(2.0 - q, q, vec2(lessThanEqual(q, vec2(1.0))));
+  }
+  return texture(u_tex, uv_min + clamp(tt, 0.0, 1.0) * span);
+}
+
 void main() {
   int mode = int(pc.params.w + 0.5);
   vec2 uv_min = min(pc.src_uv.xy, pc.src_uv.zw);
@@ -75,19 +91,26 @@ void main() {
     out_color = vec4(s.rgb * pc.tint.rgb * pc.tint.a * cov, s.a * pc.tint.a * cov);
     return;
   }
-  vec2 step_uv = pc.params.xy;
-  vec4 sum = texture(u_tex, clamp(v_uv, uv_min, uv_max)) * 0.227027;
+  // Separable 9-tap gaussian. `clip_radii.x` carries the tile mode of the
+  // content rect (0 clamp, 1 repeat, 2 mirror, 3 decal) so Repeat / Mirror
+  // sources stay seamless and Decal fades at the boundary; filter passes
+  // never enable the rounded clip, so the slot is free.
+  int tile = int(pc.clip_radii.x + 0.5);
+  vec2 span = uv_max - uv_min;
+  vec2 t0 = (v_uv - uv_min) / max(span, vec2(1e-6));
+  vec2 step_t = pc.params.xy / max(span, vec2(1e-6));
+  vec4 sum = sample_blur_tiled(t0, uv_min, span, tile) * 0.227027;
   float w1 = 0.1945946;
   float w2 = 0.1216216;
   float w3 = 0.054054;
   float w4 = 0.016216;
-  sum += texture(u_tex, clamp(v_uv + step_uv * 1.0, uv_min, uv_max)) * w1;
-  sum += texture(u_tex, clamp(v_uv - step_uv * 1.0, uv_min, uv_max)) * w1;
-  sum += texture(u_tex, clamp(v_uv + step_uv * 2.0, uv_min, uv_max)) * w2;
-  sum += texture(u_tex, clamp(v_uv - step_uv * 2.0, uv_min, uv_max)) * w2;
-  sum += texture(u_tex, clamp(v_uv + step_uv * 3.0, uv_min, uv_max)) * w3;
-  sum += texture(u_tex, clamp(v_uv - step_uv * 3.0, uv_min, uv_max)) * w3;
-  sum += texture(u_tex, clamp(v_uv + step_uv * 4.0, uv_min, uv_max)) * w4;
-  sum += texture(u_tex, clamp(v_uv - step_uv * 4.0, uv_min, uv_max)) * w4;
+  sum += sample_blur_tiled(t0 + step_t * 1.0, uv_min, span, tile) * w1;
+  sum += sample_blur_tiled(t0 - step_t * 1.0, uv_min, span, tile) * w1;
+  sum += sample_blur_tiled(t0 + step_t * 2.0, uv_min, span, tile) * w2;
+  sum += sample_blur_tiled(t0 - step_t * 2.0, uv_min, span, tile) * w2;
+  sum += sample_blur_tiled(t0 + step_t * 3.0, uv_min, span, tile) * w3;
+  sum += sample_blur_tiled(t0 - step_t * 3.0, uv_min, span, tile) * w3;
+  sum += sample_blur_tiled(t0 + step_t * 4.0, uv_min, span, tile) * w4;
+  sum += sample_blur_tiled(t0 - step_t * 4.0, uv_min, span, tile) * w4;
   out_color = sum;
 }

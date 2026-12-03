@@ -204,6 +204,21 @@ pub struct Renderer2D {
   priv composite_ds_mul_pipe : @rhi.Pipeline
   // Depth-free blur pipeline
   priv blur_pipe : @rhi.Pipeline
+  // M3 filter machinery. The five filter pipelines are created lazily per
+  // color format through `filter_pipe_for` (kind ids 0..6, see there); the
+  // eager RGBA8 builds live in `filter_pipes` under their own keys like any
+  // other variant.
+  priv filter_pipes : Map[Int, @rhi.Pipeline]
+  // Inline color-filter matrices: one 4x5 row-major matrix per slot, 80 B
+  // each, two frame slots. Prim instances reference a slot via `extra1`.
+  priv cfmat_ssbo : @rhi.Buffer
+  priv mut cf_slot_cursor : Int
+  priv cf_slot_map : Map[String, Int]
+  // 256x4 RGBA8 LUT textures for ColorFilter::Table, keyed by payload hash.
+  priv lut_cache : Map[Int, @rhi.Texture]
+  // Working-space configuration (working space / offscreen format / linear
+  // blending); defaults to plain sRGB. See `paint.mbt::ColorConfig`.
+  priv mut color_config : ColorConfig
   priv mut present_sc_pipe : @rhi.Pipeline?
   priv mut present_sc_fmt : @rhi.TextureFormat?
   priv mut present_sc_depth_fmt : @rhi.TextureFormat?
@@ -945,6 +960,12 @@ pub fn Renderer2D::new(
     @rhi.BufferKind::Storage,
     @rhi.MemoryLocation::CpuToGpu,
   )
+  // Inline color-filter matrices: 256 slots x 80 B, double-slotted per frame.
+  let cfmat_ssbo = dev.create_buffer_with(
+    2 * CFMAT_SLOTS * CFMAT_BYTES,
+    @rhi.BufferKind::Storage,
+    @rhi.MemoryLocation::CpuToGpu,
+  )
   let path_vbuf = dev.create_buffer_with(
     2 * max_path_verts_per_frame * PATH_VERT_BYTES,
     @rhi.BufferKind::Vertex,
@@ -1037,6 +1058,12 @@ pub fn Renderer2D::new(
     composite_ds_srcin_pipe,
     composite_ds_mul_pipe,
     blur_pipe,
+    filter_pipes: {},
+    cfmat_ssbo,
+    cf_slot_cursor: 0,
+    cf_slot_map: {},
+    lut_cache: {},
+    color_config: ColorConfig::new(),
     present_sc_pipe: None,
     present_sc_blend_pipe: None,
     present_sc_blend_fmt: None,
@@ -1159,6 +1186,13 @@ pub fn Renderer2D::destroy(self : Renderer2D) -> Unit {
       None => ()
     }
   }
+  for _, pipe in self.filter_pipes {
+    pipe.destroy()
+  }
+  for _, tex in self.lut_cache {
+    tex.destroy()
+  }
+  self.cfmat_ssbo.destroy()
   self.path_cover_pipe.destroy()
   self.path_cover_clip_pipe.destroy()
   self.stroke_pipe.destroy()
@@ -1368,7 +1402,32 @@ fn gradient_space_code(space : GradientColorSpace) -> Float {
 }
 
 ///|
+/// Resolve a paint's shader AND its inline color filter. When the whole
+/// filter chain is affine, the matrix is uploaded once per frame and the
+/// 1-based slot rides `extra1` into the prim instance (0 = no filter), so
+/// Tier-1 prims apply it in the fragment stage without an offscreen pass.
+/// ImagePattern draws keep `extra1` for the inverse matrix and fall back to
+/// the layer path.
 fn Renderer2D::resolve_paint_shader(
+  self : Renderer2D,
+  paint : Paint,
+) -> ResolvedShader raise @rhi.RhiError {
+  let r = self.resolve_shader_base(paint)
+  let is_image = r.grad_type == (4.0 : Float)
+  if !is_image {
+    match paint.color_filter {
+      Some(cf) =>
+        if cf.is_inline_capable() {
+          return { ..r, extra1: self.push_cf_matrix(cf) }
+        }
+      None => ()
+    }
+  }
+  r
+}
+
+///|
+fn Renderer2D::resolve_shader_base(
   self : Renderer2D,
   paint : Paint,
 ) -> ResolvedShader raise @rhi.RhiError {
@@ -1848,6 +1907,14 @@ fn Renderer2D::flush_prims(
     self.grad_ssbo,
     self.slot_stop_base(),
     self.max_stops * STOP_BYTES,
+  )
+  // Inline color-filter matrices (binding 2); prim instances index by slot.
+  cmd.bind_storage(
+    pipe,
+    2,
+    self.cfmat_ssbo,
+    self.slot_cfmat_base(),
+    CFMAT_SLOTS * CFMAT_BYTES,
   )
   cmd.bind_texture(pipe, 0, self.glyph_cache.atlas.texture, self.sampler)
   cmd.bind_texture(pipe, 1, self.color_atlas.texture, self.sampler)
@@ -3466,19 +3533,19 @@ fn Renderer2D::downsample_region(
   src_v1 : Float,
   dst_w : Int,
   dst_h : Int,
+  tile? : TileMode = TileMode::Clamp,
 ) -> (@rhi.Texture, Int, Int) raise @rhi.RhiError {
   let (dst, _) = self.rt_pool.acquire(
     dst_w,
     dst_h,
     with_depth_stencil=false,
     slot=self.active_rt_slot,
+    color_format=self.layer_color_format(),
   )
   let dw = Float::from_int(dst.width())
   let dh = Float::from_int(dst.height())
-  let sw = if src_w > 0 { src_w } else { 1 }
-  let sh = if src_h > 0 { src_h } else { 1 }
-  let texel_u = (src_u1 - src_u0) / Float::from_int(sw)
-  let texel_v = (src_v1 - src_v0) / Float::from_int(sh)
+  let fi = color_format_index(self.layer_color_format())
+  let pipe = self.filter_pipe_for(FP_DOWNSAMPLE, fi)
   cmd.render_pass([
     @rhi.RenderTargetDesc::new(
       dst.id(),
@@ -3490,10 +3557,9 @@ fn Renderer2D::downsample_region(
   fn(pass) {
     pass.set_viewport((0.0 : Float), (0.0 : Float), dw, dh)
     pass.set_scissor(0, 0, dst_w, dst_h)
-    pass.bind_pipeline(self.blur_pipe)
-    pass.bind_texture(self.blur_pipe, 0, src, self.sampler)
-    pass.bind_storage(self.blur_pipe, 0, self.color_mat_ssbo, self.slot_cmat_base(), 80)
-    pass.push_constants_floats(self.blur_pipe, [
+    pass.bind_pipeline(pipe)
+    pass.bind_texture(pipe, 0, src, self.sampler)
+    pass.push_constants_floats(pipe, [
       (0.0 : Float),
       (0.0 : Float),
       Float::from_int(dst_w) / dw,
@@ -3502,20 +3568,20 @@ fn Renderer2D::downsample_region(
       src_v0,
       src_u1,
       src_v1,
-      texel_u,
-      texel_v,
-      dw,
-      (4.0 : Float),
-      (1.0 : Float),
-      (1.0 : Float),
-      (1.0 : Float),
-      (1.0 : Float),
       (0.0 : Float),
       (0.0 : Float),
-      (-1.0 : Float),
-      (-1.0 : Float),
+      (1.0 : Float),
+      (1.0 : Float),
+      Float::from_int(src_w),
+      Float::from_int(src_h),
+      (0.0 : Float),
+      (8.0 : Float),
       (0.0 : Float),
       (0.0 : Float),
+      (0.0 : Float),
+      (0.0 : Float),
+      (1.0 : Float),
+      Float::from_int(tile_mode_int(tile)),
       (0.0 : Float),
       (0.0 : Float),
     ], 0)
@@ -3539,6 +3605,7 @@ fn Renderer2D::run_blur_passes(
   src_v0? : Float = (0.0 : Float),
   src_u1? : Float = (1.0 : Float),
   src_v1? : Float = (1.0 : Float),
+  tile? : TileMode = TileMode::Clamp,
 ) -> (@rhi.Texture, Int, Int) raise @rhi.RhiError {
   // The embedded 9-tap kernel has sigma ~= 1.7 texels. Downsample by 2 until the
   // requested sigma is representable with a step <= 4 texels, so large-radius
@@ -3582,16 +3649,20 @@ fn Renderer2D::run_blur_passes(
   let scale = Float::from_int(1 << level)
   let bw = if cur_w / 2 > 1 { cur_w / 2 } else { 1 }
   let bh = if cur_h / 2 > 1 { cur_h / 2 } else { 1 }
-  let (tex_a, _) = self.rt_pool.acquire(bw, bh, with_depth_stencil=false, slot=self.active_rt_slot)
-  let (tex_b, _) = self.rt_pool.acquire(bw, bh, with_depth_stencil=false, slot=self.active_rt_slot)
+  let (tex_a, _) = self.rt_pool.acquire(bw, bh, with_depth_stencil=false, slot=self.active_rt_slot, color_format=self.layer_color_format())
+  let (tex_b, _) = self.rt_pool.acquire(bw, bh, with_depth_stencil=false, slot=self.active_rt_slot, color_format=self.layer_color_format())
   let aw_f = Float::from_int(tex_a.width())
   let ah_f = Float::from_int(tex_a.height())
   let bw_norm = Float::from_int(bw) / aw_f
   let bh_norm = Float::from_int(bh) / ah_f
   let rad_x = @tmath.clamp_f(sx / scale / (1.7 : Float), (0.5 : Float), (4.0 : Float))
   let rad_y = @tmath.clamp_f(sy / scale / (1.7 : Float), (0.5 : Float), (4.0 : Float))
+  let tile_code = Float::from_int(tile_mode_int(tile))
+  let fi = color_format_index(self.layer_color_format())
+  let blur_pipe = self.filter_pipe_for(FP_BLUR, fi)
 
-  // Horizontal pass into tex_a
+  // Horizontal pass into tex_a. The tap step is expressed in content-normal
+  // t units so the shader's tile remap stays inside the content rect.
   cmd.render_pass([
     @rhi.RenderTargetDesc::new(
       tex_a.id(),
@@ -3603,10 +3674,10 @@ fn Renderer2D::run_blur_passes(
   fn(pass) {
     pass.set_viewport(0.0, 0.0, aw_f, ah_f)
     pass.set_scissor(0, 0, bw, bh)
-    pass.bind_pipeline(self.blur_pipe)
-    pass.bind_texture(self.blur_pipe, 0, cur_tex, self.sampler)
-    pass.bind_storage(self.blur_pipe, 0, self.color_mat_ssbo, self.slot_cmat_base(), 80)
-    pass.push_constants_floats(self.blur_pipe, [
+    pass.bind_pipeline(blur_pipe)
+    pass.bind_texture(blur_pipe, 0, cur_tex, self.sampler)
+    pass.bind_storage(blur_pipe, 0, self.color_mat_ssbo, self.slot_cmat_base(), 80)
+    pass.push_constants_floats(blur_pipe, [
       (0.0 : Float),
       (0.0 : Float),
       bw_norm,
@@ -3625,7 +3696,7 @@ fn Renderer2D::run_blur_passes(
       (1.0 : Float),
       (0.0 : Float),
       (0.0 : Float),
-      (-1.0 : Float),
+      tile_code,
       (-1.0 : Float),
       (0.0 : Float),
       (0.0 : Float),
@@ -3651,10 +3722,10 @@ fn Renderer2D::run_blur_passes(
   fn(pass) {
     pass.set_viewport(0.0, 0.0, btex_w, btex_h)
     pass.set_scissor(0, 0, bw, bh)
-    pass.bind_pipeline(self.blur_pipe)
-    pass.bind_texture(self.blur_pipe, 0, tex_a, self.sampler)
-    pass.bind_storage(self.blur_pipe, 0, self.color_mat_ssbo, self.slot_cmat_base(), 80)
-    pass.push_constants_floats(self.blur_pipe, [
+    pass.bind_pipeline(blur_pipe)
+    pass.bind_texture(blur_pipe, 0, tex_a, self.sampler)
+    pass.bind_storage(blur_pipe, 0, self.color_mat_ssbo, self.slot_cmat_base(), 80)
+    pass.push_constants_floats(blur_pipe, [
       (0.0 : Float),
       (0.0 : Float),
       Float::from_int(bw) / btex_w,
@@ -3673,7 +3744,7 @@ fn Renderer2D::run_blur_passes(
       (1.0 : Float),
       (0.0 : Float),
       (0.0 : Float),
-      (-1.0 : Float),
+      tile_code,
       (-1.0 : Float),
       (0.0 : Float),
       (0.0 : Float),
@@ -3729,6 +3800,9 @@ fn Renderer2D::begin_target_pass(
   self.active_ds = Some(ds)
   self.active_w = tex.width()
   self.active_h = tex.height()
+  // Pipelines (prims and composites) are cached per target format; a 16F
+  // layer pass must switch the active format for the duration of the pass.
+  self.cur_color_format = tex.format()
   let _ = (logical_w, logical_h)
 }
 
@@ -3755,11 +3829,34 @@ fn Renderer2D::composite_texture(
       }
     None => ()
   }
+  // Advanced blend modes cannot ride a fixed-function pipeline. On the plain
+  // composite path (the layer composite), suspend the pass, snapshot the
+  // destination region and composite through the programmable pass. Rounded
+  // clips and the shadow/color-matrix internals keep their hardware paths.
+  if !blend_mode.is_hardware_blended() &&
+    mode == (1.0 : Float) &&
+    clip_rrect is None &&
+    self.active_tex is Some(_) {
+    self.composite_advanced(
+      cmd,
+      src,
+      src_u0,
+      src_v0,
+      src_u1,
+      src_v1,
+      dst_rect_px,
+      blend_mode,
+      tint.a,
+    )
+    return
+  }
+  let fi = color_format_index(self.cur_color_format)
   let pipe = match blend_mode {
     BlendMode2D::DstIn => self.composite_ds_dstin_pipe
     BlendMode2D::SrcIn => self.composite_ds_srcin_pipe
     BlendMode2D::Multiply => self.composite_ds_mul_pipe
-    _ => self.composite_ds_pipe
+    BlendMode2D::Src => self.filter_pipe_for(FP_COMPOSITE_SRC, fi)
+    _ => self.filter_pipe_for(FP_COMPOSITE, fi)
   }
   let aw_f = Float::from_int(self.active_w)
   let ah_f = Float::from_int(self.active_h)
@@ -4085,6 +4182,14 @@ fn Renderer2D::replay_op(
   cmd : @rhi.CommandBuffer,
   op : DrawOp,
 ) -> Unit raise @rhi.RhiError {
+  // Programmable blend modes never ride the fixed-function pipeline: the draw
+  // renders into a tight offscreen and composites over a destination snapshot
+  // (M3, design doc 4.2). Runs before the path branch so paths take the same
+  // route.
+  if op_blend_is_advanced(op) {
+    self.replay_advanced_blend_op(cmd, op)
+    return
+  }
   match op {
     DrawOp::DrawPath(path, paint) => {
       self.queue_path(cmd, path, paint)
@@ -4214,6 +4319,7 @@ fn Renderer2D::replay_op(
           lh.to_int(),
           with_depth_stencil=true,
           slot=self.active_rt_slot,
+          color_format=self.layer_color_format(),
         )
         let lds = lds_opt.unwrap()
         self.begin_target_pass(
@@ -4254,28 +4360,21 @@ fn Renderer2D::replay_op(
           .map_rect(bounds)
           .intersect(self.cur_scissor)
         if !screen_r.is_empty() {
-          let (sx, sy) = match filter {
-            ImageFilter::Blur(bx, by, _, _) => (bx, by)
-            ImageFilter::DropShadow(_, _, bx, by, _, _, _) => (bx, by)
-            ImageFilter::Dilate(rx, ry, _) => (rx, ry)
-            ImageFilter::Erode(rx, ry, _) => (rx, ry)
-            _ => ((4.0 : Float), (4.0 : Float))
-          }
           cmd.end_render_pass()
-          let tw = Float::from_int(otex.width())
-          let th = Float::from_int(otex.height())
-          let (btex, bw, bh) = self.run_blur_passes(
-            cmd,
-            otex,
-            screen_r.width.to_int(),
-            screen_r.height.to_int(),
-            sx,
-            sy,
-            src_u0=screen_r.x / tw,
-            src_v0=screen_r.y / th,
-            src_u1=screen_r.right() / tw,
-            src_v1=screen_r.bottom() / th,
-          )
+          // Snapshot the backdrop region, then run the filter DAG over it.
+          // The FilterInput::Backdrop root reads the snapshot as its source
+          // graphic; the result replaces the region (Opaque blend) so filters
+          // that shrink or hollow the backdrop stay correct.
+          let (snap, sw, sh) = self.snapshot_region(cmd, otex, screen_r)
+          let backdrop_src : FilterSource = {
+            tex: snap,
+            content: Rect::new((0.0 : Float), (0.0 : Float), screen_r.width, screen_r.height),
+            u0: (0.0 : Float),
+            v0: (0.0 : Float),
+            u1: Float::from_int(sw) / Float::from_int(snap.width()),
+            v1: Float::from_int(sh) / Float::from_int(snap.height()),
+          }
+          let out = self.eval_filter(cmd, filter, backdrop_src)
           self.begin_target_pass(
             cmd,
             otex,
@@ -4286,20 +4385,24 @@ fn Renderer2D::replay_op(
             Color::transparent(),
             @rhi.LoadOp::Load,
           )
-          let b_u1 = Float::from_int(bw) / Float::from_int(btex.width())
-          let b_v1 = Float::from_int(bh) / Float::from_int(btex.height())
-          self.composite_texture(
-            cmd,
-            btex,
-            (0.0 : Float),
-            (0.0 : Float),
-            b_u1,
-            b_v1,
-            screen_r,
-            Color::white(),
-            BlendMode2D::SrcOver,
-            self.cur_clip_rrect,
-          )
+          if !out.is_empty() {
+            // The filtered backdrop lands at (out.content) in snapshot-local
+            // space, i.e. offset by the snapshot's screen origin.
+            let dst = out.content.offset(screen_r.x, screen_r.y)
+            let clip = self.cur_clip_rrect
+            self.composite_texture(
+              cmd,
+              out.tex,
+              out.u0,
+              out.v0,
+              out.u1,
+              out.v1,
+              dst,
+              Color::white(),
+              BlendMode2D::Src,
+              clip,
+            )
+          }
         }
       }
       DrawOp::Restore =>
@@ -4321,7 +4424,39 @@ fn Renderer2D::replay_op(
               let mut shadow_tex : @rhi.Texture? = None
               let mut shadow_u1 = (1.0 : Float)
               let mut shadow_v1 = (1.0 : Float)
+              let mut dag_out_rect = Rect::new((0.0 : Float), (0.0 : Float), layer_w, layer_h)
+              let mut dag_done = false
               if !st.layer_empty {
+                // Complex DAG nodes (morphology, blends, arithmetic, crops,
+                // transforms, compose chains) evaluate here, between passes.
+                let is_simple = match st.layer_paint.image_filter {
+                  Some(ImageFilter::Blur(_, _, _, _)) | Some(ImageFilter::DropShadow(_, _, _, _, _, _, _)) => true
+                  Some(ImageFilter::ColorFilterNode(cf, _)) => color_filter_matrix(cf) is Some(_)
+                  _ => false
+                }
+                if !is_simple {
+                  match st.layer_paint.image_filter {
+                    Some(f) => {
+                      let s : FilterSource = {
+                        tex: ltex,
+                        content: Rect::new((0.0 : Float), (0.0 : Float), layer_w, layer_h),
+                        u0: (0.0 : Float),
+                        v0: (0.0 : Float),
+                        u1: base_u1,
+                        v1: base_v1,
+                      }
+                      let out = self.eval_filter(cmd, f, s)
+                      draw_tex = out.tex
+                      src_u1 = out.u1
+                      src_v1 = out.v1
+                      dag_out_rect = out.content
+                      dag_done = true
+                    }
+                    None => ()
+                  }
+                }
+              }
+              if !st.layer_empty && !dag_done {
                 match st.layer_paint.image_filter {
                   Some(ImageFilter::Blur(sx, sy, _, _)) => {
                     let (btex, bw, bh) = self.run_blur_passes(
@@ -4394,6 +4529,7 @@ fn Renderer2D::replay_op(
                     )
                   _ => ()
                 }
+                let dst = dag_out_rect.offset(st.layer_rect.x, st.layer_rect.y)
                 match st.layer_paint.image_filter {
                   Some(ImageFilter::ColorFilterNode(cf, _)) =>
                     match color_filter_matrix(cf) {
@@ -4405,7 +4541,7 @@ fn Renderer2D::replay_op(
                           (0.0 : Float),
                           src_u1,
                           src_v1,
-                          st.layer_rect,
+                          dst,
                           st.layer_paint.color,
                           st.layer_paint.blend_mode,
                           None,
@@ -4420,7 +4556,7 @@ fn Renderer2D::replay_op(
                           (0.0 : Float),
                           src_u1,
                           src_v1,
-                          st.layer_rect,
+                          dst,
                           st.layer_paint.color,
                           st.layer_paint.blend_mode,
                           None,
@@ -4434,7 +4570,7 @@ fn Renderer2D::replay_op(
                       (0.0 : Float),
                       src_u1,
                       src_v1,
-                      st.layer_rect,
+                      dst,
                       st.layer_paint.color,
                       st.layer_paint.blend_mode,
                       None,
@@ -5105,6 +5241,10 @@ fn Renderer2D::reset_frame_state(
   self.active_rt_slot = rt_slot
   self.glyph_cache.begin_frame(self.frame_idx)
   self.rt_pool.release_slot(rt_slot)
+  // Inline color-filter matrix slots are frame-scoped: the upload cursor and
+  // the dedup map restart so matrices re-upload (and dedup) every frame.
+  self.cf_slot_cursor = 0
+  self.cf_slot_map.clear()
   // Reclaim overflow prim buffers that have been idle for several frames (the
   // extra slack covers the 2-frames-in-flight submissions).
   while self.overflow_prim_ssbos.length() > 0 {
@@ -5178,6 +5318,10 @@ priv struct LayerPost {
   shadow : @rhi.Texture?
   shadow_u1 : Float
   shadow_v1 : Float
+  // Filter output extent in layer-local coordinates (origin = layer rect
+  // origin). Plain results span the whole layer rect; DAG results may extend
+  // past it (blur halo, dilate growth) or shrink (erode, crop).
+  out_rect : Rect
 }
 
 ///|
@@ -5206,8 +5350,46 @@ fn Renderer2D::prepare_layer_post(
   let mut shadow_tex : @rhi.Texture? = None
   let mut shadow_u1 = (1.0 : Float)
   let mut shadow_v1 = (1.0 : Float)
+  // DAG nodes beyond the three classic fast paths evaluate through
+  // `eval_filter`, which owns its render passes (the layer pass is closed by
+  // the time this runs).
+  let mut dag_done = false
+  let mut dag_out_rect = Rect::new((0.0 : Float), (0.0 : Float), layer_rect.width, layer_rect.height)
   match paint.image_filter {
-    Some(ImageFilter::Blur(sx, sy, _, _)) => {
+    Some(f) => {
+      let is_simple = match f {
+        ImageFilter::Blur(_, _, _, _) | ImageFilter::DropShadow(_, _, _, _, _, _, _) => true
+        ImageFilter::ColorFilterNode(cf, _) => color_filter_matrix(cf) is Some(_)
+        _ => false
+      }
+      if !is_simple {
+        let content = Rect::new(
+          (0.0 : Float),
+          (0.0 : Float),
+          layer_rect.width,
+          layer_rect.height,
+        )
+        let s : FilterSource = {
+          tex: layer_tex,
+          content,
+          u0: (0.0 : Float),
+          v0: (0.0 : Float),
+          u1: base_u1,
+          v1: base_v1,
+        }
+        let out = self.eval_filter(cmd, f, s)
+        draw_tex = out.tex
+        src_u1 = out.u1
+        src_v1 = out.v1
+        dag_out_rect = out.content
+        dag_done = true
+      }
+    }
+    None => ()
+  }
+  if !dag_done {
+    match paint.image_filter {
+      Some(ImageFilter::Blur(sx, sy, _, _)) => {
       let (btex, bw, bh) = self.run_blur_passes(
         cmd,
         layer_tex,
@@ -5243,6 +5425,7 @@ fn Renderer2D::prepare_layer_post(
     }
     _ => ()
   }
+  }
   {
     tex: draw_tex,
     u0: (0.0 : Float),
@@ -5252,6 +5435,7 @@ fn Renderer2D::prepare_layer_post(
     shadow: shadow_tex,
     shadow_u1,
     shadow_v1,
+    out_rect: dag_out_rect,
   }
 }
 
@@ -5266,6 +5450,9 @@ fn Renderer2D::draw_layer_post(
   layer_rect : Rect,
   paint : Paint,
 ) -> Unit raise @rhi.RhiError {
+  // The filter output lives in layer-local coordinates; translate it into the
+  // parent's device space. Plain fast-path results span the whole layer rect.
+  let dst = post.out_rect.offset(layer_rect.x, layer_rect.y)
   match (paint.image_filter, post.shadow) {
     (Some(ImageFilter::DropShadow(dx, dy, _, _, scol, _, _)), Some(stex)) =>
       self.composite_texture(
@@ -5294,7 +5481,7 @@ fn Renderer2D::draw_layer_post(
             post.v0,
             post.u1,
             post.v1,
-            layer_rect,
+            dst,
             paint.color,
             paint.blend_mode,
             None,
@@ -5309,7 +5496,7 @@ fn Renderer2D::draw_layer_post(
             post.v0,
             post.u1,
             post.v1,
-            layer_rect,
+            dst,
             paint.color,
             paint.blend_mode,
             None,
@@ -5323,7 +5510,7 @@ fn Renderer2D::draw_layer_post(
         post.v0,
         post.u1,
         post.v1,
-        layer_rect,
+        dst,
         paint.color,
         paint.blend_mode,
         None,
@@ -5484,6 +5671,7 @@ fn Renderer2D::execute_pass_graph(
         cov.height.to_int(),
         with_depth_stencil=true,
         slot=self.active_rt_slot,
+        color_format=self.layer_color_format(),
       )
       let cds = cds_opt.unwrap()
       self.begin_target_pass(

@@ -440,3 +440,73 @@ test "geometry helpers and ColorConfig defaults" {
   )
   assert_eq(hdr.offscreen_format, @rhi.TextureFormat::RGBA16F)
 }
+
+///|
+test "advanced blend layers keep their own offscreen pass" {
+  let c = Canvas::new()
+  let _ = c.save_layer(
+    bounds=Rect::new(0.0, 0.0, 60.0, 60.0),
+    paint=Paint::new(blend_mode=BlendMode2D::Luminosity),
+  )
+  c.draw_rect(Rect::new(10.0, 10.0, 30.0, 30.0), wb_ok())
+  c.restore()
+  let graph = wb_graph(c)
+  assert_eq(graph.elided_layers(), 0)
+  assert_eq(graph.offscreen_pass_count(), 1)
+  // The composite entity carries the advanced blend mode.
+  let root = graph.pass(graph.root_id())
+  let mut seen_advanced = false
+  for step in root.steps() {
+    match step {
+      PassStep::Draw(ei) =>
+        match root.entities[ei].content {
+          EntityContent::SubpassComposite(_, _, paint) =>
+            if paint.blend_mode == BlendMode2D::Luminosity {
+              seen_advanced = true
+            }
+          _ => ()
+        }
+      PassStep::State(_) => ()
+    }
+  }
+  assert_true(seen_advanced)
+}
+
+///|
+test "inline-capable color filters skip the offscreen layer wrap" {
+  let c = Canvas::new()
+  // Affine-only chain: applied inline in the prim shader, no layer.
+  c.draw_rect(
+    Rect::new(0.0, 0.0, 20.0, 20.0),
+    Paint::new(color_filter=ColorFilter::Matrix(ColorFilter::brightness_matrix(2.0))),
+  )
+  c.draw_rect(
+    Rect::new(30.0, 0.0, 20.0, 20.0),
+    Paint::new(color_filter=ColorFilter::LumaColor),
+  )
+  let dl = c.finish()
+  assert_eq(dl.op_count(), 2)
+  // Non-affine filters (Table) still wrap in a save_layer.
+  let c2 = Canvas::new()
+  let lut = Bytes::make(256, b'\x80')
+  c2.draw_rect(
+    Rect::new(0.0, 0.0, 20.0, 20.0),
+    Paint::new(color_filter=ColorFilter::Table(lut, lut, lut, lut)),
+  )
+  let dl2 = c2.finish()
+  // SaveLayer + DrawRect + Restore.
+  assert_eq(dl2.op_count(), 3)
+}
+
+///|
+test "advanced blend direct draws are recorded without wrapping" {
+  let c = Canvas::new()
+  c.draw_rect(
+    Rect::new(0.0, 0.0, 20.0, 20.0),
+    Paint::new(color=Color::rgb(0.8, 0.2, 0.3), blend_mode=BlendMode2D::Difference),
+  )
+  let dl = c.finish()
+  // Direct draw: no save_layer around it (advanced blending happens at
+  // replay time via the destination snapshot).
+  assert_eq(dl.op_count(), 1)
+}
