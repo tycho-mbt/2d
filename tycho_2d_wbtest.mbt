@@ -724,6 +724,7 @@ test "SDF glyph encoding keeps inside/outside distances" {
             is_sdf: true,
             is_msdf: false,
             sdf_base: (64.0 : Float),
+            page: 0,
           }
           let s = scale_glyph_entry(e, (1.5 : Float), (60.0 : Float))
           assert_eq(s.offset_x, -15)

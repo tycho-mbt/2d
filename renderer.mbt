@@ -56,6 +56,9 @@ priv struct CachedColorGlyph {
   bearing_x : Int
   bearing_y : Int
   ppem : Int
+  // Page of the color atlas hosting the glyph bitmap (multi-slot routing).
+  page : Int
+  loc : AtlasLocator?
   mut last_frame : Int
 }
 
@@ -79,6 +82,10 @@ priv struct CachedCoverage {
   w : Int
   h : Int
   tex_id : Int
+  // Plot locator into the hosting atlas (coverage atlas when tex_id >= 0,
+  // glyph atlas otherwise); validated per use so plot eviction costs one
+  // re-rasterization instead of a full reset.
+  loc : AtlasLocator?
   mut last_frame : Int
 }
 
@@ -141,6 +148,10 @@ pub(all) struct RenderStats {
   coverage_entries : Int
   sdf_glyphs : Int
   msdf_glyphs : Int
+  // M4 plot-LRU atlas counters: granular plot evictions (the healthy path)
+  // and full-page resets (the oversize fallback; 0 in steady state).
+  plot_evictions : Int
+  atlas_full_resets : Int
   // Entity-pass graph counters for the last frame: how many render passes the
   // DisplayList compiled to, how many `save_layer`s were eliminated, how many
   // sub-trees were dropped by an empty clip, and how many entities the
@@ -160,6 +171,7 @@ pub struct Renderer2D {
   priv color_atlas : DynamicAtlas
   priv rt_pool : RenderTargetPool
   priv uploaded_images : Map[Int, (Float, Float, Float, Float)]
+  priv uploaded_image_locs : Map[Int, AtlasLocator]
   priv image_tex : Map[Int, ImageTexEntry]
   priv mip_sampler : @rhi.Sampler
   priv msaa_supported : Bool
@@ -274,6 +286,15 @@ pub struct Renderer2D {
   priv coverage_atlas : DynamicAtlas
   priv coverage_tex_id : Int
   priv mut coverage_atlas_generation : Int
+  // Active atlas pages for the current prim batch. Multi-page atlases flush
+  // the batch and rebind page textures when a prim references another page
+  // (multi-slot routing); single-page atlases always stay on page 0.
+  priv mut cur_glyph_page : Int
+  priv mut cur_color_page : Int
+  priv mut cur_msdf_page : Int
+  // Command buffer of the frame in progress; atlas maintenance called from
+  // shader-resolution paths flushes batches through it.
+  priv mut frame_cmd : @rhi.CommandBuffer?
   priv mut coverage_enabled : Bool
   // Host-provided PNG decoder for CBDT colour glyphs. Configured per renderer
   // instead of through a process-global hook, so two renderers cannot fight
@@ -907,10 +928,10 @@ pub fn Renderer2D::new(
 
   let (bindless_heap, prim_bindless_pipe, prim_bindless_clip_pipe, coverage_tex_id) = if dev.capabilities().supports_bindless {
     let heap = dev.create_bindless_heap(256)
-    let _ = heap.register_texture(glyph_cache.atlas.texture, sampler)
-    let _ = heap.register_texture(color_atlas.texture, sampler)
-    let _ = heap.register_texture(glyph_cache.msdf_atlas.texture, sampler)
-    let cid = heap.register_texture(coverage_atlas.texture, sampler)
+    let _ = heap.register_texture(glyph_cache.atlas.texture().unwrap(), sampler)
+    let _ = heap.register_texture(color_atlas.texture().unwrap(), sampler)
+    let _ = heap.register_texture(glyph_cache.msdf_atlas.texture().unwrap(), sampler)
+    let cid = heap.register_texture(coverage_atlas.texture().unwrap(), sampler)
     let bp = dev.create_graphics_pipeline(
       prefer_wgsl(
         dev,
@@ -1023,6 +1044,7 @@ pub fn Renderer2D::new(
     color_atlas,
     rt_pool,
     uploaded_images: {},
+    uploaded_image_locs: {},
     image_tex: {},
     mip_sampler,
     msaa_supported,
@@ -1115,6 +1137,10 @@ pub fn Renderer2D::new(
     coverage_atlas,
     coverage_tex_id,
     coverage_atlas_generation: 0,
+    cur_glyph_page: 0,
+    cur_color_page: 0,
+    cur_msdf_page: 0,
+    frame_cmd: None,
     coverage_enabled: true,
     png_decoder: None,
     path_batch: [],
@@ -1916,9 +1942,17 @@ fn Renderer2D::flush_prims(
     self.slot_cfmat_base(),
     CFMAT_SLOTS * CFMAT_BYTES,
   )
-  cmd.bind_texture(pipe, 0, self.glyph_cache.atlas.texture, self.sampler)
-  cmd.bind_texture(pipe, 1, self.color_atlas.texture, self.sampler)
-  cmd.bind_texture(pipe, 2, self.glyph_cache.msdf_atlas.texture, self.sampler)
+  // Atlas pages: multi-page atlases rebind the active page texture per batch
+  // (multi-slot routing); single-page atlases always bind page 0.
+  let bind_atlas = fn(pipe : @rhi.Pipeline, slot : Int, atlas : DynamicAtlas, page : Int) raise @rhi.RhiError {
+    match atlas.page_texture_or0(page) {
+      Some(tex) => cmd.bind_texture(pipe, slot, tex, self.sampler)
+      None => ()
+    }
+  }
+  bind_atlas(pipe, 0, self.glyph_cache.atlas, self.cur_glyph_page)
+  bind_atlas(pipe, 1, self.color_atlas, self.cur_color_page)
+  bind_atlas(pipe, 2, self.glyph_cache.msdf_atlas, self.cur_msdf_page)
   match self.bindless_heap {
     Some(heap) => cmd.bind_bindless_heap(pipe, heap, 1)
     None => ()
@@ -1974,6 +2008,55 @@ fn Renderer2D::flush_prims(
 }
 
 ///|
+/// Point the glyph-atlas page binding at `page`, flushing the active prim
+/// batch when the page differs. Prims are batched per (page, sampler) tuple
+/// so a multi-page glyph atlas costs one extra draw call per page switch.
+fn Renderer2D::set_glyph_page(
+  self : Renderer2D,
+  cmd : @rhi.CommandBuffer,
+  page : Int,
+) -> Unit raise @rhi.RhiError {
+  if page != self.cur_glyph_page {
+    self.flush_prims(cmd)
+    self.cur_glyph_page = page
+  }
+}
+
+///|
+fn Renderer2D::set_color_page(
+  self : Renderer2D,
+  cmd : @rhi.CommandBuffer,
+  page : Int,
+) -> Unit raise @rhi.RhiError {
+  if page != self.cur_color_page {
+    self.flush_prims(cmd)
+    self.cur_color_page = page
+  }
+}
+
+///|
+fn Renderer2D::set_msdf_page(
+  self : Renderer2D,
+  cmd : @rhi.CommandBuffer,
+  page : Int,
+) -> Unit raise @rhi.RhiError {
+  if page != self.cur_msdf_page {
+    self.flush_prims(cmd)
+    self.cur_msdf_page = page
+  }
+}
+
+///|
+///|
+/// The frame's command buffer; available between `reset_frame_state` and the
+/// end of frame submission.
+fn Renderer2D::active_cmd(self : Renderer2D) -> @rhi.CommandBuffer {
+  match self.frame_cmd {
+    Some(c) => c
+    None => abort("Renderer2D: no active command buffer")
+  }
+}
+
 fn Renderer2D::flush_atlas_uploads(self : Renderer2D) -> Unit raise @rhi.RhiError {
   self.glyph_cache.atlas.flush_uploads()
   self.glyph_cache.msdf_atlas.flush_uploads()
@@ -2015,6 +2098,8 @@ pub fn Renderer2D::stats(self : Renderer2D) -> RenderStats {
     image_entries: self.uploaded_images.length() + self.image_tex.length(),
     atlas_resets: self.glyph_cache.atlas_reset_count(),
     atlas_overflows: self.glyph_cache.atlas_overflow_count(),
+    plot_evictions: self.glyph_cache.plot_eviction_count(),
+    atlas_full_resets: self.glyph_cache.full_reset_count(),
     coverage_draws: self.coverage_draws,
     coverage_entries: self.coverage_count,
     sdf_glyphs: self.glyph_cache.sdf_count(),
@@ -2134,7 +2219,21 @@ fn Renderer2D::ensure_image_uv(
   img : Image2D,
 ) -> (Float, Float, Float, Float) raise @rhi.RhiError {
   match self.uploaded_images.get(img.id) {
-    Some(uv) => return uv
+    Some(uv) => {
+      // Plot-level eviction check: an evicted plot fails its generation and
+      // forces a re-upload instead of sampling stale overlapping pixels.
+      match self.uploaded_image_locs.get(img.id) {
+        Some(loc) => {
+          if self.color_atlas.touch(loc) {
+            self.set_color_page(self.active_cmd(), loc.page_index)
+            return uv
+          }
+          let _ = self.uploaded_images.remove(img.id)
+          let _ = self.uploaded_image_locs.remove(img.id)
+        }
+        None => return uv
+      }
+    }
     None => ()
   }
   let pixels = if img.pixels.length() > 0 {
@@ -2155,22 +2254,27 @@ fn Renderer2D::ensure_image_uv(
   if img.width > self.color_atlas.width || img.height > self.color_atlas.height {
     return ((0.0 : Float), (0.0 : Float), (0.0 : Float), (0.0 : Float))
   }
-  match self.color_atlas.alloc_and_upload(img.width, img.height, pixels) {
-    Some((ax, ay)) => {
+  match self.color_atlas.alloc_and_upload_loc(img.width, img.height, pixels) {
+    Some((loc, ax, ay, _, _)) => {
       let uv = self.color_atlas.uv_rect(ax, ay, img.width, img.height)
       self.uploaded_images[img.id] = uv
+      self.uploaded_image_locs[img.id] = loc
+      self.set_color_page(self.active_cmd(), loc.page_index)
       uv
     }
     None => {
-      // Atlas full: reclaim the whole color atlas once and retry. Every cached
-      // image UV becomes invalid, so clear the cache to force re-upload instead
-      // of silently sampling stale/overlapping regions.
+      // Nothing fits even after plot eviction: reclaim the whole color atlas
+      // once and retry. Every cached image UV becomes invalid, so clear the
+      // cache to force re-upload instead of silently sampling stale regions.
       self.color_atlas.reset()
       self.uploaded_images.clear()
-      match self.color_atlas.alloc_and_upload(img.width, img.height, pixels) {
-        Some((ax2, ay2)) => {
-          let uv = self.color_atlas.uv_rect(ax2, ay2, img.width, img.height)
+      self.uploaded_image_locs.clear()
+      match self.color_atlas.alloc_and_upload_loc(img.width, img.height, pixels) {
+        Some((loc, ax, ay, _, _)) => {
+          let uv = self.color_atlas.uv_rect(ax, ay, img.width, img.height)
           self.uploaded_images[img.id] = uv
+          self.uploaded_image_locs[img.id] = loc
+          self.set_color_page(self.active_cmd(), loc.page_index)
           uv
         }
         None => ((0.0 : Float), (0.0 : Float), (0.0 : Float), (0.0 : Float))
@@ -2924,8 +3028,25 @@ fn Renderer2D::coverage_for(
       e.txq == txq &&
       e.tyq == tyq &&
       e.rule == rule {
-      e.last_frame = self.frame_idx
-      hit = Some(e)
+      // Validate the hosting plot; an evicted plot forces re-rasterization.
+      let mut alive = true
+      match e.loc {
+        Some(loc) => {
+          let atlas = if e.tex_id >= 0 {
+            self.coverage_atlas
+          } else {
+            self.glyph_cache.atlas
+          }
+          if atlas.touch(loc) == false {
+            alive = false
+          }
+        }
+        None => ()
+      }
+      if alive {
+        e.last_frame = self.frame_idx
+        hit = Some(e)
+      }
     }
   }
   match hit {
@@ -2940,8 +3061,8 @@ fn Renderer2D::coverage_for(
     self.evict_oldest_coverage()
   }
   let mut cleared = false
-  let (u0, v0, u1, v1, tex_id) = if self.coverage_tex_id >= 0 {
-    let first = self.coverage_atlas.alloc_and_upload(
+  let (u0, v0, u1, v1, tex_id, loc) = if self.coverage_tex_id >= 0 {
+    let first = self.coverage_atlas.alloc_and_upload_loc(
       bmp.width,
       bmp.height,
       bmp.pixels,
@@ -2956,7 +3077,7 @@ fn Renderer2D::coverage_for(
         self.coverage_count = 0
         self.coverage_atlas_generation = self.coverage_atlas_generation + 1
         cleared = true
-        self.coverage_atlas.alloc_and_upload(
+        self.coverage_atlas.alloc_and_upload_loc(
           bmp.width,
           bmp.height,
           bmp.pixels,
@@ -2965,14 +3086,9 @@ fn Renderer2D::coverage_for(
       }
     }
     match placed {
-      Some((tx, ty)) => {
-        let (a, b, c, d) = self.coverage_atlas.uv_rect(
-          tx,
-          ty,
-          bmp.width,
-          bmp.height,
-        )
-        (a, b, c, d, self.coverage_tex_id)
+      Some((loc2, _ax, _ay, pw, ph)) => {
+        let (a, b, c, d) = self.coverage_atlas.uv_rect(loc2.x, loc2.y, pw, ph)
+        (a, b, c, d, self.coverage_tex_id, Some(loc2))
       }
       None => return None
     }
@@ -2982,7 +3098,7 @@ fn Renderer2D::coverage_for(
       bmp.height,
       bmp.pixels,
     ) {
-      Some((a, b, c, d)) => (a, b, c, d, -1)
+      Some((loc2, a, b, c, d)) => (a, b, c, d, -1, Some(loc2))
       None => return None
     }
   }
@@ -3003,6 +3119,7 @@ fn Renderer2D::coverage_for(
     w: bmp.width,
     h: bmp.height,
     tex_id,
+    loc,
     last_frame: self.frame_idx,
   }
   if cleared {
@@ -3061,8 +3178,19 @@ fn Renderer2D::color_glyph_for(
   }
   for e in arr {
     if e.font_id == key && e.cp == cp && e.q4 == q4 {
-      e.last_frame = self.frame_idx
-      return Some(e)
+      // Validate the hosting plot; eviction forces a re-decode below.
+      let mut alive = true
+      match e.loc {
+        Some(loc) => if self.color_atlas.touch(loc) == false {
+          alive = false
+        }
+        None => ()
+      }
+      if alive {
+        e.last_frame = self.frame_idx
+        self.set_color_page(self.active_cmd(), e.page)
+        return Some(e)
+      }
     }
   }
   let (cb, img) = match font.color_glyph(cp, size, decoder?=self.png_decoder) {
@@ -3075,7 +3203,7 @@ fn Renderer2D::color_glyph_for(
   if self.color_glyph_count >= 256 {
     self.evict_oldest_color_glyph()
   }
-  let mut placed = self.color_atlas.alloc_and_upload(
+  let mut placed = self.color_atlas.alloc_and_upload_loc(
     img.width,
     img.height,
     img.rgba,
@@ -3089,9 +3217,10 @@ fn Renderer2D::color_glyph_for(
       self.color_glyphs.clear()
       self.color_glyph_count = 0
       self.uploaded_images.clear()
+      self.uploaded_image_locs.clear()
       self.color_atlas_gen = self.color_atlas.generation()
       cleared = true
-      placed = self.color_atlas.alloc_and_upload(
+      placed = self.color_atlas.alloc_and_upload_loc(
         img.width,
         img.height,
         img.rgba,
@@ -3099,8 +3228,8 @@ fn Renderer2D::color_glyph_for(
       )
     }
   }
-  let (tx, ty) = match placed {
-    Some(v) => v
+  let (loc, tx, ty) = match placed {
+    Some((loc, ax, ay, _, _)) => (loc, ax, ay)
     None => return None
   }
   let (u0, v0, u1, v1) = self.color_atlas.uv_rect(
@@ -3122,6 +3251,8 @@ fn Renderer2D::color_glyph_for(
     bearing_x: cb.bearing_x,
     bearing_y: cb.bearing_y,
     ppem: cb.ppem,
+    page: loc.page_index,
+    loc: Some(loc),
     last_frame: self.frame_idx,
   }
   if cleared {
@@ -3323,7 +3454,7 @@ fn Renderer2D::draw_vertices_gpu(
   }
   cmd.bind_vertex(0, self.vert_vbuf, vbase)
   cmd.bind_index(self.vert_ibuf, @rhi.IndexType::Uint32, ibase)
-  cmd.bind_texture(pipe, 0, self.color_atlas.texture, self.sampler)
+  cmd.bind_texture(pipe, 0, self.color_atlas.texture().unwrap(), self.sampler)
   let fw = Float::from_int(self.active_w)
   let fh = Float::from_int(self.active_h)
   cmd.push_constants_floats(pipe, [
@@ -5049,6 +5180,13 @@ fn Renderer2D::replay_op(
                 } else {
                   (3.0 : Float)
                 }
+                // Route the batch to the glyph's atlas page (multi-slot
+                // routing; a no-op for single-page atlases).
+                if ge.is_msdf {
+                  self.set_msdf_page(cmd, ge.page)
+                } else {
+                  self.set_glyph_page(cmd, ge.page)
+                }
                 let gx = pos.x + g.x + Float::from_int(ge.offset_x)
                 let gy = pos.y + g.baseline_y + Float::from_int(ge.offset_y)
                 self.emit_prim(
@@ -5183,11 +5321,13 @@ fn Renderer2D::replay_op(
           }
           let angle = @tmath.atan2(dir.y, dir.x)
           let (rw, rh, rpx) = rotate_coverage(w, h, pixels, angle)
-          let uv = match self.glyph_cache.alloc_coverage(rw, rh, rpx) {
-            Some(v) => v
+          let (u0, v0, u1, v1) = match self.glyph_cache.alloc_coverage(rw, rh, rpx) {
+            Some((loc, a, b, c, d)) => {
+              self.set_glyph_page(cmd, loc.page_index)
+              (a, b, c, d)
+            }
             None => continue
           }
-          let (u0, v0, u1, v1) = uv
           let c = @tmath.cos(angle)
           let s = @tmath.sin(angle)
           let lx = Float::from_int(ox) + Float::from_int(w) * (0.5 : Float)
@@ -5735,6 +5875,7 @@ fn Renderer2D::render_into_scene(
   rt_slot? : Int = 0,
 ) -> @rhi.Texture raise @rhi.RhiError {
   self.reset_frame_state(width, height, slot, rt_slot)
+  self.frame_cmd = Some(cmd)
   let (scene_tex, scene_ds_opt) = self.rt_pool.acquire(
     width,
     height,
@@ -5940,6 +6081,7 @@ pub fn Renderer2D::render_offscreen(
     None => None
   }
   let cmd = self.dev.begin_commands()
+  self.frame_cmd = Some(cmd)
   let ds = self.rt_pool.acquire_depth(w, h, slot=2)
   // Load keeps the existing pixels (3D scene underneath); a damage rect
   // additionally repaints only its clipped region.
@@ -5997,6 +6139,7 @@ pub fn Renderer2D::render_swapchain(
     let cmd = sc.begin_frame_commands()
     let sc_slot = cmd.frame_slot() & 1
     self.reset_frame_state(w, h, sc_slot, sc_slot)
+    self.frame_cmd = Some(cmd)
     self.active_tex = None
     self.active_ds = None
     self.active_w = w

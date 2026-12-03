@@ -1,4 +1,13 @@
-// Skyline 2D rectangle bin-packer and GPU DynamicAtlas wrapper for glyphs & images.
+// Skyline 2D rectangle bin-packer and GPU dynamic atlas wrappers for glyphs &
+// images.
+//
+// `SkylinePacker` is the per-plot bin packer; `DynamicAtlas` is the thin
+// single-texture facade the renderer has always used. Since M4 it delegates
+// storage to a `MultiPageAtlas`: the page is divided into fixed plots that
+// each pack independently and can be LRU-evicted at plot granularity instead
+// of resetting the whole page. Callers that keep UVs across frames validate
+// them with `touch(loc)` (O(1) generation check) rather than watching the
+// global generation counter.
 
 ///|
 priv struct SkylineNode {
@@ -136,15 +145,17 @@ pub fn SkylinePacker::alloc(self : SkylinePacker, w : Int, h : Int) -> (Int, Int
 }
 
 ///|
+/// Single-page (or few-page) dynamic atlas facade over `MultiPageAtlas`.
+/// Deferred glyph/image uploads are flushed in one submit per page texture
+/// before the frame's draw commands are submitted.
 pub struct DynamicAtlas {
-  texture : @rhi.Texture
+  priv mp : MultiPageAtlas
   width : Int
   height : Int
-  packer : SkylinePacker
-  // Deferred glyph/image uploads, flushed in one submit before the frame's
-  // draw commands are submitted.
-  priv pending : Array[(Int, Int, Int, Int, Bytes)]
-  // Bumped on reset so external UV caches can invalidate.
+  priv bpp : Int
+  // Bumped on full reset so external UV caches can invalidate. Plot-level
+  // evictions do NOT bump it: their locators self-invalidate via
+  // `AtlasLocator.plot_generation`.
   priv mut generation : Int
 }
 
@@ -154,21 +165,48 @@ pub fn DynamicAtlas::new(
   width : Int,
   height : Int,
   format : @rhi.TextureFormat,
+  plot_size? : Int = 256,
+  max_pages? : Int = 1,
 ) -> DynamicAtlas raise @rhi.RhiError {
+  let mp = MultiPageAtlas::new(
+    dev=dev,
+    page_size=width,
+    plot_size=plot_size,
+    max_pages=max_pages,
+    format=format,
+  )
+  // Eagerly materialize page 0 so texture-backed call sites (bindless
+  // registration, direct binding) can grab the texture at construction.
+  mp.activate_page(0)
   let bpp = match format {
     @rhi.TextureFormat::R8 => 1
     _ => 4
   }
-  let init_pixels = Bytes::makei(width * height * bpp, fn(_i) { (0 : Byte) })
-  let texture = dev.create_texture_format(width, height, format, init_pixels)
-  {
-    texture,
-    width,
-    height,
-    packer: SkylinePacker::new(width, height),
-    pending: [],
-    generation: 0,
-  }
+  { mp, width, height, bpp, generation: 0 }
+}
+
+///|
+/// Texture of page 0 (`None` only in headless/test setups).
+pub fn DynamicAtlas::texture(self : DynamicAtlas) -> @rhi.Texture? {
+  self.mp.page_texture(0)
+}
+
+///|
+/// Texture of page `i` (multi-page atlases only).
+pub fn DynamicAtlas::page_texture(self : DynamicAtlas, i : Int) -> @rhi.Texture? {
+  self.mp.page_texture(i)
+}
+
+///|
+/// Texture of page `i`, falling back to page 0. Convenience for single-page
+/// call sites that route through the page-selection fields.
+pub fn DynamicAtlas::page_texture_or0(self : DynamicAtlas, i : Int) -> @rhi.Texture? {
+  self.mp.page_texture_or0(i)
+}
+
+///|
+pub fn DynamicAtlas::page_count(self : DynamicAtlas) -> Int {
+  self.mp.page_count()
 }
 
 ///|
@@ -177,15 +215,53 @@ pub fn DynamicAtlas::generation(self : DynamicAtlas) -> Int {
 }
 
 ///|
-pub fn DynamicAtlas::flush_uploads(self : DynamicAtlas) -> Unit raise @rhi.RhiError {
-  if self.pending.length() == 0 {
-    return
-  }
-  self.texture.upload_subregions(self.pending)
-  self.pending.clear()
+/// Build `pw x ph` pixels with a transparent `padding` border around the
+/// inner `w x h` image. Fresh plot space and evicted plots can contain stale
+/// texels, so every upload covers its padded rect completely.
+fn build_padded_pixels(w : Int, h : Int, padding : Int, bpp : Int, pixels : Bytes) -> Bytes {
+  let pw = w + padding * 2
+  let ph = h + padding * 2
+  let row = pw * bpp
+  let inner_row = w * bpp
+  let src_len = pixels.length()
+  Bytes::makei(row * ph, fn(i) {
+    let y = i / row
+    let x = i % row
+    if x < padding * bpp || x >= (pw - padding) * bpp || y < padding || y >= ph - padding {
+      return (0 : Byte)
+    }
+    let sx = (x - padding * bpp) + (y - padding) * inner_row
+    if sx >= 0 && sx < src_len {
+      pixels[sx]
+    } else {
+      (0 : Byte)
+    }
+  })
 }
 
 ///|
+/// Allocate space and queue the upload; returns the placement locator plus
+/// the padded rect `(x, y, pw, ph)` in page coordinates (the uploaded region
+/// includes the transparent border).
+pub fn DynamicAtlas::alloc_and_upload_loc(
+  self : DynamicAtlas,
+  w : Int,
+  h : Int,
+  pixels : Bytes,
+  padding? : Int = 1,
+) -> (AtlasLocator, Int, Int, Int, Int)? raise @rhi.RhiError {
+  let pw = w + padding * 2
+  let ph = h + padding * 2
+  let padded = build_padded_pixels(w, h, padding, self.bpp, pixels)
+  match self.mp.alloc(pw, ph, padded) {
+    Some(loc) => Some((loc, loc.x + padding, loc.y + padding, pw, ph))
+    None => None
+  }
+}
+
+///|
+/// Allocate space and queue the upload of the inner pixels; returns the
+/// inner rect origin in page coordinates.
 pub fn DynamicAtlas::alloc_and_upload(
   self : DynamicAtlas,
   w : Int,
@@ -193,26 +269,17 @@ pub fn DynamicAtlas::alloc_and_upload(
   pixels : Bytes,
   padding? : Int = 1,
 ) -> (Int, Int)? raise @rhi.RhiError {
-  let pw = w + padding * 2
-  let ph = h + padding * 2
-  match self.packer.alloc(pw, ph) {
-    Some((ax, ay)) => {
-      let tx = ax + padding
-      let ty = ay + padding
-      if w > 0 && h > 0 {
-        self.pending.push((tx, ty, w, h, pixels))
-      }
-      Some((tx, ty))
-    }
+  match self.alloc_and_upload_loc(w, h, pixels, padding~) {
+    Some((_, ax, ay, _, _)) => Some((ax, ay))
     None => None
   }
 }
 
 ///|
-// Like `alloc_and_upload`, but returns the padded allocation rect
-// `(x, y, padded_w, padded_h)` so callers can sample the transparent padding.
-// This is required for subpixel positioning: a quad shifted by a fraction of a
-// pixel must sample padding at its edges instead of clamping to glyph pixels.
+/// Like `alloc_and_upload`, but returns the padded allocation rect
+/// `(x, y, padded_w, padded_h)` so callers can sample the transparent padding.
+/// This is required for subpixel positioning: a quad shifted by a fraction of a
+/// pixel must sample padding at its edges instead of clamping to glyph pixels.
 pub fn DynamicAtlas::alloc_and_upload_padded(
   self : DynamicAtlas,
   w : Int,
@@ -220,17 +287,23 @@ pub fn DynamicAtlas::alloc_and_upload_padded(
   pixels : Bytes,
   padding? : Int = 1,
 ) -> (Int, Int, Int, Int)? raise @rhi.RhiError {
-  let pw = w + padding * 2
-  let ph = h + padding * 2
-  match self.packer.alloc(pw, ph) {
-    Some((ax, ay)) => {
-      if w > 0 && h > 0 {
-        self.pending.push((ax + padding, ay + padding, w, h, pixels))
-      }
-      Some((ax, ay, pw, ph))
-    }
+  match self.alloc_and_upload_loc(w, h, pixels, padding~) {
+    Some((_, ax, ay, pw, ph)) => Some((ax - padding, ay - padding, pw, ph))
     None => None
   }
+}
+
+///|
+/// Validate a cached placement against plot-level evictions. `false` means
+/// the caller must regenerate and re-upload the pixels.
+pub fn DynamicAtlas::touch(self : DynamicAtlas, loc : AtlasLocator) -> Bool {
+  self.mp.touch(loc)
+}
+
+///|
+/// Mark a placement as used in the current frame (no validation).
+pub fn DynamicAtlas::keep_alive(self : DynamicAtlas, loc : AtlasLocator) -> Unit {
+  self.mp.keep_alive(loc)
 }
 
 ///|
@@ -252,14 +325,41 @@ pub fn DynamicAtlas::uv_rect(
 }
 
 ///|
+pub fn DynamicAtlas::flush_uploads(self : DynamicAtlas) -> Unit raise @rhi.RhiError {
+  self.mp.flush_uploads()
+}
+
+///|
+/// Full reset: release every plot and invalidate all locators. Only reached
+/// when a single request cannot fit even after plot eviction (oversize
+/// placement pressure); healthy operation never calls this.
 pub fn DynamicAtlas::reset(self : DynamicAtlas) -> Unit {
-  self.packer.reset()
-  self.pending.clear()
+  self.mp.reset()
   self.generation = self.generation + 1
 }
 
 ///|
+/// Advance the frame counter used by the plot eviction safety window.
+pub fn DynamicAtlas::begin_frame(self : DynamicAtlas, frame : Int) -> Unit {
+  self.mp.begin_frame(frame)
+}
+
+///|
+pub fn DynamicAtlas::plot_evictions(self : DynamicAtlas) -> Int {
+  self.mp.plot_evictions()
+}
+
+///|
+pub fn DynamicAtlas::overflow_count(self : DynamicAtlas) -> Int {
+  self.mp.overflow_count()
+}
+
+///|
+pub fn DynamicAtlas::full_reset_count(self : DynamicAtlas) -> Int {
+  self.mp.full_reset_count()
+}
+
+///|
 pub fn DynamicAtlas::destroy(self : DynamicAtlas) -> Unit {
-  self.pending.clear()
-  self.texture.destroy()
+  self.mp.destroy()
 }

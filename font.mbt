@@ -1729,6 +1729,9 @@ pub(all) struct GlyphEntry {
   sdf_base : Float
   // MSDF entries live in the dedicated RGBA atlas and use kind=9.
   is_msdf : Bool
+  // Page of the hosting atlas (multi-page atlases route prim batches per
+  // page; single-page atlases always report 0).
+  page : Int
 }
 
 ///|
@@ -1755,12 +1758,14 @@ fn scale_glyph_entry(e : GlyphEntry, scale : Float, adv : Float) -> GlyphEntry {
 ///|
 // CPU copy of a rasterized glyph, retained so a full atlas can be compacted
 // (reset + re-upload of hot glyphs) without re-rasterizing or clearing the
-// whole cache.
+// whole cache. `loc` ties the cached UVs to a MultiPageAtlas plot: the cache
+// entry is regenerated when `touch(loc)` reports the plot was evicted.
 priv struct GlyphBitmap {
   pixels : Bytes
   gw : Int
   gh : Int
   mut last_frame : Int
+  mut loc : AtlasLocator?
 }
 
 ///|
@@ -1811,12 +1816,15 @@ pub fn GlyphCache::generation(self : GlyphCache) -> Int {
 ///|
 pub fn GlyphCache::begin_frame(self : GlyphCache, frame : Int) -> Unit {
   self.frame = frame
+  self.atlas.begin_frame(frame)
+  self.msdf_atlas.begin_frame(frame)
 }
 
 ///|
 // Reclaim a full atlas without dropping every glyph: keep glyphs used in the
 // current or previous frame, reset the packer, and re-upload those survivors
-// from their retained CPU bitmaps.
+// from their retained CPU bitmaps. Only reached when a single request cannot
+// fit even after plot-level LRU eviction (oversize pressure).
 fn GlyphCache::compact(self : GlyphCache) -> Unit raise @rhi.RhiError {
   self.atlas_reset_count = self.atlas_reset_count + 1
   self.generation = self.generation + 1
@@ -1842,10 +1850,11 @@ fn GlyphCache::compact(self : GlyphCache) -> Unit raise @rhi.RhiError {
   self.bitmaps.clear()
   for pair in survivors {
     let (k, e, b) = pair
-    match self.atlas.alloc_and_upload_padded(b.gw, b.gh, b.pixels, padding=1) {
-      Some((ax, ay, pw, ph)) => {
+    match self.atlas.alloc_and_upload_loc(b.gw, b.gh, b.pixels, padding=1) {
+      Some((loc, ax, ay, pw, ph)) => {
         let (a, c, d, e2) = self.atlas.uv_rect(ax, ay, pw, ph)
         self.entries[k] = { ..e, uv_x0: a, uv_y0: c, uv_x1: d, uv_y1: e2 }
+        b.loc = Some(loc)
         self.bitmaps[k] = b
       }
       None => ()
@@ -1864,6 +1873,19 @@ pub fn GlyphCache::atlas_reset_count(self : GlyphCache) -> Int {
 // single glyph bitmap larger than the atlas page).
 pub fn GlyphCache::atlas_overflow_count(self : GlyphCache) -> Int {
   self.atlas_overflow_count
+}
+
+///|
+// Granular plot evictions across both glyph atlases (the healthy multi-page
+// reclamation path).
+pub fn GlyphCache::plot_eviction_count(self : GlyphCache) -> Int {
+  self.atlas.plot_evictions() + self.msdf_atlas.plot_evictions()
+}
+
+///|
+// Full-page resets across both glyph atlases; 0 in steady state.
+pub fn GlyphCache::full_reset_count(self : GlyphCache) -> Int {
+  self.atlas.full_reset_count() + self.msdf_atlas.full_reset_count()
 }
 
 ///|
@@ -1957,6 +1979,9 @@ fn GlyphCache::clear_msdf_entries(self : GlyphCache) -> Unit {
 }
 
 ///|
+/// Place a rasterized glyph bitmap. The locator's padded rect is the UV
+/// source; returns `None` when nothing fits (after plot eviction, full reset,
+/// and retry).
 fn GlyphCache::alloc_glyph(
   self : GlyphCache,
   msdf : Bool,
@@ -1964,29 +1989,30 @@ fn GlyphCache::alloc_glyph(
   gh : Int,
   pixels : Bytes,
   pad : Int,
-) -> (Int, Int, Int, Int)? raise @rhi.RhiError {
+) -> AtlasLocator? raise @rhi.RhiError {
   if msdf {
-    let first = self.msdf_atlas.alloc_and_upload_padded(
-      gw,
-      gh,
-      pixels,
-      padding=pad,
-    )
+    let first = self.msdf_atlas.alloc_and_upload_loc(gw, gh, pixels, padding=pad)
     match first {
-      Some(v) => Some(v)
+      Some((loc, _ax, _ay, _, _)) => Some(loc)
       None => {
         self.msdf_atlas.reset()
         self.clear_msdf_entries()
-        self.msdf_atlas.alloc_and_upload_padded(gw, gh, pixels, padding=pad)
+        match self.msdf_atlas.alloc_and_upload_loc(gw, gh, pixels, padding=pad) {
+          Some((loc, _ax, _ay, _, _)) => Some(loc)
+          None => None
+        }
       }
     }
   } else {
-    let first = self.atlas.alloc_and_upload_padded(gw, gh, pixels, padding=pad)
+    let first = self.atlas.alloc_and_upload_loc(gw, gh, pixels, padding=pad)
     match first {
-      Some(v) => Some(v)
+      Some((loc, _ax, _ay, _, _)) => Some(loc)
       None => {
         self.compact()
-        self.atlas.alloc_and_upload_padded(gw, gh, pixels, padding=pad)
+        match self.atlas.alloc_and_upload_loc(gw, gh, pixels, padding=pad) {
+          Some((loc, _ax, _ay, _, _)) => Some(loc)
+          None => None
+        }
       }
     }
   }
@@ -1996,15 +2022,12 @@ fn GlyphCache::alloc_glyph(
 fn GlyphCache::glyph_uv(
   self : GlyphCache,
   msdf : Bool,
-  ax : Int,
-  ay : Int,
-  pw : Int,
-  ph : Int,
+  loc : AtlasLocator,
 ) -> (Float, Float, Float, Float) {
   if msdf {
-    self.msdf_atlas.uv_rect(ax, ay, pw, ph)
+    self.msdf_atlas.uv_rect(loc.x, loc.y, loc.w, loc.h)
   } else {
-    self.atlas.uv_rect(ax, ay, pw, ph)
+    self.atlas.uv_rect(loc.x, loc.y, loc.w, loc.h)
   }
 }
 
@@ -2047,19 +2070,46 @@ fn GlyphCache::get_or_rasterize_impl(
   }
   match self.entries.get(key) {
     Some(e) => {
+      let mut alive = true
       match self.bitmaps.get(key) {
-        Some(b) => b.last_frame = self.frame
+        Some(b) => {
+          b.last_frame = self.frame
+          // Plot-level eviction: validate the placement against the hosting
+          // atlas. An evicted plot bumps its generation, which fails the
+          // O(1) touch check and forces re-rasterization.
+          match b.loc {
+            Some(loc) => {
+              let atlas = if e.is_msdf {
+                self.msdf_atlas
+              } else {
+                self.atlas
+              }
+              if atlas.touch(loc) == false {
+                alive = false
+              }
+            }
+            None => ()
+          }
+        }
         None => ()
       }
-      if e.is_sdf && e.sdf_base > (0.0 : Float) {
+      if alive == false {
+        let _ = self.entries.remove(key)
+        let _ = self.bitmaps.remove(key)
+        if e.is_msdf {
+          self.msdf_entries = self.msdf_entries - 1
+          self.sdf_entries = self.sdf_entries - 1
+        }
+      } else if e.is_sdf && e.sdf_base > (0.0 : Float) {
         let scale = px_size / e.sdf_base
         return scale_glyph_entry(
           e,
           scale,
           font.glyph_advance(gid, px_size),
         )
+      } else {
+        return e
       }
-      return e
     }
     None => ()
   }
@@ -2111,6 +2161,7 @@ fn GlyphCache::get_or_rasterize_impl(
   let mut uy0 = (0.0 : Float)
   let mut ux1 = (0.0 : Float)
   let mut uy1 = (0.0 : Float)
+  let mut placed_loc : AtlasLocator? = None
   let mut quad_w = gw
   let mut quad_h = gh
   if gw > 0 && gh > 0 {
@@ -2121,14 +2172,15 @@ fn GlyphCache::get_or_rasterize_impl(
     } else {
       let placed = self.alloc_glyph(use_sdf, gw, gh, pixels, pad)
       match placed {
-        Some((ax, ay, pw, ph)) => {
-          let (a, b, c, d) = self.glyph_uv(use_sdf, ax, ay, pw, ph)
+        Some(loc) => {
+          let (a, b, c, d) = self.glyph_uv(use_sdf, loc)
           ux0 = a
           uy0 = b
           ux1 = c
           uy1 = d
-          quad_w = pw
-          quad_h = ph
+          quad_w = loc.w
+          quad_h = loc.h
+          placed_loc = Some(loc)
         }
         None => {
           self.atlas_overflow_count = self.atlas_overflow_count + 1
@@ -2150,6 +2202,10 @@ fn GlyphCache::get_or_rasterize_impl(
     is_sdf: use_sdf,
     sdf_base: if use_sdf { MSDF_BASE_PX } else { (0.0 : Float) },
     is_msdf: use_sdf,
+    page: match placed_loc {
+      Some(loc) => loc.page_index
+      None => 0
+    },
   }
   if cacheable {
     self.entries[key] = entry
@@ -2163,6 +2219,7 @@ fn GlyphCache::get_or_rasterize_impl(
         gw,
         gh,
         last_frame: self.frame,
+        loc: placed_loc,
       }
     }
   }
@@ -2178,24 +2235,30 @@ fn GlyphCache::get_or_rasterize_impl(
 }
 
 ///|
-// Allocate an R8 coverage bitmap in the shared glyph atlas and return its UV
-// rect. The bitmap is not retained: callers re-rasterize when the atlas
-// generation changes.
+// Allocate an R8 coverage bitmap in the shared glyph atlas and return its
+// plot locator plus UV rect. The bitmap is not retained: callers validate the
+// locator with `touch` and re-rasterize when the plot was evicted.
 pub fn GlyphCache::alloc_coverage(
   self : GlyphCache,
   w : Int,
   h : Int,
   pixels : Bytes,
-) -> (Float, Float, Float, Float)? raise @rhi.RhiError {
+) -> (AtlasLocator, Float, Float, Float, Float)? raise @rhi.RhiError {
   if w <= 0 || h <= 0 || w + 2 > self.atlas.width || h + 2 > self.atlas.height {
     return None
   }
-  match self.atlas.alloc_and_upload(w, h, pixels, padding=1) {
-    Some((tx, ty)) => Some(self.atlas.uv_rect(tx, ty, w, h))
+  match self.atlas.alloc_and_upload_loc(w, h, pixels, padding=1) {
+    Some((loc, _ax, _ay, pw, ph)) => {
+      let (a, b, c, d) = self.atlas.uv_rect(loc.x, loc.y, pw, ph)
+      Some((loc, a, b, c, d))
+    }
     None => {
       self.compact()
-      match self.atlas.alloc_and_upload(w, h, pixels, padding=1) {
-        Some((tx, ty)) => Some(self.atlas.uv_rect(tx, ty, w, h))
+      match self.atlas.alloc_and_upload_loc(w, h, pixels, padding=1) {
+        Some((loc, _ax, _ay, pw, ph)) => {
+          let (a, b, c, d) = self.atlas.uv_rect(loc.x, loc.y, pw, ph)
+          Some((loc, a, b, c, d))
+        }
         None => None
       }
     }
