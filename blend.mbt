@@ -162,6 +162,9 @@ pub fn BlendMode2D::to_blend_state(self : BlendMode2D) -> @rhi.BlendState? {
     Plus => Some(@rhi.BlendState::new(one, one, one, one))
     Modulate => None
     Multiply => None
+    // Clear is the only all-zero-factor preset; spell it explicitly so the
+    // fixed-function path never has to interpret the preset.
+    Clear => Some(@rhi.BlendState::new(zero, zero, zero, zero))
     Screen => Some(
       @rhi.BlendState::new(
         @rhi.BlendFactor::OneMinusDstColor,
@@ -176,7 +179,6 @@ pub fn BlendMode2D::to_blend_state(self : BlendMode2D) -> @rhi.BlendState? {
     Lighten => Some(
       @rhi.BlendState::new(one, one, one, osa, color_op=@rhi.BlendOp::Max),
     )
-    Clear => None
     _ => None
   }
 }

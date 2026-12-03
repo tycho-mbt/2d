@@ -662,13 +662,15 @@ fn EntityPassBuilder::begin_layer(self : EntityPassBuilder, index : Int, op : Dr
         None =>
           match paint.mask_filter {
             Some(MaskFilter::Blur(sx, sy, _)) =>
-            Some(ImageFilter::Blur(sx, sy, TileMode::Clamp, None))
+              Some(ImageFilter::Blur(sx, sy, TileMode::Clamp, None))
             None =>
               match paint.color_filter {
                 Some(cf) =>
                   match color_filter_matrix(cf) {
                     Some(m) => Some(ImageFilter::color_matrix(m))
-                    None => None
+                    // Non-affine chains (Table / gamma / blend-with-shader)
+                    // evaluate through the filter DAG.
+                    None => Some(ImageFilter::ColorFilterNode(cf, None))
                   }
                 None => None
               }

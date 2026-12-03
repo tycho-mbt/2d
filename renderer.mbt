@@ -4292,7 +4292,9 @@ fn Renderer2D::replay_op(
                   Some(cf) =>
                     match color_filter_matrix(cf) {
                       Some(m) => Some(ImageFilter::color_matrix(m))
-                      None => None
+                      // Non-affine chains (Table / gamma / blend-with-shader)
+                      // evaluate through the filter DAG.
+                      None => Some(ImageFilter::ColorFilterNode(cf, None))
                     }
                   None => None
                 }

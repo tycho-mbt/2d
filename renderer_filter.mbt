@@ -744,7 +744,6 @@ fn Renderer2D::eval_morphology(
     out.width.to_int(),
     src.content.height.to_int(),
     src,
-    Rect::new((0.0 : Float), (0.0 : Float), out.width, src.content.height),
     Rect::new(out.x, src.content.y, out.width, src.content.height),
     mode,
     0.0,
@@ -773,7 +772,6 @@ fn Renderer2D::eval_morphology(
     out.width.to_int(),
     out.height.to_int(),
     tmp_src,
-    Rect::new((0.0 : Float), (0.0 : Float), out.width, out.height),
     Rect::new(out.x, out.y, out.width, out.height),
     mode,
     1.0,
@@ -802,7 +800,6 @@ fn Renderer2D::run_morphology_pass(
   dw_px : Int,
   dh_px : Int,
   src : FilterSource,
-  region : Rect,
   sample_rect : Rect,
   mode : Float,
   direction : Float,
@@ -981,7 +978,9 @@ fn Renderer2D::lut_texture_for(
     }
     for x = 0; x < 256; x = x + 1 {
       let v : Byte = if x < src_row.length() { src_row[x] } else { b'\xff' }
-      let o = (y * 256 + x) * 4 + 3
+      // The shader samples the red channel of each row, so the ramp byte
+      // goes to offset +0; the other channels stay 0.
+      let o = (y * 256 + x) * 4
       pixels[o] = v
     }
   }
