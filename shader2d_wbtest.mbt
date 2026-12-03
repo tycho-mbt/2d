@@ -51,20 +51,28 @@ test "TwoPointConical: focal mode roots match the quadratic solution" {
 
 ///|
 test "TwoPointConical: strip case (equal radii)" {
-  // r0 == r1 == 1, centers 2 apart: t must be 0 on the start circle, 1 on the
-  // end circle and 0.5 at the midpoint.
+  // r0 == r1 == 1, centers 2 apart. Skia's strip layout takes the larger
+  // root t = x' + sqrt(r0'^2 - y'^2): t = 0 on the far edge of the start
+  // circle, 1 at the tangent point, 2 on the far edge of the end circle.
   let canon = ConicalCanonical::new(
     Point::new((0.0 : Float), (0.0 : Float)),
     (1.0 : Float),
     Point::new((2.0 : Float), (0.0 : Float)),
     (1.0 : Float),
   )
-  let t0 = canon.eval(Point::new((1.0 : Float), (0.0 : Float)))
+  let t0 = canon.eval(Point::new((-1.0 : Float), (0.0 : Float)))
   assert_true(@tmath.abs_f(t0) < (1.0e-4 : Float))
-  let t1 = canon.eval(Point::new((3.0 : Float), (0.0 : Float)))
+  let t1 = canon.eval(Point::new((1.0 : Float), (0.0 : Float)))
   assert_true(@tmath.abs_f(t1 - (1.0 : Float)) < (1.0e-4 : Float))
-  let tmid = canon.eval(Point::new((2.0 : Float), (0.0 : Float)))
-  assert_true(@tmath.abs_f(tmid - (0.5 : Float)) < (1.0e-4 : Float))
+  let t2 = canon.eval(Point::new((3.0 : Float), (0.0 : Float)))
+  assert_true(@tmath.abs_f(t2 - (2.0 : Float)) < (1.0e-4 : Float))
+  // Off-axis points stay on the circle family: (0, 1) sits on the start
+  // circle's top, x' = 0, y' = 0.5 -> t = sqrt(0.25 - 0.25) = 0.
+  let ttop = canon.eval(Point::new((0.0 : Float), (1.0 : Float)))
+  assert_true(@tmath.abs_f(ttop) < (1.0e-4 : Float))
+  // Outside the strip (|y'| > r0') there is no real root.
+  let tout = canon.eval(Point::new((1.0 : Float), (1.5 : Float)))
+  assert_true(tout < (0.0 : Float))
 }
 
 ///|
@@ -205,6 +213,56 @@ test "BlendShader: solid/solid folds through the W3C model" {
 }
 
 ///|
+test "BlendShader: nested composition keeps both levels" {
+  let stops = [conical_stop_color((0.0 : Float), 1.0, 0.0, 0.0)]
+  let grad = Shader2D::LinearGradient(
+    Point::new((0.0 : Float), (0.0 : Float)),
+    Point::new((1.0 : Float), (0.0 : Float)),
+    stops,
+    TileMode::Clamp,
+  )
+  let inner = Shader2D::blend(
+    BlendMode2D::Multiply,
+    grad,
+    Shader2D::Solid(Color::rgba(0.9, 0.6, 0.2, (1.0 : Float))),
+  )
+  let nested = Shader2D::blend(
+    BlendMode2D::Screen,
+    inner,
+    Shader2D::Solid(Color::rgba(0.15, 0.25, 0.55, (1.0 : Float))),
+  )
+  match nested {
+    Shader2D::BlendShader(outer_mode, d, s) => {
+      assert_eq(outer_mode, BlendMode2D::Screen)
+      match d {
+        Shader2D::BlendShader(inner_mode, _, _) =>
+          assert_eq(inner_mode, BlendMode2D::Multiply)
+        _ => fail("inner blend level should be preserved")
+      }
+      match s {
+        Shader2D::Solid(_) => ()
+        _ => fail("outer solid should be preserved")
+      }
+    }
+    _ => fail("nested blend must not fold")
+  }
+  // An all-solid nest collapses level by level to a single solid.
+  let folded = Shader2D::blend(
+    BlendMode2D::Screen,
+    Shader2D::blend(
+      BlendMode2D::Multiply,
+      Shader2D::Solid(Color::rgba(0.8, 0.2, 0.1, (1.0 : Float))),
+      Shader2D::Solid(Color::rgba(0.3, 0.7, 0.4, (1.0 : Float))),
+    ),
+    Shader2D::Solid(Color::rgba(0.1, 0.2, 0.6, (1.0 : Float))),
+  )
+  match folded {
+    Shader2D::Solid(_) => ()
+    _ => fail("all-solid nest should fold to a solid")
+  }
+}
+
+///|
 test "LocalMatrix: linear-gradient fold and similarity radial fold" {
   let stops = [conical_stop_color((0.0 : Float), 1.0, 0.0, 0.0)]
   let m = Matrix3::concat(
@@ -294,7 +352,7 @@ test "wrapper_child_channels: supported kinds and budget rejections" {
       TileMode::Repeat,
     ),
   ) {
-    Some((gt, a, b, c, d, _ex, tile, _s)) => {
+    Some((gt, a, _b, _c, d, _ex, tile, _s)) => {
       assert_eq(gt, 1)
       assert_eq(tile, TileMode::Repeat)
       assert_true(@tmath.abs_f(a - (0.0 : Float)) < (1.0e-6 : Float))

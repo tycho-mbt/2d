@@ -1756,42 +1756,106 @@ fn Renderer2D::resolve_shader_base(
             Solid(col) => col
             _ => Color::transparent()
           }
-          match Shader2D::wrapper_child_channels(child) {
-            Some((gt, a, b, c, d, ex, tile, stops)) => {
-              // Stop window: [solid record][child stops...]; the child ramp
-              // reads stops[off + 1 .. off + cnt - 1].
-              let (off_s, _n) = self.push_gradient_stops([
-                GradientStop::new((0.0 : Float), solid_color),
-              ])
-              let (off_c, cnt_c) = self.push_gradient_stops(stops)
-              let _ = off_c
-              let ext = FixedArray::make(8, (0.0 : Float))
-              ext[0] = Float::from_int(gt)
-              ext[1] = Float::from_int(mode.index())
-              ext[2] = if solid_is_dst { (1.0 : Float) } else { (0.0 : Float) }
-              let cnt = if stops.length() > 0 {
-                (1.0 : Float) + cnt_c
-              } else {
-                (1.0 : Float)
+          // Nested composition: the shader operand is itself a blend of a
+          // solid and an inline-capable leaf. Both levels ride the gp4..gp11
+          // budget: ext[3] = nested flag, ext[4] = inner mode, ext[5] = inner
+          // solid-is-dst; the stop window is [outer solid][inner solid][leaf
+          // stops...]. Deeper trees still degrade to the dst child.
+          match child {
+            BlendShader(imode, idst, isrc) => {
+              let (_idm, id_child) = Shader2D::unwrap_local_matrix(idst)
+              let (_ism, is_child) = Shader2D::unwrap_local_matrix(isrc)
+              let i_solid_dst = match id_child {
+                Solid(_) => true
+                _ => false
               }
-              rs(
-                paint.color,
-                (7.0 : Float),
-                tile_mode_float(tile),
-                a,
-                b,
-                c,
-                d,
-                off_s,
-                cnt,
-                ex,
-                (0.0 : Float),
-                Some(ext),
-              )
+              let leaf = if i_solid_dst {
+                is_child
+              } else {
+                id_child
+              }
+              let i_solid = match (if i_solid_dst { id_child } else { is_child }) {
+                Solid(col) => col
+                _ => Color::transparent()
+              }
+              match Shader2D::wrapper_child_channels(leaf) {
+                Some((gt, a, b, c, d, ex, tile, stops)) => {
+                  let (off_s, _n) = self.push_gradient_stops([
+                    GradientStop::new((0.0 : Float), solid_color),
+                  ])
+                  let (off_i, _ni) = self.push_gradient_stops([
+                    GradientStop::new((0.0 : Float), i_solid),
+                  ])
+                  let (_off_c, cnt_c) = self.push_gradient_stops(stops)
+                  let _ = off_i
+                  let ext = FixedArray::make(8, (0.0 : Float))
+                  ext[0] = Float::from_int(gt)
+                  ext[1] = Float::from_int(mode.index())
+                  ext[2] = if solid_is_dst { (1.0 : Float) } else { (0.0 : Float) }
+                  ext[3] = (1.0 : Float)
+                  ext[4] = Float::from_int(imode.index())
+                  ext[5] = if i_solid_dst { (1.0 : Float) } else { (0.0 : Float) }
+                  let cnt = if stops.length() > 0 {
+                    (2.0 : Float) + cnt_c
+                  } else {
+                    (2.0 : Float)
+                  }
+                  rs(
+                    paint.color,
+                    (7.0 : Float),
+                    tile_mode_float(tile),
+                    a,
+                    b,
+                    c,
+                    d,
+                    off_s,
+                    cnt,
+                    ex,
+                    (0.0 : Float),
+                    Some(ext),
+                  )
+                }
+                None => self.resolve_shader_base({ ..paint, shader: Some(dst) })
+              }
             }
-            // Child exceeds the inline channel budget: degrade to the dst
-            // child resolved on its own.
-            None => self.resolve_shader_base({ ..paint, shader: Some(dst) })
+            _ =>
+              match Shader2D::wrapper_child_channels(child) {
+                Some((gt, a, b, c, d, ex, tile, stops)) => {
+                  // Stop window: [solid record][child stops...]; the child ramp
+                  // reads stops[off + 1 .. off + cnt - 1].
+                  let (off_s, _n) = self.push_gradient_stops([
+                    GradientStop::new((0.0 : Float), solid_color),
+                  ])
+                  let (off_c, cnt_c) = self.push_gradient_stops(stops)
+                  let _ = off_c
+                  let ext = FixedArray::make(8, (0.0 : Float))
+                  ext[0] = Float::from_int(gt)
+                  ext[1] = Float::from_int(mode.index())
+                  ext[2] = if solid_is_dst { (1.0 : Float) } else { (0.0 : Float) }
+                  let cnt = if stops.length() > 0 {
+                    (1.0 : Float) + cnt_c
+                  } else {
+                    (1.0 : Float)
+                  }
+                  rs(
+                    paint.color,
+                    (7.0 : Float),
+                    tile_mode_float(tile),
+                    a,
+                    b,
+                    c,
+                    d,
+                    off_s,
+                    cnt,
+                    ex,
+                    (0.0 : Float),
+                    Some(ext),
+                  )
+                }
+                // Child exceeds the inline channel budget: degrade to the dst
+                // child resolved on its own.
+                None => self.resolve_shader_base({ ..paint, shader: Some(dst) })
+              }
           }
         }
       }

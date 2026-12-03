@@ -69,7 +69,7 @@ pub fn msl_string_to_words(text : String) -> FixedArray[UInt32] {
   for i = 0; i < encoded.length(); i = i + 1 {
     let w = i / 4
     let shift = (i % 4) * 8
-    words[w] = words[w].lor(encoded[i].to_int().lsl(shift).to_uint())
+    words[w] = words[w].lor((encoded[i].to_int() << shift).reinterpret_as_uint())
   }
   words
 }
@@ -84,7 +84,7 @@ pub struct RuntimeEffect2D {
 }
 
 ///|
-let g_runtime_effects : Map[UInt64, RuntimeEffect2D] = {}
+let g_runtime_effects : Map[UInt64, RuntimeEffect2D] = Map([])
 let g_next_runtime_effect_id : Ref[UInt64] = Ref(1UL)
 
 ///|

@@ -580,7 +580,12 @@ vec4 evalGradient(vec2 pt) {
       float B = -2.0 * (p.x + r0 * dr);
       float C = p.x * p.x + p.y * p.y - r0 * r0;
       float eps = 1e-5;
-      if (abs(A) < eps) {
+      if (abs(dr) < eps) {
+        // Strip (equal radii): both roots keep r(t) = r0 >= 0, so take the
+        // larger one, t = x + sqrt(r0^2 - y^2) (Skia quadSign = +1); A == 1.
+        float disc = B * B - 4.0 * C;
+        t = (disc < 0.0) ? -1.0 : (-B + sqrt(disc)) * 0.5;
+      } else if (abs(A) < eps) {
         t = (abs(B) < eps) ? -1.0 : -C / B;
       } else {
         float disc = B * B - 4.0 * A * C;
@@ -612,20 +617,43 @@ vec4 evalGradient(vec2 pt) {
     return perlin_color(pt, v_grad_pts, v_grad_extra.x);
   }
   if (gtype == 7) {
-    // BlendShader: solid operand rides stops[off], the other child rides the
-    // gp channels; its stops start at off + 1.
+    // BlendShader (see prim2d.frag): stops[off] is the solid operand; the
+    // nested flag in v_grad_pts2.w selects a two-level composition whose
+    // inner solid rides stops[off + 1] and leaf stops start at off + 2.
     int mode = int(v_grad_pts2.y + 0.5);
     int solid_is_dst = int(v_grad_pts2.z + 0.5);
+    int nested = int(v_grad_pts2.w + 0.5);
     vec4 solid_c = stops[off].color;
-    vec4 child_c = child_eval(
-      int(v_grad_pts2.x + 0.5),
-      pt,
-      v_grad_pts,
-      v_grad_extra.x,
-      tile,
-      off + 1,
-      cnt - 1
-    );
+    vec4 child_c;
+    if (nested == 1) {
+      int imode = int(v_grad_pts3.x + 0.5);
+      int i_solid_dst = int(v_grad_pts3.y + 0.5);
+      vec4 i_solid = stops[off + 1].color;
+      vec4 leaf_c = child_eval(
+        int(v_grad_pts2.x + 0.5),
+        pt,
+        v_grad_pts,
+        v_grad_extra.x,
+        tile,
+        off + 2,
+        cnt - 2
+      );
+      vec4 ir = (i_solid_dst == 1)
+        ? blend_premul_sh(imode, to_premul(leaf_c), to_premul(i_solid))
+        : blend_premul_sh(imode, to_premul(i_solid), to_premul(leaf_c));
+      float iia = (ir.a > 1e-5) ? 1.0 / ir.a : 0.0;
+      child_c = vec4(ir.rgb * iia, ir.a);
+    } else {
+      child_c = child_eval(
+        int(v_grad_pts2.x + 0.5),
+        pt,
+        v_grad_pts,
+        v_grad_extra.x,
+        tile,
+        off + 1,
+        cnt - 1
+      );
+    }
     vec4 res;
     if (solid_is_dst == 1) {
       res = blend_premul_sh(mode, to_premul(child_c), to_premul(solid_c));

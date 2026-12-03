@@ -170,7 +170,9 @@ pub(all) enum Shader2D {
 /// `A·t² + B·t + C = 0` with `A = 1 − dr'²`, `B = −2(x' + r0'·dr')`,
 /// `C = x'² + y'² − r0'²`, rejecting roots whose interpolated radius `r(t) =
 /// r0' + t·dr'` is negative. Radial mode (coincident centers) reduces to
-/// `t = (|p − c0| − r0) / dr` which the shader evaluates directly.
+/// `t = (|p − c0| − r0) / dr` which the shader evaluates directly. Strip mode
+/// (equal radii, `dr' = 0`) has two always-valid roots; the larger one
+/// `t = x' + √(r0'² − y'²)` is taken, matching Skia's `quadSign = +1`.
 pub(all) struct ConicalCanonical {
   // 2x3 row-major matrix: x' = ma·x + mc·y + mtx, y' = mb·x + md·y + mty.
   ma : Float
@@ -249,6 +251,15 @@ pub fn ConicalCanonical::eval(self : ConicalCanonical, p : Point) -> Float {
   let b = (-2.0 : Float) * (x + self.r0 * self.dr)
   let c = x * x + y * y - self.r0 * self.r0
   let eps = (1.0e-5 : Float)
+  if @tmath.abs_f(self.dr) < eps {
+    // Strip: equal radii — both roots keep r(t) = r0 >= 0, so take the
+    // larger one (t = x + sqrt(r0^2 - y^2)); A == 1 here.
+    let disc = b * b - (4.0 : Float) * c
+    if disc < (0.0 : Float) {
+      return (-1.0 : Float)
+    }
+    return (-b + @tmath.sqrt(disc)) * (0.5 : Float)
+  }
   if @tmath.abs_f(a) < eps {
     if @tmath.abs_f(b) < eps {
       return (-1.0 : Float)
@@ -300,7 +311,7 @@ pub fn perlin_noise_cpu(
     octaves
   }
   let sd = seed.to_int().land(0xFFFF)
-  let seed_u = (sd * 3129871 + channel * 11618478).to_uint().land(0x7FFFFFFFU)
+  let seed_u = (sd * 3129871 + channel * 11618478).reinterpret_as_uint().land(0x7FFFFFFFU)
   let px = x * freq_x + Float::from_int(channel * 211) * (0.0137 : Float)
   let py = y * freq_y + Float::from_int(channel * 137) * (0.0129 : Float)
   let mut sum = (0.0 : Float)
@@ -309,7 +320,7 @@ pub fn perlin_noise_cpu(
   let mut fx = px
   let mut fy = py
   for i = 0; i < oct; i = i + 1 {
-    let n = perlin_gradient_noise(fx, fy, seed_u.lor(i.to_uint().lsl(24)))
+    let n = perlin_gradient_noise(fx, fy, seed_u.lor(i.reinterpret_as_uint() << 24))
     let v = match kind {
       NoiseKind::FractalNoise => n
       NoiseKind::Turbulence => @tmath.abs_f(n)
@@ -340,18 +351,18 @@ fn perlin_fade(t : Float) -> Float {
 /// Integer lattice hash (PCG-XSH-RR style), identical to the GLSL `uint` math
 /// in prim2d.frag so CPU golden tests match the GPU bit for bit.
 fn perlin_hash(ix : Int, iy : Int, seed : UInt32) -> UInt32 {
-  let a = ix.to_uint().mul(374761393U)
-  let b = iy.to_uint().mul(668265263U)
+  let a = ix.reinterpret_as_uint().mul(374761393U)
+  let b = iy.reinterpret_as_uint().mul(668265263U)
   let c = seed.mul(1013904223U)
   let h = a.add(b).add(c)
-  let h2 = h.lxor(h.lsr(13)).mul(1274126177U)
-  h2.lxor(h2.lsr(16))
+  let h2 = h.lxor(h >> 13).mul(1274126177U)
+  h2.lxor(h2 >> 16)
 }
 
 ///|
 /// Unit gradient direction from a hash (24 quantized angles).
 fn perlin_grad(h : UInt32) -> (Float, Float) {
-  let q = h.lsr(27).to_int().land(15)
+  let q = (h >> 27).reinterpret_as_int().land(15)
   let angle = Float::from_int(q) * (0.3926991 : Float) // 2π / 16
   (@tmath.cos(angle), @tmath.sin(angle))
 }
