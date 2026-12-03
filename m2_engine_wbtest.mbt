@@ -462,3 +462,37 @@ test "router sends convex fills, general fills and strokes down different paths"
   assert_eq(PathRoute::ConvexAnalyticAa.aa_mode(true), AaMode::AnalyticAA)
   assert_eq(PathRoute::StrokeExpand.aa_mode(false), AaMode::None_)
 }
+
+///|
+test "conic flattening refines with zoom instead of showing facets" {
+  let arc = PathBuilder::new()
+    .move_to((0.0 : Float), (0.0 : Float))
+    .conic_to((40.0 : Float), (60.0 : Float), (80.0 : Float), (0.0 : Float), (0.9 : Float))
+    .build()
+  let at1x = flatten_path_contours(arc, Matrix3::identity(), tolerance=(0.25 : Float))
+  let at8x = flatten_path_contours(
+    arc,
+    Matrix3::identity().concat(Matrix3::scale((8.0 : Float), (8.0 : Float))),
+    tolerance=(0.25 : Float),
+  )
+  assert_eq(at1x.length(), 1)
+  assert_eq(at8x.length(), 1)
+  assert_true(at8x[0].0.length() > at1x[0].0.length() * 2)
+  // A projective transform must still flatten to finite points.
+  let m = Matrix3::{
+    a: (1.0 : Float),
+    c: (0.0 : Float),
+    tx: (0.0 : Float),
+    b: (0.0 : Float),
+    d: (1.0 : Float),
+    ty: (0.0 : Float),
+    p0: (0.002 : Float),
+    p1: (0.0 : Float),
+    p2: (1.0 : Float),
+  }
+  let projected = flatten_path_contours(arc, m, tolerance=(0.25 : Float))
+  for p in projected[0].0 {
+    assert_false(p.x.is_nan())
+    assert_false(p.y.is_nan())
+  }
+}
