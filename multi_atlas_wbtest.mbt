@@ -146,6 +146,48 @@ test "MultiPageAtlas: oversize blocks span multiple cells" {
 }
 
 ///|
+test "MultiPageAtlas: locators carry page-local coordinates across plots" {
+  // Regression: a placement in any plot but the first must be offset by the
+  // plot's grid origin, otherwise uploads land on top of page (0, 0).
+  let atlas = MultiPageAtlas::new(
+    page_size=64,
+    plot_size=16,
+    max_pages=1,
+    format=@rhi.TextureFormat::R8,
+  )
+  atlas.begin_frame(0)
+  let full = Bytes::make(16 * 16, (0 : Byte))
+  // Four full-plot allocations claim cells (0,0)..(3,0) in row-major order.
+  let origins = [(0, 0), (16, 0), (32, 0), (48, 0)]
+  for i = 0; i < 4; i = i + 1 {
+    match atlas.alloc(16, 16, full) {
+      Some(loc) => {
+        assert_eq(loc.x, origins[i].0)
+        assert_eq(loc.y, origins[i].1)
+      }
+      None => fail("full-plot alloc \{i}")
+    }
+  }
+  // Row 1 is exhausted: a 4x4 claims cell (0,1) at page (0,16), and the next
+  // 4x4 packs beside it inside the same plot at page (4,16).
+  let small = Bytes::make(4 * 4, (0 : Byte))
+  let e = match atlas.alloc(4, 4, small) {
+    Some(loc) => loc
+    None => fail("first small alloc")
+  }
+  assert_eq(e.x, 0)
+  assert_eq(e.y, 16)
+  let f = match atlas.alloc(4, 4, small) {
+    Some(loc) => loc
+    None => fail("second small alloc")
+  }
+  assert_eq(f.plot_index, e.plot_index)
+  assert_eq(f.x, 4)
+  assert_eq(f.y, 16)
+  atlas.destroy()
+}
+
+///|
 test "MultiPageAtlas: reset invalidates every locator" {
   let atlas = MultiPageAtlas::new(
     page_size=64,

@@ -456,12 +456,15 @@ fn MultiPageAtlas::make_locator(
 ) -> AtlasLocator {
   let p = self.plots[owner]
   self.mark_used(owner)
+  // `ax`/`ay` are packer-local; the locator carries page-local pixels, so
+  // offset by the owning plot's grid origin (oversize blocks anchor at their
+  // owner plot's cell).
   {
     page_index: p.page,
     plot_index: owner,
     plot_generation: p.generation,
-    x: ax,
-    y: ay,
+    x: p.cell_x * self.plot_size + ax,
+    y: p.cell_y * self.plot_size + ay,
     w,
     h,
   }
