@@ -10,7 +10,11 @@ import {
 }
 
 // Values
+pub fn build_pass_graph(DisplayList, Rect, damage? : Rect) -> PassGraph
+
 pub fn flatten_path_contours(Path, Matrix3, tolerance? : Float) -> Array[(Array[Point], Bool)]
+
+pub fn paint_order_to_z(Int32, Int32) -> Float
 
 pub fn rasterize_coverage(Path, Matrix3, fill_rule? : FillRule, tolerance? : Float, max_area? : Int32) -> CoverageBitmap?
 
@@ -191,11 +195,48 @@ pub fn Canvas::translate(Self, Float, Float) -> Unit
 pub fn Canvas::with_layer(Self, bounds? : Rect, paint? : Paint, (Self) -> Unit) -> Unit
 pub fn Canvas::with_save(Self, (Self) -> Unit) -> Unit
 
+pub(all) struct ClipElement {
+  shape : ClipShape
+  transform : Matrix3
+  op : ClipOp
+  device_bounds : Rect
+  clip_depth : UInt16
+  analytic_eligible : Bool
+  needs_stencil : Bool
+}
+
 #derive(Eq, @debug.Debug)
 pub(all) enum ClipOp {
   Intersect
   Difference
 }
+
+pub(all) enum ClipShape {
+  Rect(Rect)
+  RRect(RRect)
+  Path(Path)
+}
+
+pub struct ClipStack {
+  // private fields
+}
+pub fn ClipStack::active_scissor(Self) -> Rect
+pub fn ClipStack::analytic_levels(Self) -> Int32
+pub fn ClipStack::analytic_rrect(Self) -> RRect?
+pub fn ClipStack::clip_path(Self, Path, op? : ClipOp, xf? : Matrix3) -> ClipElement
+pub fn ClipStack::clip_rect(Self, Rect, op? : ClipOp, xf? : Matrix3) -> ClipElement
+pub fn ClipStack::clip_rrect(Self, RRect, op? : ClipOp, xf? : Matrix3) -> ClipElement
+pub fn ClipStack::content_bounds(Self) -> Rect
+pub fn ClipStack::current_bounds(Self) -> Rect
+pub fn ClipStack::depth(Self) -> Int32
+pub fn ClipStack::element_count(Self) -> Int32
+pub fn ClipStack::is_empty(Self) -> Bool
+pub fn ClipStack::new(Rect) -> Self
+pub fn ClipStack::record(Self, Int32) -> ClipElement
+pub fn ClipStack::requires_stencil(Self) -> Bool
+pub fn ClipStack::restore(Self) -> Unit
+pub fn ClipStack::save(Self) -> Unit
+pub fn ClipStack::viewport(Self) -> Rect
 
 #derive(Eq, @debug.Debug)
 pub(all) struct Color {
@@ -247,12 +288,43 @@ pub(all) struct DecodedImage {
 pub fn DecodedImage::new(Int32, Int32, Bytes) -> Self
 
 pub struct DisplayList {
-  ops : FixedArray[DrawOp]
   bounds : Rect
+  // private fields
 }
 pub fn DisplayList::bounds(Self) -> Rect
+pub fn DisplayList::id(Self) -> Int32
+pub fn DisplayList::meta(Self) -> DisplayListMeta
 pub fn DisplayList::needs_offscreen(Self) -> Bool
+pub fn DisplayList::op_at(Self, Int32) -> DrawOp
+pub fn DisplayList::op_bounds_at(Self, Int32) -> Rect
+pub fn DisplayList::op_code_at(Self, Int32) -> OpCode
 pub fn DisplayList::op_count(Self) -> Int32
+pub fn DisplayList::op_name_at(Self, Int32) -> String
+pub fn DisplayList::query_damage(Self, Rect) -> Array[Int32]
+pub fn DisplayList::rtree_node_count(Self) -> Int32
+pub fn DisplayList::stream_bytes(Self) -> Int32
+pub fn DisplayList::sub_list_count(Self) -> Int32
+
+pub struct DisplayListBuilder {
+  // private fields
+}
+pub fn DisplayListBuilder::finish(Self, Rect) -> DisplayList
+pub fn DisplayListBuilder::new() -> Self
+pub fn DisplayListBuilder::op_count(Self) -> Int32
+pub fn DisplayListBuilder::push(Self, DrawOp, Rect) -> Unit
+
+pub(all) struct DisplayListMeta {
+  mut op_count : Int32
+  mut has_save_layer : Bool
+  mut has_backdrop_filter : Bool
+  mut has_complex_clip : Bool
+  mut has_non_src_over_blend : Bool
+  mut can_apply_group_opacity : Bool
+  mut has_path : Bool
+  mut has_clip_rrect : Bool
+  mut has_difference_clip : Bool
+  mut has_clear : Bool
+}
 
 pub(all) enum DrawOp {
   Clear(Color)
@@ -277,6 +349,16 @@ pub(all) enum DrawOp {
   DrawDisplayList(DisplayList)
 }
 
+pub struct DrawOrderScheduler {
+  // private fields
+}
+pub fn DrawOrderScheduler::batch_count(Self) -> Int32
+pub fn DrawOrderScheduler::capped(Self) -> Bool
+pub fn DrawOrderScheduler::moved(Self) -> Int32
+pub fn DrawOrderScheduler::new() -> Self
+pub fn DrawOrderScheduler::overlap_tests(Self) -> Int32
+pub fn DrawOrderScheduler::schedule(Self, Array[OrderItem]) -> Array[Int32]
+
 pub struct DynamicAtlas {
   texture : @rhi.Texture
   width : Int32
@@ -292,6 +374,54 @@ pub fn DynamicAtlas::generation(Self) -> Int32
 pub fn DynamicAtlas::new(@rhi.Device, Int32, Int32, @types.TextureFormat) -> Self raise @rhi.RhiError
 pub fn DynamicAtlas::reset(Self) -> Unit
 pub fn DynamicAtlas::uv_rect(Self, Int32, Int32, Int32, Int32) -> (Float, Float, Float, Float)
+
+pub struct Entity {
+  transform : Matrix3
+  coverage : Rect
+  clip_depth : UInt16
+  mut paint_order : UInt16
+  blend_mode : BlendMode2D
+  content : EntityContent
+}
+
+pub(all) enum EntityContent {
+  Prim2D(PrimInstance)
+  ConvexPath(PathDrawItem)
+  StencilCoverPath(PathDrawItem)
+  VerticesMesh(VerticesDrawItem)
+  SubpassComposite(Int32, Rect, Paint)
+}
+
+pub struct EntityPass {
+  id : Int32
+  kind : PassKind
+  parent_id : Int32?
+  mut coverage : Rect
+  mut clip_stack_max_depth : Int32
+  mut requires_msaa : Bool
+  mut requires_stencil : Bool
+  requires_depth : Bool
+  entities : Array[Entity]
+  children : Array[Int32]
+  clear_color : Color?
+  // private fields
+}
+pub fn EntityPass::coverage_rect(Self) -> Rect
+pub fn EntityPass::entity_count(Self) -> Int32
+pub fn EntityPass::initial_transform(Self) -> Matrix3
+pub fn EntityPass::is_culled(Self) -> Bool
+pub fn EntityPass::op_count(Self) -> Int32
+pub fn EntityPass::ops(Self) -> Array[DrawOp]
+pub fn EntityPass::origin(Self) -> Point
+pub fn EntityPass::step_count(Self) -> Int32
+pub fn EntityPass::steps(Self) -> Array[PassStep]
+pub fn EntityPass::was_elided(Self) -> Bool
+
+pub struct EntityPassBuilder {
+  // private fields
+}
+pub fn EntityPassBuilder::build(Self, DisplayList) -> PassGraph
+pub fn EntityPassBuilder::new(Rect, damage? : Rect) -> Self
 
 #derive(Eq, @debug.Debug)
 pub(all) enum FillRule {
@@ -443,6 +573,36 @@ pub fn Matrix3::scale(Float, Float) -> Self
 pub fn Matrix3::to_affine2(Self) -> @tycho_math.Affine2
 pub fn Matrix3::translate(Float, Float) -> Self
 
+pub(all) enum OpCode {
+  Clear
+  Save
+  Restore
+  SaveLayer
+  SaveBackdropLayer
+  Concat
+  ClipRect
+  ClipRRect
+  ClipPath
+  DrawRect
+  DrawRRect
+  DrawCircle
+  DrawLine
+  DrawRRectShadow
+  DrawPath
+  DrawImage
+  DrawVertices
+  DrawParagraph
+  DrawTextOnPath
+  DrawDisplayList
+}
+
+pub(all) struct OrderItem {
+  index : Int32
+  coverage : Rect
+  blend : BlendMode2D
+  clip_depth : Int32
+}
+
 pub(all) struct Paint {
   color : Color
   style : PaintStyle
@@ -499,6 +659,31 @@ pub(all) struct ParagraphStyle {
 }
 pub fn ParagraphStyle::new(align? : TextAlign, max_lines? : Int32, ellipsis? : String, line_height_scale? : Float) -> Self
 
+pub struct PassGraph {
+  // private fields
+}
+pub fn PassGraph::culled_passes(Self) -> Int32
+pub fn PassGraph::elided_layers(Self) -> Int32
+pub fn PassGraph::entity_count(Self) -> Int32
+pub fn PassGraph::execution_order(Self) -> Array[Int32]
+pub fn PassGraph::offscreen_pass_count(Self) -> Int32
+pub fn PassGraph::pass(Self, Int32) -> EntityPass
+pub fn PassGraph::pass_count(Self) -> Int32
+pub fn PassGraph::reordered_entities(Self) -> Int32
+pub fn PassGraph::root_id(Self) -> Int32
+pub fn PassGraph::schedule(Self) -> Int32
+
+pub(all) enum PassKind {
+  Root
+  OffscreenLayer(Paint)
+  BackdropLayer(ImageFilter, Paint)
+}
+
+pub(all) enum PassStep {
+  State(DrawOp)
+  Draw(Int32)
+}
+
 pub struct Path {
   // private fields
 }
@@ -535,6 +720,15 @@ pub fn PathBuilder::line_to(Self, Float, Float) -> Self
 pub fn PathBuilder::move_to(Self, Float, Float) -> Self
 pub fn PathBuilder::new() -> Self
 pub fn PathBuilder::quad_to(Self, Float, Float, Float, Float) -> Self
+
+pub(all) struct PathDrawItem {
+  op_index : Int32
+  path : Path
+  paint : Paint
+  transform : Matrix3
+  coverage : Rect
+  stroke : Bool
+}
 
 pub struct PathMeasure {
   // private fields
@@ -591,6 +785,13 @@ pub fn Point::scale(Self, Float) -> Self
 pub fn Point::sub(Self, Self) -> Self
 pub fn Point::zero() -> Self
 
+pub(all) struct PrimInstance {
+  op_index : Int32
+  coverage : Rect
+  paint : Paint
+  opcode : OpCode
+}
+
 #derive(Eq, @debug.Debug)
 pub(all) struct RRect {
   rect : Rect
@@ -646,6 +847,11 @@ pub(all) struct RenderStats {
   coverage_entries : Int32
   sdf_glyphs : Int32
   msdf_glyphs : Int32
+  pass_nodes : Int32
+  entities : Int32
+  elided_layers : Int32
+  culled_passes : Int32
+  reordered_entities : Int32
 }
 pub fn RenderStats::summary(Self) -> String
 pub fn RenderStats::to_json(Self) -> String
@@ -769,6 +975,12 @@ pub(all) struct Vertex2D {
   color : Color
 }
 pub fn Vertex2D::new(Float, Float, u? : Float, v? : Float, color? : Color) -> Self
+
+pub(all) struct VerticesDrawItem {
+  op_index : Int32
+  coverage : Rect
+  paint : Paint
+}
 
 // Type aliases
 pub using @pool {type RenderTargetPool}

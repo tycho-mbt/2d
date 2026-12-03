@@ -7,7 +7,7 @@ priv struct CanvasSaveEntry {
 
 ///|
 pub struct Canvas {
-  priv ops : Array[DrawOp]
+  priv builder : DisplayListBuilder
   priv stack : Array[CanvasSaveEntry]
   priv mut cur_transform : Matrix3
   priv mut bounds : Rect
@@ -16,7 +16,7 @@ pub struct Canvas {
 ///|
 pub fn Canvas::new() -> Canvas {
   {
-    ops: [],
+    builder: DisplayListBuilder::new(),
     stack: [],
     cur_transform: Matrix3::identity(),
     bounds: Rect::zero(),
@@ -33,6 +33,19 @@ fn Canvas::expand_bounds(self : Canvas, local_rect : Rect) -> Unit {
 }
 
 ///|
+// Record one op. `local_rect` is the op's extent in the current user space; it is
+// mapped to device space both for the list bounds and for the R-Tree entry.
+fn Canvas::emit(self : Canvas, op : DrawOp, local_rect : Rect) -> Unit {
+  let device = if local_rect.is_empty() {
+    Rect::zero()
+  } else {
+    self.cur_transform.map_rect(local_rect)
+  }
+  self.expand_bounds(local_rect)
+  self.builder.push(op, device)
+}
+
+///|
 pub fn Canvas::save_count(self : Canvas) -> Int {
   self.stack.length() + 1
 }
@@ -41,7 +54,7 @@ pub fn Canvas::save_count(self : Canvas) -> Int {
 pub fn Canvas::save(self : Canvas) -> Int {
   let prev = self.save_count()
   self.stack.push({ transform: self.cur_transform })
-  self.ops.push(DrawOp::Save)
+  self.builder.push(DrawOp::Save, Rect::zero())
   prev
 }
 
@@ -53,7 +66,14 @@ pub fn Canvas::save_layer(
 ) -> Int {
   let prev = self.save_count()
   self.stack.push({ transform: self.cur_transform })
-  self.ops.push(DrawOp::SaveLayer(bounds, paint))
+  let local_rect = match bounds {
+    Some(b) => b
+    None => Rect::zero()
+  }
+  self.builder.push(DrawOp::SaveLayer(bounds, paint), self.cur_transform.map_rect(local_rect))
+  if !local_rect.is_empty() {
+    self.expand_bounds(local_rect)
+  }
   prev
 }
 
@@ -65,8 +85,7 @@ pub fn Canvas::save_backdrop_layer(
 ) -> Int {
   let prev = self.save_count()
   self.stack.push({ transform: self.cur_transform })
-  self.ops.push(DrawOp::SaveBackdropLayer(bounds, filter))
-  self.expand_bounds(bounds)
+  self.emit(DrawOp::SaveBackdropLayer(bounds, filter), bounds)
   prev
 }
 
@@ -75,7 +94,7 @@ pub fn Canvas::restore(self : Canvas) -> Unit {
   match self.stack.pop() {
     Some(entry) => {
       self.cur_transform = entry.transform
-      self.ops.push(DrawOp::Restore)
+      self.builder.push(DrawOp::Restore, Rect::zero())
     }
     None => ()
   }
@@ -113,7 +132,7 @@ pub fn Canvas::restore_to_count(self : Canvas, target_count : Int) -> Unit {
 ///|
 pub fn Canvas::concat(self : Canvas, mat : Matrix3) -> Unit {
   self.cur_transform = self.cur_transform.concat(mat)
-  self.ops.push(DrawOp::Concat(mat))
+  self.builder.push(DrawOp::Concat(mat), Rect::zero())
 }
 
 ///|
@@ -137,7 +156,7 @@ pub fn Canvas::clip_rect(
   rect : Rect,
   op? : ClipOp = ClipOp::Intersect,
 ) -> Unit {
-  self.ops.push(DrawOp::ClipRect(rect, op))
+  self.builder.push(DrawOp::ClipRect(rect, op), Rect::zero())
 }
 
 ///|
@@ -146,7 +165,7 @@ pub fn Canvas::clip_rrect(
   rrect : RRect,
   op? : ClipOp = ClipOp::Intersect,
 ) -> Unit {
-  self.ops.push(DrawOp::ClipRRect(rrect, op))
+  self.builder.push(DrawOp::ClipRRect(rrect, op), Rect::zero())
 }
 
 ///|
@@ -155,12 +174,12 @@ pub fn Canvas::clip_path(
   path : Path,
   op? : ClipOp = ClipOp::Intersect,
 ) -> Unit {
-  self.ops.push(DrawOp::ClipPath(path, op))
+  self.builder.push(DrawOp::ClipPath(path, op), Rect::zero())
 }
 
 ///|
 pub fn Canvas::clear(self : Canvas, color : Color) -> Unit {
-  self.ops.push(DrawOp::Clear(color))
+  self.emit(DrawOp::Clear(color), unbounded_rect())
 }
 
 ///|
@@ -194,8 +213,7 @@ fn Canvas::end_filtered(self : Canvas, layered : Bool) -> Unit {
 ///|
 pub fn Canvas::draw_rect(self : Canvas, rect : Rect, paint : Paint) -> Unit {
   let (p, layered) = self.begin_filtered(rect, paint)
-  self.expand_bounds(rect)
-  self.ops.push(DrawOp::DrawRect(rect, p))
+  self.emit(DrawOp::DrawRect(rect, p), rect)
   self.end_filtered(layered)
 }
 
@@ -208,8 +226,7 @@ pub fn Canvas::draw_rrect(self : Canvas, rrect : RRect, paint : Paint) -> Unit {
   }
   let bounds = rrect.rect.inflate(pad)
   let (p, layered) = self.begin_filtered(bounds, paint)
-  self.expand_bounds(rrect.rect)
-  self.ops.push(DrawOp::DrawRRect(rrect, p))
+  self.emit(DrawOp::DrawRRect(rrect, p), rrect.rect)
   self.end_filtered(layered)
 }
 
@@ -223,8 +240,7 @@ pub fn Canvas::draw_circle(
   let d = radius * (2.0 : Float)
   let bounds = Rect::new(center.x - radius, center.y - radius, d, d)
   let (p, layered) = self.begin_filtered(bounds, paint)
-  self.expand_bounds(bounds)
-  self.ops.push(DrawOp::DrawCircle(center, radius, p))
+  self.emit(DrawOp::DrawCircle(center, radius, p), bounds)
   self.end_filtered(layered)
 }
 
@@ -243,8 +259,7 @@ pub fn Canvas::draw_line(
     @tmath.max_f(p0.y, p1.y) + pad,
   )
   let (p, layered) = self.begin_filtered(r, paint)
-  self.expand_bounds(r)
-  self.ops.push(DrawOp::DrawLine(p0, p1, p))
+  self.emit(DrawOp::DrawLine(p0, p1, p), r)
   self.end_filtered(layered)
 }
 
@@ -255,9 +270,9 @@ pub fn Canvas::draw_rrect_shadow(
   shadow : BoxShadow,
 ) -> Unit {
   let pad = shadow.blur + shadow.spread
-  self.expand_bounds(rrect.rect.offset(shadow.dx, shadow.dy).inflate(pad))
-  self.ops.push(
+  self.emit(
     DrawOp::DrawRRectShadow(rrect, shadow.dx, shadow.dy, shadow.blur, shadow.spread, shadow.color),
+    rrect.rect.offset(shadow.dx, shadow.dy).inflate(pad),
   )
 }
 
@@ -270,8 +285,7 @@ pub fn Canvas::draw_path(self : Canvas, path : Path, paint : Paint) -> Unit {
   }
   let bounds = path.bounds().inflate(pad)
   let (p, layered) = self.begin_filtered(bounds, paint)
-  self.expand_bounds(bounds)
-  self.ops.push(DrawOp::DrawPath(path, p))
+  self.emit(DrawOp::DrawPath(path, p), bounds)
   self.end_filtered(layered)
 }
 
@@ -416,8 +430,7 @@ pub fn Canvas::draw_image_rect(
   paint? : Paint = Paint::new(),
 ) -> Unit {
   let (p, layered) = self.begin_filtered(dst, paint)
-  self.expand_bounds(dst)
-  self.ops.push(DrawOp::DrawImage(image, src, dst, p))
+  self.emit(DrawOp::DrawImage(image, src, dst, p), dst)
   self.end_filtered(layered)
 }
 
@@ -519,7 +532,7 @@ pub fn Canvas::draw_atlas(
 }
 
 ///|
-// Draw an indexed triangle mesh. Vertex positions are in local space and
+// Draw an indexed triangle mesh. Vertex positions are in local_rect space and
 // transformed by the current matrix; `image` (optional) is sampled with the
 // per-vertex UVs in [0, 1] and multiplied by the vertex color.
 pub fn Canvas::draw_vertices(
@@ -565,8 +578,7 @@ pub fn Canvas::draw_vertices(
   }
   let bounds = Rect::from_ltrb(min_x, min_y, max_x, max_y)
   let (p, layered) = self.begin_filtered(bounds, paint)
-  self.expand_bounds(bounds)
-  self.ops.push(DrawOp::DrawVertices(vertices, indices, p, image))
+  self.emit(DrawOp::DrawVertices(vertices, indices, p, image), bounds)
   self.end_filtered(layered)
 }
 
@@ -576,9 +588,14 @@ pub fn Canvas::draw_paragraph(
   paragraph : Paragraph,
   pos : Point,
 ) -> Unit {
+  // Layout before measuring: the recorded bounds feed the R-Tree and the pass
+  // coverage, so they must not be zero just because the caller deferred layout.
+  // The renderer would otherwise lay the paragraph out at the same width.
+  if !paragraph.laid_out {
+    paragraph.layout((1.0e9 : Float))
+  }
   let bounds = Rect::new(pos.x, pos.y, paragraph.width(), paragraph.height())
-  self.expand_bounds(bounds)
-  self.ops.push(DrawOp::DrawParagraph(paragraph, pos))
+  self.emit(DrawOp::DrawParagraph(paragraph, pos), bounds)
 }
 
 ///|
@@ -590,21 +607,25 @@ pub fn Canvas::draw_text_on_path(
   paint : Paint,
   offset? : Float = (0.0 : Float),
 ) -> Unit {
-  self.expand_bounds(path.bounds().inflate(paragraph.height() + paragraph.width()))
-  self.ops.push(DrawOp::DrawTextOnPath(paragraph, path, paint, offset))
+  if !paragraph.laid_out {
+    paragraph.layout((1.0e9 : Float))
+  }
+  self.emit(
+    DrawOp::DrawTextOnPath(paragraph, path, paint, offset),
+    path.bounds().inflate(paragraph.height() + paragraph.width()),
+  )
 }
 
 ///|
 pub fn Canvas::draw_display_list(self : Canvas, dl : DisplayList) -> Unit {
-  if dl.ops.length() == 0 {
+  if dl.op_count() == 0 {
     return
   }
-  self.expand_bounds(dl.bounds)
-  self.ops.push(DrawOp::DrawDisplayList(dl))
+  let bounds = dl.bounds()
+  self.emit(DrawOp::DrawDisplayList(dl), bounds)
 }
 
 ///|
 pub fn Canvas::finish(self : Canvas) -> DisplayList {
-  let ops_arr = FixedArray::makei(self.ops.length(), fn(i) { self.ops[i] })
-  { ops: ops_arr, bounds: self.bounds }
+  self.builder.finish(self.bounds)
 }

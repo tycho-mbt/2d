@@ -128,6 +128,15 @@ pub(all) struct RenderStats {
   coverage_entries : Int
   sdf_glyphs : Int
   msdf_glyphs : Int
+  // Entity-pass graph counters for the last frame: how many render passes the
+  // DisplayList compiled to, how many `save_layer`s were eliminated, how many
+  // sub-trees were dropped by an empty clip, and how many entities the
+  // painter's-order scheduler moved into an earlier batch.
+  pass_nodes : Int
+  entities : Int
+  elided_layers : Int
+  culled_passes : Int
+  reordered_entities : Int
 }
 
 ///|
@@ -246,6 +255,12 @@ pub struct Renderer2D {
   priv mut active_w : Int
   priv mut active_h : Int
   priv state_stack : Array[RenderSaveState]
+  // Entity-pass graph counters from the most recent frame.
+  priv mut graph_passes : Int
+  priv mut graph_entities : Int
+  priv mut graph_elided : Int
+  priv mut graph_culled : Int
+  priv mut graph_reordered : Int
 }
 
 ///|
@@ -878,6 +893,11 @@ pub fn Renderer2D::new(
     active_w: 0,
     active_h: 0,
     state_stack: [],
+    graph_passes: 0,
+    graph_entities: 0,
+    graph_elided: 0,
+    graph_culled: 0,
+    graph_reordered: 0,
   }
 }
 
@@ -1607,6 +1627,11 @@ pub fn Renderer2D::stats(self : Renderer2D) -> RenderStats {
     coverage_entries: self.coverage_count,
     sdf_glyphs: self.glyph_cache.sdf_count(),
     msdf_glyphs: self.glyph_cache.msdf_count(),
+    pass_nodes: self.graph_passes,
+    entities: self.graph_entities,
+    elided_layers: self.graph_elided,
+    culled_passes: self.graph_culled,
+    reordered_entities: self.graph_reordered,
   }
 }
 
@@ -1623,12 +1648,12 @@ pub fn Renderer2D::set_msdf_min_size(self : Renderer2D, size : Float) -> Unit {
 
 ///|
 pub fn RenderStats::summary(self : RenderStats) -> String {
-  "draws \{self.draw_calls} | passes \{self.path_passes} | prims \{self.prims} | coverage \{self.coverage_draws} | uploads \{self.upload_bytes}B | glyphs \{self.glyph_entries} (sdf \{self.sdf_glyphs}) | atlas resets \{self.atlas_resets}/\{self.atlas_overflows}"
+  "draws \{self.draw_calls} | passes \{self.path_passes} | prims \{self.prims} | coverage \{self.coverage_draws} | uploads \{self.upload_bytes}B | glyphs \{self.glyph_entries} (sdf \{self.sdf_glyphs}) | atlas resets \{self.atlas_resets}/\{self.atlas_overflows} | entity passes \{self.pass_nodes} (elided \{self.elided_layers}, culled \{self.culled_passes})"
 }
 
 ///|
 pub fn RenderStats::to_json(self : RenderStats) -> String {
-  "{\"draws\":\{self.draw_calls},\"path_passes\":\{self.path_passes},\"prims\":\{self.prims},\"uploads\":\{self.upload_bytes},\"glyphs\":\{self.glyph_entries},\"sdf_glyphs\":\{self.sdf_glyphs},\"msdf_glyphs\":\{self.msdf_glyphs},\"atlas_images\":\{self.image_entries},\"atlas_resets\":\{self.atlas_resets},\"atlas_overflows\":\{self.atlas_overflows},\"coverage_draws\":\{self.coverage_draws},\"coverage_entries\":\{self.coverage_entries}}"
+  "{\"draws\":\{self.draw_calls},\"path_passes\":\{self.path_passes},\"prims\":\{self.prims},\"uploads\":\{self.upload_bytes},\"glyphs\":\{self.glyph_entries},\"sdf_glyphs\":\{self.sdf_glyphs},\"msdf_glyphs\":\{self.msdf_glyphs},\"atlas_images\":\{self.image_entries},\"atlas_resets\":\{self.atlas_resets},\"atlas_overflows\":\{self.atlas_overflows},\"coverage_draws\":\{self.coverage_draws},\"coverage_entries\":\{self.coverage_entries},\"pass_nodes\":\{self.pass_nodes},\"entities\":\{self.entities},\"elided_layers\":\{self.elided_layers},\"culled_passes\":\{self.culled_passes},\"reordered_entities\":\{self.reordered_entities}}"
 }
 
 ///|
@@ -3249,7 +3274,7 @@ fn Renderer2D::queue_path(
   if b.is_empty() {
     return
   }
-  if self.path_batch.length() >= 8 {
+  if self.path_batch.length() >= 32 {
     self.flush_path_batch(cmd)
   }
   let mut union = b
@@ -3459,17 +3484,29 @@ fn rotate_coverage(
 fn Renderer2D::replay_ops(
   self : Renderer2D,
   cmd : @rhi.CommandBuffer,
-  ops : FixedArray[DrawOp],
+  dl : DisplayList,
 ) -> Unit raise @rhi.RhiError {
-  for op in ops {
-    match op {
-      DrawOp::DrawPath(path, paint) => {
-        self.queue_path(cmd, path, paint)
-        continue
-      }
-      _ => self.flush_path_batch(cmd)
+  for i = 0; i < dl.op_count(); i = i + 1 {
+    self.replay_op(cmd, dl.op_at(i))
+  }
+}
+
+///|
+// Execute one op. Anti-aliased paths are queued into the shared MSAA batch;
+// every other op first drains that batch so submission order is preserved.
+fn Renderer2D::replay_op(
+  self : Renderer2D,
+  cmd : @rhi.CommandBuffer,
+  op : DrawOp,
+) -> Unit raise @rhi.RhiError {
+  match op {
+    DrawOp::DrawPath(path, paint) => {
+      self.queue_path(cmd, path, paint)
+      return
     }
-    match op {
+    _ => self.flush_path_batch(cmd)
+  }
+  match op {
       DrawOp::Clear(col) => {
         self.set_blend(cmd, BlendMode2D::SrcOver)
         let prev_xf = self.cur_transform
@@ -3877,7 +3914,7 @@ fn Renderer2D::replay_ops(
           // axis-aligned, uniformly-scaled, circular-cornered clip. Anything
           // else falls back to the stencil clip path for correctness.
           let p = PathBuilder::new().add_rrect(rr).build()
-          self.replay_ops(cmd, [DrawOp::ClipPath(p, op)])
+          self.replay_op(cmd, DrawOp::ClipPath(p, op))
           return
         }
         self.flush_prims(cmd)
@@ -3975,7 +4012,7 @@ fn Renderer2D::replay_ops(
         }
       }
       DrawOp::DrawRect(r, paint) =>
-        self.replay_ops(cmd, [DrawOp::DrawRRect(RRect::from_rect(r), paint)])
+        self.replay_op(cmd, DrawOp::DrawRRect(RRect::from_rect(r), paint))
       DrawOp::DrawRRect(rr, paint) => {
         self.set_blend(cmd, paint.blend_mode)
         let sh = self.resolve_paint_shader(paint)
@@ -4448,9 +4485,8 @@ fn Renderer2D::replay_ops(
           )
         }
       }
-      DrawOp::DrawDisplayList(sub) => self.replay_ops(cmd, sub.ops)
+      DrawOp::DrawDisplayList(sub) => self.replay_ops(cmd, sub)
     }
-  }
 }
 
 ///|
@@ -4522,6 +4558,309 @@ fn Renderer2D::reset_frame_state(
 }
 
 ///|
+// Composite an offscreen pass texture into the current pass. `layer_rect` is the
+// pass' coverage in the parent's device space, so the sampled sub-rect and the
+// destination line up even when the pooled texture is bucket-padded.
+fn Renderer2D::composite_layer_texture(
+  self : Renderer2D,
+  cmd : @rhi.CommandBuffer,
+  layer_tex : @rhi.Texture,
+  layer_rect : Rect,
+  paint : Paint,
+) -> Unit raise @rhi.RhiError {
+  let tex_w = Float::from_int(layer_tex.width())
+  let tex_h = Float::from_int(layer_tex.height())
+  let base_u1 = if tex_w > (0.0 : Float) {
+    layer_rect.width / tex_w
+  } else {
+    (0.0 : Float)
+  }
+  let base_v1 = if tex_h > (0.0 : Float) {
+    layer_rect.height / tex_h
+  } else {
+    (0.0 : Float)
+  }
+  let mut draw_tex = layer_tex
+  let mut src_u1 = base_u1
+  let mut src_v1 = base_v1
+  let mut shadow_tex : @rhi.Texture? = None
+  let mut shadow_u1 = (1.0 : Float)
+  let mut shadow_v1 = (1.0 : Float)
+  match paint.image_filter {
+    Some(ImageFilter::Blur(sx, sy, _)) => {
+      let (btex, bw, bh) = self.run_blur_passes(
+        cmd,
+        layer_tex,
+        layer_rect.width.to_int(),
+        layer_rect.height.to_int(),
+        sx,
+        sy,
+        src_u0=(0.0 : Float),
+        src_v0=(0.0 : Float),
+        src_u1=base_u1,
+        src_v1=base_v1,
+      )
+      draw_tex = btex
+      src_u1 = Float::from_int(bw) / Float::from_int(btex.width())
+      src_v1 = Float::from_int(bh) / Float::from_int(btex.height())
+    }
+    Some(ImageFilter::DropShadow(_, _, sx, sy, _)) => {
+      let (btex, bw, bh) = self.run_blur_passes(
+        cmd,
+        layer_tex,
+        layer_rect.width.to_int(),
+        layer_rect.height.to_int(),
+        sx,
+        sy,
+        src_u0=(0.0 : Float),
+        src_v0=(0.0 : Float),
+        src_u1=base_u1,
+        src_v1=base_v1,
+      )
+      shadow_tex = Some(btex)
+      shadow_u1 = Float::from_int(bw) / Float::from_int(btex.width())
+      shadow_v1 = Float::from_int(bh) / Float::from_int(btex.height())
+    }
+    _ => ()
+  }
+  match (paint.image_filter, shadow_tex) {
+    (Some(ImageFilter::DropShadow(dx, dy, _, _, scol)), Some(stex)) =>
+      self.composite_texture(
+        cmd,
+        stex,
+        (0.0 : Float),
+        (0.0 : Float),
+        shadow_u1,
+        shadow_v1,
+        layer_rect.offset(dx, dy),
+        scol,
+        paint.blend_mode,
+        None,
+        mode=(3.0 : Float),
+      )
+    _ => ()
+  }
+  match paint.image_filter {
+    Some(ImageFilter::ColorMatrix(mat)) =>
+      self.composite_texture(
+        cmd,
+        draw_tex,
+        (0.0 : Float),
+        (0.0 : Float),
+        src_u1,
+        src_v1,
+        layer_rect,
+        paint.color,
+        paint.blend_mode,
+        None,
+        mode=(2.0 : Float),
+        color_matrix=mat,
+      )
+    _ =>
+      self.composite_texture(
+        cmd,
+        draw_tex,
+        (0.0 : Float),
+        (0.0 : Float),
+        src_u1,
+        src_v1,
+        layer_rect,
+        paint.color,
+        paint.blend_mode,
+        None,
+      )
+  }
+}
+
+///|
+fn entity_op_index(content : EntityContent) -> Int {
+  match content {
+    EntityContent::Prim2D(inst) => inst.op_index
+    EntityContent::ConvexPath(item) => item.op_index
+    EntityContent::StencilCoverPath(item) => item.op_index
+    EntityContent::VerticesMesh(item) => item.op_index
+    EntityContent::SubpassComposite(_, _, _) => -1
+  }
+}
+
+///|
+// Replay one pass' program: state ops in order, entities through the op they
+// reference, and sub-pass composites from the texture a child rendered into.
+fn Renderer2D::replay_pass(
+  self : Renderer2D,
+  cmd : @rhi.CommandBuffer,
+  pass : EntityPass,
+  textures : Array[@rhi.Texture?],
+) -> Unit raise @rhi.RhiError {
+  let ops = pass.ops()
+  for step in pass.steps() {
+    match step {
+      PassStep::State(op) => self.replay_op(cmd, op)
+      PassStep::Draw(ei) =>
+        if ei >= 0 && ei < pass.entities.length() {
+          let entity = pass.entities[ei]
+          match entity.content {
+            EntityContent::SubpassComposite(child, rect, paint) => {
+              self.flush_prims(cmd)
+              match textures[child] {
+                Some(tex) => self.composite_layer_texture(cmd, tex, rect, paint)
+                None => ()
+              }
+            }
+            _ => {
+              let opi = entity_op_index(entity.content)
+              if opi >= 0 && opi < ops.length() {
+                self.replay_op(cmd, ops[opi])
+              }
+            }
+          }
+        }
+    }
+  }
+  self.flush_path_batch(cmd)
+  self.flush_prims(cmd)
+}
+
+///|
+// Execute a compiled pass graph: sub-passes first (post-order), each into a
+// pooled target sized to its own coverage, then the root pass, which only ever
+// composites. The root pass is never suspended for a group layer.
+fn Renderer2D::execute_pass_graph(
+  self : Renderer2D,
+  cmd : @rhi.CommandBuffer,
+  graph : PassGraph,
+  target : @rhi.Texture,
+  ds : @rhi.Texture,
+  width : Int,
+  height : Int,
+  load_op : @rhi.LoadOp,
+  clear_color : Color,
+  damage? : Rect,
+) -> Unit raise @rhi.RhiError {
+  self.graph_passes = graph.pass_count()
+  self.graph_entities = graph.entity_count()
+  self.graph_elided = graph.elided_layers()
+  self.graph_culled = graph.culled_passes()
+  self.graph_reordered = graph.reordered_entities()
+  let textures : Array[@rhi.Texture?] = Array::makei(graph.pass_count(), fn(_i) { None })
+  let root = graph.root_id()
+  for pid in graph.execution_order() {
+    let pass = graph.pass(pid)
+    if pass.is_culled() {
+      continue
+    }
+    // Every pass replays with a fresh traversal state: the renderer's save
+    // stack belongs to the pass, not to the whole frame.
+    self.state_stack.clear()
+    self.cur_clip_rrect = None
+    self.has_stencil_clip = false
+    self.cur_blend = BlendMode2D::SrcOver
+    self.path_batch.clear()
+    self.path_batch_bounds = None
+    let mut pass_tex : @rhi.Texture? = None
+    if pid == root {
+      self.begin_target_pass(
+        cmd,
+        target,
+        ds,
+        width,
+        height,
+        load_op,
+        clear_color,
+        @rhi.LoadOp::Clear,
+      )
+      self.cur_transform = Matrix3::identity()
+      self.cur_scissor = match damage {
+        Some(d) => d
+        None =>
+          Rect::new(
+            (0.0 : Float),
+            (0.0 : Float),
+            Float::from_int(width),
+            Float::from_int(height),
+          )
+      }
+      match damage {
+        Some(d) => {
+          // Partial repaint: clear only the dirty region, then clip to it.
+          self.set_blend(cmd, BlendMode2D::Src)
+          self.emit_prim(
+            cmd,
+            d.x,
+            d.y,
+            d.width,
+            d.height,
+            (0.0 : Float),
+            (0.0 : Float),
+            (0.0 : Float),
+            (0.0 : Float),
+            clear_color,
+            Color::transparent(),
+            (0.0 : Float),
+            (0.0 : Float),
+            (0.0 : Float),
+            (0.0 : Float),
+            (0.0 : Float),
+            (0.0 : Float),
+            (0.0 : Float),
+            (0.0 : Float),
+            (0.0 : Float),
+            (0.0 : Float),
+            (0.0 : Float),
+            (0.0 : Float),
+            (0.0 : Float),
+            (0.0 : Float),
+            (0.0 : Float),
+            (0.0 : Float),
+          )
+          self.flush_prims(cmd)
+          self.set_blend(cmd, BlendMode2D::SrcOver)
+        }
+        None => ()
+      }
+    } else {
+      let cov = pass.coverage_rect()
+      let (ctex, cds_opt) = self.rt_pool.acquire(
+        cov.width.to_int(),
+        cov.height.to_int(),
+        with_depth_stencil=true,
+        slot=self.active_rt_slot,
+      )
+      let cds = cds_opt.unwrap()
+      self.begin_target_pass(
+        cmd,
+        ctex,
+        cds,
+        ctex.width(),
+        ctex.height(),
+        @rhi.LoadOp::Clear,
+        Color::transparent(),
+        @rhi.LoadOp::Clear,
+      )
+      // Rebase the layer's device coordinates onto the shrunk target.
+      self.cur_transform = Matrix3::translate(-cov.x, -cov.y).concat(
+        pass.initial_transform(),
+      )
+      self.cur_scissor = Rect::new(
+        (0.0 : Float),
+        (0.0 : Float),
+        cov.width,
+        cov.height,
+      )
+      pass_tex = Some(ctex)
+    }
+    self.replay_pass(cmd, pass, textures)
+    if pid != root {
+      cmd.end_render_pass()
+      textures[pid] = pass_tex
+    }
+  }
+  // The root pass stays open across all sub-passes so the main target is bound
+  // once; close it here, which is the only `end_render_pass` the frame needs.
+  cmd.end_render_pass()
+}
+
+///|
 fn Renderer2D::render_into_scene(
   self : Renderer2D,
   cmd : @rhi.CommandBuffer,
@@ -4540,20 +4879,20 @@ fn Renderer2D::render_into_scene(
     slot=rt_slot,
   )
   let scene_ds = scene_ds_opt.unwrap()
-  self.begin_target_pass(
+  let graph = build_pass_graph(
+    dl,
+    Rect::new((0.0 : Float), (0.0 : Float), Float::from_int(width), Float::from_int(height)),
+  )
+  self.execute_pass_graph(
     cmd,
+    graph,
     scene_tex,
     scene_ds,
     width,
     height,
     @rhi.LoadOp::Clear,
     clear_color,
-    @rhi.LoadOp::Clear,
   )
-  self.replay_ops(cmd, dl.ops)
-  self.flush_path_batch(cmd)
-  self.flush_prims(cmd)
-  cmd.end_render_pass()
   scene_tex
 }
 
@@ -4743,60 +5082,24 @@ pub fn Renderer2D::render_offscreen(
     Some(_) => @rhi.LoadOp::Load
     None => load_op
   }
-  self.begin_target_pass(
+  // Compile the list into a pass graph. With a damage rect the builder walks
+  // the R-Tree and drops every op and offscreen pass that cannot touch it.
+  let graph = build_pass_graph(
+    dl,
+    Rect::new((0.0 : Float), (0.0 : Float), Float::from_int(w), Float::from_int(h)),
+    damage?=damage_clip,
+  )
+  self.execute_pass_graph(
     cmd,
+    graph,
     target,
     ds,
     w,
     h,
     color_load,
     clear_color,
-    @rhi.LoadOp::Clear,
+    damage?=damage_clip,
   )
-  match damage_clip {
-    Some(d) => {
-      // Partial repaint: clip everything to the damage rect and clear only that
-      // region so the rest of the target keeps the previous frame.
-      self.cur_scissor = d
-      self.set_blend(cmd, BlendMode2D::Src)
-      self.emit_prim(
-        cmd,
-        d.x,
-        d.y,
-        d.width,
-        d.height,
-        (0.0 : Float),
-        (0.0 : Float),
-        (0.0 : Float),
-        (0.0 : Float),
-        clear_color,
-        Color::transparent(),
-        (0.0 : Float),
-        (0.0 : Float),
-        (0.0 : Float),
-        (0.0 : Float),
-        (0.0 : Float),
-        (0.0 : Float),
-        (0.0 : Float),
-        (0.0 : Float),
-        (0.0 : Float),
-        (0.0 : Float),
-        (0.0 : Float),
-        (0.0 : Float),
-        (0.0 : Float),
-        (0.0 : Float),
-        (0.0 : Float),
-        (0.0 : Float),
-      )
-      self.flush_prims(cmd)
-      self.set_blend(cmd, BlendMode2D::SrcOver)
-    }
-    None => ()
-  }
-  self.replay_ops(cmd, dl.ops)
-  self.flush_path_batch(cmd)
-  self.flush_prims(cmd)
-  cmd.end_render_pass()
   self.flush_atlas_uploads()
   self.dev.end_commands(cmd)
   self.rt_pool.release_slot(2)
@@ -4839,7 +5142,7 @@ pub fn Renderer2D::render_swapchain(
       load_op,
       clear_color.to_clear_color(),
     )
-    self.replay_ops(cmd, dl.ops)
+    self.replay_ops(cmd, dl)
     self.flush_path_batch(cmd)
     self.flush_prims(cmd)
     cmd.end_swapchain_pass()
