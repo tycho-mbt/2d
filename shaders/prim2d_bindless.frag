@@ -37,15 +37,14 @@ layout(location = 4) flat in vec4 v_border;
 layout(location = 5) in vec2 v_uv;
 layout(location = 6) flat in vec4 v_uv_rect;
 layout(location = 7) flat in vec4 v_params;
-layout(location = 8) in vec2 v_screen_pos;
-layout(location = 9) in vec2 v_shape_pos;
-layout(location = 10) flat in vec4 v_grad_pts;
-layout(location = 11) flat in vec4 v_grad_meta;
-layout(location = 12) flat in vec4 v_grad_extra;
-layout(location = 13) flat in vec4 v_radii_y;
-layout(location = 14) flat in vec4 v_clip;
-layout(location = 15) flat in vec4 v_grad_pts2; // M4 gp4..gp7
-layout(location = 16) flat in vec4 v_grad_pts3; // M4 gp8..gp11
+layout(location = 8) in vec4 v_screen_shape; // xy = screen, zw = shape
+layout(location = 9) flat in vec4 v_grad_pts;
+layout(location = 10) flat in vec4 v_grad_meta;
+layout(location = 11) flat in vec4 v_grad_extra;
+layout(location = 12) flat in vec4 v_radii_y;
+layout(location = 13) flat in vec4 v_clip;
+layout(location = 14) flat in vec4 v_grad_pts2; // M4 gp4..gp7
+layout(location = 15) flat in vec4 v_grad_pts3; // M4 gp8..gp11
 
 layout(location = 0) out vec4 out_color;
 
@@ -707,6 +706,8 @@ vec4 apply_inline_cf(vec4 c) {
 // Full per-prim shading; `main` wraps this with the inline color filter so
 // every early return still goes through it.
 vec4 shade() {
+  vec2 v_screen_pos = v_screen_shape.xy;
+  vec2 v_shape_pos = v_screen_shape.zw;
 #ifdef TYCHO_WGSL
   vec2 uv_hoist = clamp(v_uv, v_uv_rect.xy, v_uv_rect.zw);
   float s_glyph = texture(u_glyph_atlas, uv_hoist).r;

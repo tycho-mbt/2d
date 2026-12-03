@@ -36,15 +36,17 @@ layout(location = 4) flat out vec4 v_border;
 layout(location = 5) out vec2 v_uv;
 layout(location = 6) flat out vec4 v_uv_rect;
 layout(location = 7) flat out vec4 v_params;
-layout(location = 8) out vec2 v_screen_pos;
-layout(location = 9) out vec2 v_shape_pos;
-layout(location = 10) flat out vec4 v_grad_pts;
-layout(location = 11) flat out vec4 v_grad_meta; // x=grad_type, y=tile_mode, z=stop_off, w=stop_cnt
-layout(location = 12) flat out vec4 v_grad_extra; // x=inv_d/tex_id, y=inv_ty, z=0, w=0
-layout(location = 13) flat out vec4 v_radii_y;   // per-corner vertical radii
-layout(location = 14) flat out vec4 v_clip;      // per-instance rect clip
-layout(location = 15) flat out vec4 v_grad_pts2; // M4 gp4..gp7
-layout(location = 16) flat out vec4 v_grad_pts3; // M4 gp8..gp11
+// xy = screen position, zw = shape (local) position. Packed into one
+// location so the M4 gradient channels stay within WebGPU's 16
+// inter-stage variable limit.
+layout(location = 8) out vec4 v_screen_shape;
+layout(location = 9) flat out vec4 v_grad_pts;
+layout(location = 10) flat out vec4 v_grad_meta; // x=grad_type, y=tile_mode, z=stop_off, w=stop_cnt
+layout(location = 11) flat out vec4 v_grad_extra; // x=inv_d/tex_id, y=inv_ty, z=0, w=0
+layout(location = 12) flat out vec4 v_radii_y;   // per-corner vertical radii
+layout(location = 13) flat out vec4 v_clip;      // per-instance rect clip
+layout(location = 14) flat out vec4 v_grad_pts2; // M4 gp4..gp7
+layout(location = 15) flat out vec4 v_grad_pts3; // M4 gp8..gp11
 
 const vec2 CORNERS[6] = vec2[6](
   vec2(-1.0, -1.0),
@@ -99,8 +101,7 @@ void main() {
   v_uv = mix(q.uv_rect.xy, q.uv_rect.zw, unit_uv);
   v_uv_rect = q.uv_rect;
   v_params = q.params;
-  v_screen_pos = screen_pos;
-  v_shape_pos = local_pt;
+  v_screen_shape = vec4(screen_pos, local_pt);
   v_grad_pts = q.grad_pts;
   v_grad_meta = vec4(q.xform0.w, q.xform1.w, q.grad_info.x, q.grad_info.y);
   v_grad_extra = vec4(q.grad_info.z, q.grad_info.w, 0.0, 0.0);

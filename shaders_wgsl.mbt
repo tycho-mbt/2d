@@ -2792,15 +2792,14 @@ pub let wgsl_prim2d_vert : String =
   "    @location(5) member_5: vec2<f32>,\n" +
   "    @location(6) @interpolate(flat) member_6: vec4<f32>,\n" +
   "    @location(7) @interpolate(flat) member_7: vec4<f32>,\n" +
-  "    @location(8) member_8: vec2<f32>,\n" +
-  "    @location(9) member_9: vec2<f32>,\n" +
+  "    @location(8) member_8: vec4<f32>,\n" +
+  "    @location(9) @interpolate(flat) member_9: vec4<f32>,\n" +
   "    @location(10) @interpolate(flat) member_10: vec4<f32>,\n" +
   "    @location(11) @interpolate(flat) member_11: vec4<f32>,\n" +
   "    @location(12) @interpolate(flat) member_12: vec4<f32>,\n" +
   "    @location(13) @interpolate(flat) member_13: vec4<f32>,\n" +
   "    @location(14) @interpolate(flat) member_14: vec4<f32>,\n" +
   "    @location(15) @interpolate(flat) member_15: vec4<f32>,\n" +
-  "    @location(16) @interpolate(flat) member_16: vec4<f32>,\n" +
   "}\n" +
   "@group(0) @binding(0) \n" +
   "var<storage> unnamed: PrimBuf;\n" +
@@ -2817,8 +2816,7 @@ pub let wgsl_prim2d_vert : String =
   "var<private> v_uv: vec2<f32>;\n" +
   "var<private> v_uv_rect: vec4<f32>;\n" +
   "var<private> v_params: vec4<f32>;\n" +
-  "var<private> v_screen_pos: vec2<f32>;\n" +
-  "var<private> v_shape_pos: vec2<f32>;\n" +
+  "var<private> v_screen_shape: vec4<f32>;\n" +
   "var<private> v_grad_pts: vec4<f32>;\n" +
   "var<private> v_grad_meta: vec4<f32>;\n" +
   "var<private> v_grad_extra: vec4<f32>;\n" +
@@ -2848,142 +2846,141 @@ pub let wgsl_prim2d_vert : String =
   "    var ndc: vec2<f32>;\n" +
   "    var unit_uv: vec2<f32>;\n" +
   "    var local: vec2<f32>;\n" +
-  "    let _e75 = gl_InstanceIndex_1;\n" +
-  "    let _e78 = unnamed.prims[_e75];\n" +
-  "    q.rect = _e78.rect;\n" +
-  "    q.radii = _e78.radii;\n" +
-  "    q.fill_color = _e78.fill_color;\n" +
-  "    q.border_color = _e78.border_color;\n" +
-  "    q.uv_rect = _e78.uv_rect;\n" +
-  "    q.params = _e78.params;\n" +
-  "    q.xform0_ = _e78.xform0_;\n" +
-  "    q.xform1_ = _e78.xform1_;\n" +
-  "    q.grad_pts = _e78.grad_pts;\n" +
-  "    q.grad_info = _e78.grad_info;\n" +
-  "    q.radii_y = _e78.radii_y;\n" +
-  "    q.clip = _e78.clip;\n" +
-  "    q.grad_pts2_ = _e78.grad_pts2_;\n" +
-  "    q.grad_pts3_ = _e78.grad_pts3_;\n" +
-  "    let _e109 = q.params[2u];\n" +
-  "    kind = i32((_e109 + 0.5f));\n" +
-  "    let _e112 = gl_VertexIndex_1;\n" +
+  "    let _e74 = gl_InstanceIndex_1;\n" +
+  "    let _e77 = unnamed.prims[_e74];\n" +
+  "    q.rect = _e77.rect;\n" +
+  "    q.radii = _e77.radii;\n" +
+  "    q.fill_color = _e77.fill_color;\n" +
+  "    q.border_color = _e77.border_color;\n" +
+  "    q.uv_rect = _e77.uv_rect;\n" +
+  "    q.params = _e77.params;\n" +
+  "    q.xform0_ = _e77.xform0_;\n" +
+  "    q.xform1_ = _e77.xform1_;\n" +
+  "    q.grad_pts = _e77.grad_pts;\n" +
+  "    q.grad_info = _e77.grad_info;\n" +
+  "    q.radii_y = _e77.radii_y;\n" +
+  "    q.clip = _e77.clip;\n" +
+  "    q.grad_pts2_ = _e77.grad_pts2_;\n" +
+  "    q.grad_pts3_ = _e77.grad_pts3_;\n" +
+  "    let _e108 = q.params[2u];\n" +
+  "    kind = i32((_e108 + 0.5f));\n" +
+  "    let _e111 = gl_VertexIndex_1;\n" +
   "    indexable = array<vec2<f32>, 6>(vec2<f32>(-1f, -1f), vec2<f32>(1f, -1f), vec2<f32>(1f, 1f), vec2<f32>(-1f, -1f), vec2<f32>(1f, 1f), vec2<f32>(-1f, 1f));\n" +
-  "    let _e114 = indexable[_e112];\n" +
-  "    c = _e114;\n" +
-  "    let _e115 = kind;\n" +
-  "    if (_e115 == 5i) {\n" +
-  "        let _e118 = q.rect;\n" +
-  "        p0_ = _e118.xy;\n" +
-  "        let _e121 = q.rect;\n" +
-  "        p1_ = _e121.zw;\n" +
-  "        let _e125 = q.params[0u];\n" +
-  "        hw = max(_e125, 0.5f);\n" +
-  "        let _e127 = p0_;\n" +
-  "        let _e128 = p1_;\n" +
-  "        let _e130 = hw;\n" +
-  "        bmin = (min(_e127, _e128) - vec2((_e130 + 2f)));\n" +
-  "        let _e134 = p0_;\n" +
-  "        let _e135 = p1_;\n" +
-  "        let _e137 = hw;\n" +
-  "        bmax = (max(_e134, _e135) + vec2((_e137 + 2f)));\n" +
-  "        let _e141 = bmin;\n" +
-  "        let _e142 = bmax;\n" +
-  "        center = ((_e141 + _e142) * 0.5f);\n" +
-  "        let _e145 = bmax;\n" +
-  "        let _e146 = bmin;\n" +
-  "        half_ext = ((_e145 - _e146) * 0.5f);\n" +
-  "        let _e149 = center;\n" +
-  "        let _e150 = c;\n" +
-  "        let _e151 = half_ext;\n" +
-  "        local_pt = (_e149 + (_e150 * _e151));\n" +
-  "        let _e154 = hw;\n" +
-  "        b = vec2<f32>(_e154, 0f);\n" +
-  "        let _e156 = local_pt;\n" +
-  "        p = _e156;\n" +
+  "    let _e113 = indexable[_e111];\n" +
+  "    c = _e113;\n" +
+  "    let _e114 = kind;\n" +
+  "    if (_e114 == 5i) {\n" +
+  "        let _e117 = q.rect;\n" +
+  "        p0_ = _e117.xy;\n" +
+  "        let _e120 = q.rect;\n" +
+  "        p1_ = _e120.zw;\n" +
+  "        let _e124 = q.params[0u];\n" +
+  "        hw = max(_e124, 0.5f);\n" +
+  "        let _e126 = p0_;\n" +
+  "        let _e127 = p1_;\n" +
+  "        let _e129 = hw;\n" +
+  "        bmin = (min(_e126, _e127) - vec2((_e129 + 2f)));\n" +
+  "        let _e133 = p0_;\n" +
+  "        let _e134 = p1_;\n" +
+  "        let _e136 = hw;\n" +
+  "        bmax = (max(_e133, _e134) + vec2((_e136 + 2f)));\n" +
+  "        let _e140 = bmin;\n" +
+  "        let _e141 = bmax;\n" +
+  "        center = ((_e140 + _e141) * 0.5f);\n" +
+  "        let _e144 = bmax;\n" +
+  "        let _e145 = bmin;\n" +
+  "        half_ext = ((_e144 - _e145) * 0.5f);\n" +
+  "        let _e148 = center;\n" +
+  "        let _e149 = c;\n" +
+  "        let _e150 = half_ext;\n" +
+  "        local_pt = (_e148 + (_e149 * _e150));\n" +
+  "        let _e153 = hw;\n" +
+  "        b = vec2<f32>(_e153, 0f);\n" +
+  "        let _e155 = local_pt;\n" +
+  "        p = _e155;\n" +
   "    } else {\n" +
-  "        let _e158 = q.rect;\n" +
-  "        b = max((_e158.zw * 0.5f), vec2<f32>(0.5f, 0.5f));\n" +
-  "        let _e163 = q.rect;\n" +
-  "        let _e165 = b;\n" +
-  "        center_1 = (_e163.xy + _e165);\n" +
-  "        let _e169 = q.params[1u];\n" +
-  "        pad = (_e169 + 1.5f);\n" +
-  "        let _e171 = b;\n" +
-  "        let _e172 = pad;\n" +
-  "        half_ext_1 = (_e171 + vec2(_e172));\n" +
-  "        let _e175 = c;\n" +
-  "        let _e176 = half_ext_1;\n" +
-  "        p = (_e175 * _e176);\n" +
-  "        let _e178 = center_1;\n" +
-  "        let _e179 = p;\n" +
-  "        local_pt = (_e178 + _e179);\n" +
+  "        let _e157 = q.rect;\n" +
+  "        b = max((_e157.zw * 0.5f), vec2<f32>(0.5f, 0.5f));\n" +
+  "        let _e162 = q.rect;\n" +
+  "        let _e164 = b;\n" +
+  "        center_1 = (_e162.xy + _e164);\n" +
+  "        let _e168 = q.params[1u];\n" +
+  "        pad = (_e168 + 1.5f);\n" +
+  "        let _e170 = b;\n" +
+  "        let _e171 = pad;\n" +
+  "        half_ext_1 = (_e170 + vec2(_e171));\n" +
+  "        let _e174 = c;\n" +
+  "        let _e175 = half_ext_1;\n" +
+  "        p = (_e174 * _e175);\n" +
+  "        let _e177 = center_1;\n" +
+  "        let _e178 = p;\n" +
+  "        local_pt = (_e177 + _e178);\n" +
   "    }\n" +
-  "    let _e183 = q.xform0_[0u];\n" +
-  "    let _e185 = local_pt[0u];\n" +
-  "    let _e189 = q.xform0_[1u];\n" +
-  "    let _e191 = local_pt[1u];\n" +
-  "    let _e196 = q.xform0_[2u];\n" +
-  "    let _e200 = q.xform1_[0u];\n" +
-  "    let _e202 = local_pt[0u];\n" +
-  "    let _e206 = q.xform1_[1u];\n" +
-  "    let _e208 = local_pt[1u];\n" +
-  "    let _e213 = q.xform1_[2u];\n" +
-  "    screen_pos = vec2<f32>((((_e183 * _e185) + (_e189 * _e191)) + _e196), (((_e200 * _e202) + (_e206 * _e208)) + _e213));\n" +
-  "    let _e216 = screen_pos;\n" +
-  "    let _e218 = pc.vp;\n" +
-  "    ndc = (((_e216 * _e218.zw) * 2f) - vec2(1f));\n" +
-  "    let _e224 = ndc;\n" +
-  "    unnamed_1.gl_Position = vec4<f32>(_e224.x, _e224.y, 0f, 1f);\n" +
-  "    let _e229 = p;\n" +
-  "    v_local_pos = _e229;\n" +
-  "    let _e230 = b;\n" +
-  "    v_half_size = _e230;\n" +
-  "    let _e232 = q.radii;\n" +
-  "    v_radii = _e232;\n" +
-  "    let _e234 = q.fill_color;\n" +
-  "    v_fill = _e234;\n" +
-  "    let _e236 = q.border_color;\n" +
-  "    v_border = _e236;\n" +
-  "    let _e237 = kind;\n" +
-  "    if (_e237 == 5i) {\n" +
+  "    let _e182 = q.xform0_[0u];\n" +
+  "    let _e184 = local_pt[0u];\n" +
+  "    let _e188 = q.xform0_[1u];\n" +
+  "    let _e190 = local_pt[1u];\n" +
+  "    let _e195 = q.xform0_[2u];\n" +
+  "    let _e199 = q.xform1_[0u];\n" +
+  "    let _e201 = local_pt[0u];\n" +
+  "    let _e205 = q.xform1_[1u];\n" +
+  "    let _e207 = local_pt[1u];\n" +
+  "    let _e212 = q.xform1_[2u];\n" +
+  "    screen_pos = vec2<f32>((((_e182 * _e184) + (_e188 * _e190)) + _e195), (((_e199 * _e201) + (_e205 * _e207)) + _e212));\n" +
+  "    let _e215 = screen_pos;\n" +
+  "    let _e217 = pc.vp;\n" +
+  "    ndc = (((_e215 * _e217.zw) * 2f) - vec2(1f));\n" +
+  "    let _e223 = ndc;\n" +
+  "    unnamed_1.gl_Position = vec4<f32>(_e223.x, _e223.y, 0f, 1f);\n" +
+  "    let _e228 = p;\n" +
+  "    v_local_pos = _e228;\n" +
+  "    let _e229 = b;\n" +
+  "    v_half_size = _e229;\n" +
+  "    let _e231 = q.radii;\n" +
+  "    v_radii = _e231;\n" +
+  "    let _e233 = q.fill_color;\n" +
+  "    v_fill = _e233;\n" +
+  "    let _e235 = q.border_color;\n" +
+  "    v_border = _e235;\n" +
+  "    let _e236 = kind;\n" +
+  "    if (_e236 == 5i) {\n" +
   "        local = vec2<f32>(0f, 0f);\n" +
   "    } else {\n" +
-  "        let _e239 = p;\n" +
-  "        let _e240 = b;\n" +
-  "        local = ((_e239 / (_e240 * 2f)) + vec2(0.5f));\n" +
+  "        let _e238 = p;\n" +
+  "        let _e239 = b;\n" +
+  "        local = ((_e238 / (_e239 * 2f)) + vec2(0.5f));\n" +
   "    }\n" +
-  "    let _e245 = local;\n" +
-  "    unit_uv = _e245;\n" +
-  "    let _e247 = q.uv_rect;\n" +
-  "    let _e250 = q.uv_rect;\n" +
-  "    let _e252 = unit_uv;\n" +
-  "    v_uv = mix(_e247.xy, _e250.zw, _e252);\n" +
-  "    let _e255 = q.uv_rect;\n" +
-  "    v_uv_rect = _e255;\n" +
-  "    let _e257 = q.params;\n" +
-  "    v_params = _e257;\n" +
-  "    let _e258 = screen_pos;\n" +
-  "    v_screen_pos = _e258;\n" +
-  "    let _e259 = local_pt;\n" +
-  "    v_shape_pos = _e259;\n" +
-  "    let _e261 = q.grad_pts;\n" +
-  "    v_grad_pts = _e261;\n" +
-  "    let _e264 = q.xform0_[3u];\n" +
-  "    let _e267 = q.xform1_[3u];\n" +
-  "    let _e270 = q.grad_info[0u];\n" +
-  "    let _e273 = q.grad_info[1u];\n" +
-  "    v_grad_meta = vec4<f32>(_e264, _e267, _e270, _e273);\n" +
-  "    let _e277 = q.grad_info[2u];\n" +
-  "    let _e280 = q.grad_info[3u];\n" +
-  "    v_grad_extra = vec4<f32>(_e277, _e280, 0f, 0f);\n" +
-  "    let _e283 = q.radii_y;\n" +
-  "    v_radii_y = _e283;\n" +
-  "    let _e285 = q.clip;\n" +
-  "    v_clip = _e285;\n" +
-  "    let _e287 = q.grad_pts2_;\n" +
-  "    v_grad_pts2_ = _e287;\n" +
-  "    let _e289 = q.grad_pts3_;\n" +
-  "    v_grad_pts3_ = _e289;\n" +
+  "    let _e244 = local;\n" +
+  "    unit_uv = _e244;\n" +
+  "    let _e246 = q.uv_rect;\n" +
+  "    let _e249 = q.uv_rect;\n" +
+  "    let _e251 = unit_uv;\n" +
+  "    v_uv = mix(_e246.xy, _e249.zw, _e251);\n" +
+  "    let _e254 = q.uv_rect;\n" +
+  "    v_uv_rect = _e254;\n" +
+  "    let _e256 = q.params;\n" +
+  "    v_params = _e256;\n" +
+  "    let _e257 = screen_pos;\n" +
+  "    let _e258 = local_pt;\n" +
+  "    v_screen_shape = vec4<f32>(_e257.x, _e257.y, _e258.x, _e258.y);\n" +
+  "    let _e265 = q.grad_pts;\n" +
+  "    v_grad_pts = _e265;\n" +
+  "    let _e268 = q.xform0_[3u];\n" +
+  "    let _e271 = q.xform1_[3u];\n" +
+  "    let _e274 = q.grad_info[0u];\n" +
+  "    let _e277 = q.grad_info[1u];\n" +
+  "    v_grad_meta = vec4<f32>(_e268, _e271, _e274, _e277);\n" +
+  "    let _e281 = q.grad_info[2u];\n" +
+  "    let _e284 = q.grad_info[3u];\n" +
+  "    v_grad_extra = vec4<f32>(_e281, _e284, 0f, 0f);\n" +
+  "    let _e287 = q.radii_y;\n" +
+  "    v_radii_y = _e287;\n" +
+  "    let _e289 = q.clip;\n" +
+  "    v_clip = _e289;\n" +
+  "    let _e291 = q.grad_pts2_;\n" +
+  "    v_grad_pts2_ = _e291;\n" +
+  "    let _e293 = q.grad_pts3_;\n" +
+  "    v_grad_pts3_ = _e293;\n" +
   "    return;\n" +
   "}\n" +
   "@vertex \n" +
@@ -2991,27 +2988,26 @@ pub let wgsl_prim2d_vert : String =
   "    gl_InstanceIndex_1 = i32(gl_InstanceIndex);\n" +
   "    gl_VertexIndex_1 = i32(gl_VertexIndex);\n" +
   "    main_1();\n" +
-  "    let _e26 = unnamed_1.gl_Position.y;\n" +
-  "    unnamed_1.gl_Position.y = -(_e26);\n" +
-  "    let _e28 = unnamed_1.gl_Position;\n" +
-  "    let _e29 = v_local_pos;\n" +
-  "    let _e30 = v_half_size;\n" +
-  "    let _e31 = v_radii;\n" +
-  "    let _e32 = v_fill;\n" +
-  "    let _e33 = v_border;\n" +
-  "    let _e34 = v_uv;\n" +
-  "    let _e35 = v_uv_rect;\n" +
-  "    let _e36 = v_params;\n" +
-  "    let _e37 = v_screen_pos;\n" +
-  "    let _e38 = v_shape_pos;\n" +
-  "    let _e39 = v_grad_pts;\n" +
-  "    let _e40 = v_grad_meta;\n" +
-  "    let _e41 = v_grad_extra;\n" +
-  "    let _e42 = v_radii_y;\n" +
-  "    let _e43 = v_clip;\n" +
-  "    let _e44 = v_grad_pts2_;\n" +
-  "    let _e45 = v_grad_pts3_;\n" +
-  "    return VertexOutput(_e28, _e29, _e30, _e31, _e32, _e33, _e34, _e35, _e36, _e37, _e38, _e39, _e40, _e41, _e42, _e43, _e44, _e45);\n" +
+  "    let _e25 = unnamed_1.gl_Position.y;\n" +
+  "    unnamed_1.gl_Position.y = -(_e25);\n" +
+  "    let _e27 = unnamed_1.gl_Position;\n" +
+  "    let _e28 = v_local_pos;\n" +
+  "    let _e29 = v_half_size;\n" +
+  "    let _e30 = v_radii;\n" +
+  "    let _e31 = v_fill;\n" +
+  "    let _e32 = v_border;\n" +
+  "    let _e33 = v_uv;\n" +
+  "    let _e34 = v_uv_rect;\n" +
+  "    let _e35 = v_params;\n" +
+  "    let _e36 = v_screen_shape;\n" +
+  "    let _e37 = v_grad_pts;\n" +
+  "    let _e38 = v_grad_meta;\n" +
+  "    let _e39 = v_grad_extra;\n" +
+  "    let _e40 = v_radii_y;\n" +
+  "    let _e41 = v_clip;\n" +
+  "    let _e42 = v_grad_pts2_;\n" +
+  "    let _e43 = v_grad_pts3_;\n" +
+  "    return VertexOutput(_e27, _e28, _e29, _e30, _e31, _e32, _e33, _e34, _e35, _e36, _e37, _e38, _e39, _e40, _e41, _e42, _e43);\n" +
   "}\n"
 
 ///|
@@ -3047,6 +3043,7 @@ pub let wgsl_prim2d_frag : String =
   "var<private> v_grad_pts_1: vec4<f32>;\n" +
   "@group(0) @binding(2) \n" +
   "var<storage> cfmat: CFMatBuf;\n" +
+  "var<private> v_screen_shape_1: vec4<f32>;\n" +
   "var<private> v_uv_1: vec2<f32>;\n" +
   "@group(0) @binding(3) \n" +
   "var u_glyph_atlas: texture_2d<f32>;\n" +
@@ -3056,12 +3053,10 @@ pub let wgsl_prim2d_frag : String =
   "var u_msdf_atlas: texture_2d<f32>;\n" +
   "@group(0) @binding(8) \n" +
   "var u_msdf_atlas_sampler: sampler;\n" +
-  "var<private> v_screen_pos_1: vec2<f32>;\n" +
   "var<private> v_clip_1: vec4<f32>;\n" +
   "@group(0) @binding(9) \n" +
   "var<uniform> pc: PassPCWgpu;\n" +
   "var<private> v_params_1: vec4<f32>;\n" +
-  "var<private> v_shape_pos_1: vec2<f32>;\n" +
   "var<private> v_radii_1: vec4<f32>;\n" +
   "var<private> v_half_size_1: vec2<f32>;\n" +
   "var<private> v_local_pos_1: vec2<f32>;\n" +
@@ -3082,77 +3077,77 @@ pub let wgsl_prim2d_frag : String =
   "    var g: f32;\n" +
   "    var b: f32;\n" +
   "    var a: f32;\n" +
-  "    let _e172 = v_grad_extra_1[1u];\n" +
-  "    slot = i32(floor((_e172 + 0.5f)));\n" +
-  "    let _e176 = slot;\n" +
-  "    if (_e176 <= 0i) {\n" +
-  "        let _e178 = (*c);\n" +
-  "        return _e178;\n" +
+  "    let _e171 = v_grad_extra_1[1u];\n" +
+  "    slot = i32(floor((_e171 + 0.5f)));\n" +
+  "    let _e175 = slot;\n" +
+  "    if (_e175 <= 0i) {\n" +
+  "        let _e177 = (*c);\n" +
+  "        return _e177;\n" +
   "    }\n" +
-  "    let _e179 = slot;\n" +
-  "    base = ((_e179 - 1i) * 5i);\n" +
-  "    let _e183 = (*c)[3u];\n" +
-  "    if (_e183 > 0.00001f) {\n" +
-  "        let _e185 = (*c);\n" +
-  "        let _e188 = (*c)[3u];\n" +
-  "        local = (_e185.xyz / vec3(_e188));\n" +
+  "    let _e178 = slot;\n" +
+  "    base = ((_e178 - 1i) * 5i);\n" +
+  "    let _e182 = (*c)[3u];\n" +
+  "    if (_e182 > 0.00001f) {\n" +
+  "        let _e184 = (*c);\n" +
+  "        let _e187 = (*c)[3u];\n" +
+  "        local = (_e184.xyz / vec3(_e187));\n" +
   "    } else {\n" +
   "        local = vec3<f32>(0f, 0f, 0f);\n" +
   "    }\n" +
-  "    let _e191 = local;\n" +
-  "    rgb = _e191;\n" +
-  "    let _e192 = rgb;\n" +
-  "    let _e194 = (*c)[3u];\n" +
-  "    u = vec4<f32>(_e192.x, _e192.y, _e192.z, _e194);\n" +
-  "    let _e199 = base;\n" +
-  "    let _e203 = cfmat.data[(_e199 + 0i)];\n" +
-  "    r0_ = _e203;\n" +
-  "    let _e204 = base;\n" +
-  "    let _e208 = cfmat.data[(_e204 + 1i)];\n" +
-  "    let _e209 = _e208.yzw;\n" +
-  "    let _e210 = base;\n" +
-  "    let _e215 = cfmat.data[(_e210 + 2i)][0u];\n" +
-  "    r1_ = vec4<f32>(_e209.x, _e209.y, _e209.z, _e215);\n" +
-  "    let _e220 = base;\n" +
-  "    let _e224 = cfmat.data[(_e220 + 2i)];\n" +
-  "    let _e225 = _e224.zw;\n" +
-  "    let _e226 = base;\n" +
-  "    let _e230 = cfmat.data[(_e226 + 3i)];\n" +
-  "    let _e231 = _e230.xy;\n" +
-  "    r2_ = vec4<f32>(_e225.x, _e225.y, _e231.x, _e231.y);\n" +
-  "    let _e237 = base;\n" +
-  "    let _e242 = cfmat.data[(_e237 + 3i)][3u];\n" +
-  "    let _e243 = base;\n" +
-  "    let _e247 = cfmat.data[(_e243 + 4i)];\n" +
-  "    let _e248 = _e247.xyz;\n" +
-  "    r3_ = vec4<f32>(_e242, _e248.x, _e248.y, _e248.z);\n" +
-  "    let _e253 = r0_;\n" +
-  "    let _e254 = u;\n" +
-  "    let _e256 = base;\n" +
-  "    let _e261 = cfmat.data[(_e256 + 1i)][0u];\n" +
-  "    r = clamp((dot(_e253, _e254) + _e261), 0f, 1f);\n" +
-  "    let _e264 = r1_;\n" +
-  "    let _e265 = u;\n" +
-  "    let _e267 = base;\n" +
-  "    let _e272 = cfmat.data[(_e267 + 2i)][1u];\n" +
-  "    g = clamp((dot(_e264, _e265) + _e272), 0f, 1f);\n" +
-  "    let _e275 = r2_;\n" +
-  "    let _e276 = u;\n" +
-  "    let _e278 = base;\n" +
-  "    let _e283 = cfmat.data[(_e278 + 3i)][2u];\n" +
-  "    b = clamp((dot(_e275, _e276) + _e283), 0f, 1f);\n" +
-  "    let _e286 = r3_;\n" +
-  "    let _e287 = u;\n" +
-  "    let _e289 = base;\n" +
-  "    let _e294 = cfmat.data[(_e289 + 4i)][3u];\n" +
-  "    a = clamp((dot(_e286, _e287) + _e294), 0f, 1f);\n" +
-  "    let _e297 = r;\n" +
-  "    let _e298 = g;\n" +
-  "    let _e299 = b;\n" +
-  "    let _e301 = a;\n" +
-  "    let _e302 = (vec3<f32>(_e297, _e298, _e299) * _e301);\n" +
-  "    let _e303 = a;\n" +
-  "    return vec4<f32>(_e302.x, _e302.y, _e302.z, _e303);\n" +
+  "    let _e190 = local;\n" +
+  "    rgb = _e190;\n" +
+  "    let _e191 = rgb;\n" +
+  "    let _e193 = (*c)[3u];\n" +
+  "    u = vec4<f32>(_e191.x, _e191.y, _e191.z, _e193);\n" +
+  "    let _e198 = base;\n" +
+  "    let _e202 = cfmat.data[(_e198 + 0i)];\n" +
+  "    r0_ = _e202;\n" +
+  "    let _e203 = base;\n" +
+  "    let _e207 = cfmat.data[(_e203 + 1i)];\n" +
+  "    let _e208 = _e207.yzw;\n" +
+  "    let _e209 = base;\n" +
+  "    let _e214 = cfmat.data[(_e209 + 2i)][0u];\n" +
+  "    r1_ = vec4<f32>(_e208.x, _e208.y, _e208.z, _e214);\n" +
+  "    let _e219 = base;\n" +
+  "    let _e223 = cfmat.data[(_e219 + 2i)];\n" +
+  "    let _e224 = _e223.zw;\n" +
+  "    let _e225 = base;\n" +
+  "    let _e229 = cfmat.data[(_e225 + 3i)];\n" +
+  "    let _e230 = _e229.xy;\n" +
+  "    r2_ = vec4<f32>(_e224.x, _e224.y, _e230.x, _e230.y);\n" +
+  "    let _e236 = base;\n" +
+  "    let _e241 = cfmat.data[(_e236 + 3i)][3u];\n" +
+  "    let _e242 = base;\n" +
+  "    let _e246 = cfmat.data[(_e242 + 4i)];\n" +
+  "    let _e247 = _e246.xyz;\n" +
+  "    r3_ = vec4<f32>(_e241, _e247.x, _e247.y, _e247.z);\n" +
+  "    let _e252 = r0_;\n" +
+  "    let _e253 = u;\n" +
+  "    let _e255 = base;\n" +
+  "    let _e260 = cfmat.data[(_e255 + 1i)][0u];\n" +
+  "    r = clamp((dot(_e252, _e253) + _e260), 0f, 1f);\n" +
+  "    let _e263 = r1_;\n" +
+  "    let _e264 = u;\n" +
+  "    let _e266 = base;\n" +
+  "    let _e271 = cfmat.data[(_e266 + 2i)][1u];\n" +
+  "    g = clamp((dot(_e263, _e264) + _e271), 0f, 1f);\n" +
+  "    let _e274 = r2_;\n" +
+  "    let _e275 = u;\n" +
+  "    let _e277 = base;\n" +
+  "    let _e282 = cfmat.data[(_e277 + 3i)][2u];\n" +
+  "    b = clamp((dot(_e274, _e275) + _e282), 0f, 1f);\n" +
+  "    let _e285 = r3_;\n" +
+  "    let _e286 = u;\n" +
+  "    let _e288 = base;\n" +
+  "    let _e293 = cfmat.data[(_e288 + 4i)][3u];\n" +
+  "    a = clamp((dot(_e285, _e286) + _e293), 0f, 1f);\n" +
+  "    let _e296 = r;\n" +
+  "    let _e297 = g;\n" +
+  "    let _e298 = b;\n" +
+  "    let _e300 = a;\n" +
+  "    let _e301 = (vec3<f32>(_e296, _e297, _e298) * _e300);\n" +
+  "    let _e302 = a;\n" +
+  "    return vec4<f32>(_e301.x, _e301.y, _e301.z, _e302);\n" +
   "}\n" +
   "fn sdRoundBoxElliptic_u0028_vf2_u003b_vf2_u003b_vf4_u003b_vf4_u003b(p: ptr<function, vec2<f32>>, b_1: ptr<function, vec2<f32>>, rx: ptr<function, vec4<f32>>, ry: ptr<function, vec4<f32>>) -> f32 {\n" +
   "    var rx2_: vec2<f32>;\n" +
@@ -3171,160 +3166,160 @@ pub let wgsl_prim2d_frag : String =
   "    var f: f32;\n" +
   "    var g_1: f32;\n" +
   "    var phi_369_: bool;\n" +
-  "    let _e177 = (*p)[0u];\n" +
-  "    if (_e177 > 0f) {\n" +
-  "        let _e180 = (*rx)[1u];\n" +
-  "        let _e182 = (*rx)[2u];\n" +
-  "        local_1 = vec2<f32>(_e180, _e182);\n" +
+  "    let _e176 = (*p)[0u];\n" +
+  "    if (_e176 > 0f) {\n" +
+  "        let _e179 = (*rx)[1u];\n" +
+  "        let _e181 = (*rx)[2u];\n" +
+  "        local_1 = vec2<f32>(_e179, _e181);\n" +
   "    } else {\n" +
-  "        let _e185 = (*rx)[0u];\n" +
-  "        let _e187 = (*rx)[3u];\n" +
-  "        local_1 = vec2<f32>(_e185, _e187);\n" +
+  "        let _e184 = (*rx)[0u];\n" +
+  "        let _e186 = (*rx)[3u];\n" +
+  "        local_1 = vec2<f32>(_e184, _e186);\n" +
   "    }\n" +
-  "    let _e189 = local_1;\n" +
-  "    rx2_ = _e189;\n" +
-  "    let _e191 = (*p)[1u];\n" +
-  "    if (_e191 > 0f) {\n" +
-  "        let _e194 = (*ry)[1u];\n" +
-  "        let _e196 = (*ry)[2u];\n" +
-  "        local_2 = vec2<f32>(_e194, _e196);\n" +
+  "    let _e188 = local_1;\n" +
+  "    rx2_ = _e188;\n" +
+  "    let _e190 = (*p)[1u];\n" +
+  "    if (_e190 > 0f) {\n" +
+  "        let _e193 = (*ry)[1u];\n" +
+  "        let _e195 = (*ry)[2u];\n" +
+  "        local_2 = vec2<f32>(_e193, _e195);\n" +
   "    } else {\n" +
-  "        let _e199 = (*ry)[0u];\n" +
-  "        let _e201 = (*ry)[3u];\n" +
-  "        local_2 = vec2<f32>(_e199, _e201);\n" +
+  "        let _e198 = (*ry)[0u];\n" +
+  "        let _e200 = (*ry)[3u];\n" +
+  "        local_2 = vec2<f32>(_e198, _e200);\n" +
   "    }\n" +
-  "    let _e203 = local_2;\n" +
-  "    ry2_ = _e203;\n" +
-  "    let _e205 = (*p)[1u];\n" +
-  "    if (_e205 > 0f) {\n" +
-  "        let _e208 = rx2_[1u];\n" +
-  "        local_3 = _e208;\n" +
+  "    let _e202 = local_2;\n" +
+  "    ry2_ = _e202;\n" +
+  "    let _e204 = (*p)[1u];\n" +
+  "    if (_e204 > 0f) {\n" +
+  "        let _e207 = rx2_[1u];\n" +
+  "        local_3 = _e207;\n" +
   "    } else {\n" +
-  "        let _e210 = rx2_[0u];\n" +
-  "        local_3 = _e210;\n" +
+  "        let _e209 = rx2_[0u];\n" +
+  "        local_3 = _e209;\n" +
   "    }\n" +
-  "    let _e211 = local_3;\n" +
-  "    rxc = _e211;\n" +
-  "    let _e213 = (*p)[1u];\n" +
-  "    if (_e213 > 0f) {\n" +
-  "        let _e216 = ry2_[1u];\n" +
-  "        local_4 = _e216;\n" +
+  "    let _e210 = local_3;\n" +
+  "    rxc = _e210;\n" +
+  "    let _e212 = (*p)[1u];\n" +
+  "    if (_e212 > 0f) {\n" +
+  "        let _e215 = ry2_[1u];\n" +
+  "        local_4 = _e215;\n" +
   "    } else {\n" +
-  "        let _e218 = ry2_[0u];\n" +
-  "        local_4 = _e218;\n" +
+  "        let _e217 = ry2_[0u];\n" +
+  "        local_4 = _e217;\n" +
   "    }\n" +
-  "    let _e219 = local_4;\n" +
-  "    ryc = _e219;\n" +
-  "    let _e220 = rxc;\n" +
-  "    let _e221 = ryc;\n" +
-  "    let _e223 = (*b_1);\n" +
-  "    r_1 = min(vec2<f32>(_e220, _e221), _e223);\n" +
-  "    let _e225 = (*b_1);\n" +
-  "    let _e226 = r_1;\n" +
-  "    c_1 = (_e225 - _e226);\n" +
-  "    let _e228 = (*p);\n" +
-  "    ap = abs(_e228);\n" +
-  "    let _e230 = ap;\n" +
-  "    let _e231 = c_1;\n" +
-  "    q = (_e230 - _e231);\n" +
-  "    let _e234 = q[0u];\n" +
-  "    let _e235 = (_e234 <= 0f);\n" +
-  "    phi_369_ = _e235;\n" +
-  "    if _e235 {\n" +
-  "        let _e237 = q[1u];\n" +
-  "        phi_369_ = (_e237 <= 0f);\n" +
+  "    let _e218 = local_4;\n" +
+  "    ryc = _e218;\n" +
+  "    let _e219 = rxc;\n" +
+  "    let _e220 = ryc;\n" +
+  "    let _e222 = (*b_1);\n" +
+  "    r_1 = min(vec2<f32>(_e219, _e220), _e222);\n" +
+  "    let _e224 = (*b_1);\n" +
+  "    let _e225 = r_1;\n" +
+  "    c_1 = (_e224 - _e225);\n" +
+  "    let _e227 = (*p);\n" +
+  "    ap = abs(_e227);\n" +
+  "    let _e229 = ap;\n" +
+  "    let _e230 = c_1;\n" +
+  "    q = (_e229 - _e230);\n" +
+  "    let _e233 = q[0u];\n" +
+  "    let _e234 = (_e233 <= 0f);\n" +
+  "    phi_369_ = _e234;\n" +
+  "    if _e234 {\n" +
+  "        let _e236 = q[1u];\n" +
+  "        phi_369_ = (_e236 <= 0f);\n" +
   "    }\n" +
-  "    let _e240 = phi_369_;\n" +
-  "    if _e240 {\n" +
-  "        let _e242 = ap[0u];\n" +
-  "        let _e244 = (*b_1)[0u];\n" +
-  "        let _e247 = ap[1u];\n" +
-  "        let _e249 = (*b_1)[1u];\n" +
-  "        return max((_e242 - _e244), (_e247 - _e249));\n" +
+  "    let _e239 = phi_369_;\n" +
+  "    if _e239 {\n" +
+  "        let _e241 = ap[0u];\n" +
+  "        let _e243 = (*b_1)[0u];\n" +
+  "        let _e246 = ap[1u];\n" +
+  "        let _e248 = (*b_1)[1u];\n" +
+  "        return max((_e241 - _e243), (_e246 - _e248));\n" +
   "    }\n" +
-  "    let _e253 = q[0u];\n" +
-  "    if (_e253 <= 0f) {\n" +
-  "        let _e256 = ap[1u];\n" +
-  "        let _e258 = (*b_1)[1u];\n" +
-  "        return (_e256 - _e258);\n" +
+  "    let _e252 = q[0u];\n" +
+  "    if (_e252 <= 0f) {\n" +
+  "        let _e255 = ap[1u];\n" +
+  "        let _e257 = (*b_1)[1u];\n" +
+  "        return (_e255 - _e257);\n" +
   "    }\n" +
-  "    let _e261 = q[1u];\n" +
-  "    if (_e261 <= 0f) {\n" +
-  "        let _e264 = ap[0u];\n" +
-  "        let _e266 = (*b_1)[0u];\n" +
-  "        return (_e264 - _e266);\n" +
+  "    let _e260 = q[1u];\n" +
+  "    if (_e260 <= 0f) {\n" +
+  "        let _e263 = ap[0u];\n" +
+  "        let _e265 = (*b_1)[0u];\n" +
+  "        return (_e263 - _e265);\n" +
   "    }\n" +
-  "    let _e268 = r_1;\n" +
-  "    rr = max(_e268, vec2<f32>(0.0001f, 0.0001f));\n" +
-  "    let _e270 = q;\n" +
-  "    let _e271 = rr;\n" +
-  "    f = length((_e270 / _e271));\n" +
-  "    let _e274 = q;\n" +
+  "    let _e267 = r_1;\n" +
+  "    rr = max(_e267, vec2<f32>(0.0001f, 0.0001f));\n" +
+  "    let _e269 = q;\n" +
+  "    let _e270 = rr;\n" +
+  "    f = length((_e269 / _e270));\n" +
+  "    let _e273 = q;\n" +
+  "    let _e274 = rr;\n" +
   "    let _e275 = rr;\n" +
-  "    let _e276 = rr;\n" +
-  "    g_1 = length((_e274 / (_e275 * _e276)));\n" +
-  "    let _e280 = f;\n" +
-  "    let _e282 = f;\n" +
-  "    let _e284 = g_1;\n" +
-  "    return (((_e280 - 1f) * _e282) / max(_e284, 0.000001f));\n" +
+  "    g_1 = length((_e273 / (_e274 * _e275)));\n" +
+  "    let _e279 = f;\n" +
+  "    let _e281 = f;\n" +
+  "    let _e283 = g_1;\n" +
+  "    return (((_e279 - 1f) * _e281) / max(_e283, 0.000001f));\n" +
   "}\n" +
   "fn w_lum_u0028_vf3_u003b(c_2: ptr<function, vec3<f32>>) -> f32 {\n" +
-  "    let _e159 = (*c_2)[0u];\n" +
-  "    let _e162 = (*c_2)[1u];\n" +
-  "    let _e166 = (*c_2)[2u];\n" +
-  "    return (((0.3f * _e159) + (0.59f * _e162)) + (0.11f * _e166));\n" +
+  "    let _e158 = (*c_2)[0u];\n" +
+  "    let _e161 = (*c_2)[1u];\n" +
+  "    let _e165 = (*c_2)[2u];\n" +
+  "    return (((0.3f * _e158) + (0.59f * _e161)) + (0.11f * _e165));\n" +
   "}\n" +
   "fn w_clip_u0028_vf3_u003b(c_3: ptr<function, vec3<f32>>) -> vec3<f32> {\n" +
   "    var l: f32;\n" +
   "    var param: vec3<f32>;\n" +
   "    var n: f32;\n" +
   "    var x: f32;\n" +
-  "    let _e162 = (*c_3);\n" +
-  "    param = _e162;\n" +
-  "    let _e163 = w_lum_u0028_vf3_u003b((&param));\n" +
-  "    l = _e163;\n" +
-  "    let _e165 = (*c_3)[0u];\n" +
-  "    let _e167 = (*c_3)[1u];\n" +
-  "    let _e169 = (*c_3)[2u];\n" +
-  "    n = min(_e165, min(_e167, _e169));\n" +
-  "    let _e173 = (*c_3)[0u];\n" +
-  "    let _e175 = (*c_3)[1u];\n" +
-  "    let _e177 = (*c_3)[2u];\n" +
-  "    x = max(_e173, max(_e175, _e177));\n" +
-  "    let _e180 = n;\n" +
-  "    if (_e180 < 0f) {\n" +
-  "        let _e182 = l;\n" +
-  "        let _e183 = (*c_3);\n" +
-  "        let _e184 = l;\n" +
-  "        let _e187 = l;\n" +
-  "        let _e189 = l;\n" +
-  "        let _e190 = n;\n" +
-  "        return (vec3(_e182) + (((_e183 - vec3(_e184)) * _e187) / vec3(max((_e189 - _e190), 0.000001f))));\n" +
+  "    let _e161 = (*c_3);\n" +
+  "    param = _e161;\n" +
+  "    let _e162 = w_lum_u0028_vf3_u003b((&param));\n" +
+  "    l = _e162;\n" +
+  "    let _e164 = (*c_3)[0u];\n" +
+  "    let _e166 = (*c_3)[1u];\n" +
+  "    let _e168 = (*c_3)[2u];\n" +
+  "    n = min(_e164, min(_e166, _e168));\n" +
+  "    let _e172 = (*c_3)[0u];\n" +
+  "    let _e174 = (*c_3)[1u];\n" +
+  "    let _e176 = (*c_3)[2u];\n" +
+  "    x = max(_e172, max(_e174, _e176));\n" +
+  "    let _e179 = n;\n" +
+  "    if (_e179 < 0f) {\n" +
+  "        let _e181 = l;\n" +
+  "        let _e182 = (*c_3);\n" +
+  "        let _e183 = l;\n" +
+  "        let _e186 = l;\n" +
+  "        let _e188 = l;\n" +
+  "        let _e189 = n;\n" +
+  "        return (vec3(_e181) + (((_e182 - vec3(_e183)) * _e186) / vec3(max((_e188 - _e189), 0.000001f))));\n" +
   "    }\n" +
-  "    let _e197 = x;\n" +
-  "    if (_e197 > 1f) {\n" +
-  "        let _e199 = l;\n" +
-  "        let _e200 = (*c_3);\n" +
-  "        let _e201 = l;\n" +
-  "        let _e204 = l;\n" +
-  "        let _e207 = x;\n" +
-  "        let _e208 = l;\n" +
-  "        return (vec3(_e199) + (((_e200 - vec3(_e201)) * (1f - _e204)) / vec3(max((_e207 - _e208), 0.000001f))));\n" +
+  "    let _e196 = x;\n" +
+  "    if (_e196 > 1f) {\n" +
+  "        let _e198 = l;\n" +
+  "        let _e199 = (*c_3);\n" +
+  "        let _e200 = l;\n" +
+  "        let _e203 = l;\n" +
+  "        let _e206 = x;\n" +
+  "        let _e207 = l;\n" +
+  "        return (vec3(_e198) + (((_e199 - vec3(_e200)) * (1f - _e203)) / vec3(max((_e206 - _e207), 0.000001f))));\n" +
   "    }\n" +
-  "    let _e215 = (*c_3);\n" +
-  "    return _e215;\n" +
+  "    let _e214 = (*c_3);\n" +
+  "    return _e214;\n" +
   "}\n" +
   "fn w_set_lum_u0028_vf3_u003b_f1_u003b(c_4: ptr<function, vec3<f32>>, l_1: ptr<function, f32>) -> vec3<f32> {\n" +
   "    var param_1: vec3<f32>;\n" +
   "    var param_2: vec3<f32>;\n" +
-  "    let _e161 = (*c_4);\n" +
-  "    let _e162 = (*l_1);\n" +
-  "    let _e163 = (*c_4);\n" +
-  "    param_1 = _e163;\n" +
-  "    let _e164 = w_lum_u0028_vf3_u003b((&param_1));\n" +
-  "    param_2 = (_e161 + vec3((_e162 - _e164)));\n" +
-  "    let _e168 = w_clip_u0028_vf3_u003b((&param_2));\n" +
-  "    return _e168;\n" +
+  "    let _e160 = (*c_4);\n" +
+  "    let _e161 = (*l_1);\n" +
+  "    let _e162 = (*c_4);\n" +
+  "    param_1 = _e162;\n" +
+  "    let _e163 = w_lum_u0028_vf3_u003b((&param_1));\n" +
+  "    param_2 = (_e160 + vec3((_e161 - _e163)));\n" +
+  "    let _e167 = w_clip_u0028_vf3_u003b((&param_2));\n" +
+  "    return _e167;\n" +
   "}\n" +
   "fn w_set_sat_u0028_vf3_u003b_f1_u003b(c_5: ptr<function, vec3<f32>>, s: ptr<function, f32>) -> vec3<f32> {\n" +
   "    var mn: f32;\n" +
@@ -3336,154 +3331,154 @@ pub let wgsl_prim2d_frag : String =
   "    var local_5: f32;\n" +
   "    var local_6: f32;\n" +
   "    var local_7: f32;\n" +
-  "    let _e169 = (*c_5)[0u];\n" +
-  "    let _e171 = (*c_5)[1u];\n" +
-  "    let _e173 = (*c_5)[2u];\n" +
-  "    mn = min(_e169, min(_e171, _e173));\n" +
-  "    let _e177 = (*c_5)[0u];\n" +
-  "    let _e179 = (*c_5)[1u];\n" +
-  "    let _e181 = (*c_5)[2u];\n" +
-  "    mx = max(_e177, max(_e179, _e181));\n" +
-  "    let _e185 = (*c_5)[0u];\n" +
-  "    let _e187 = (*c_5)[1u];\n" +
-  "    let _e190 = (*c_5)[2u];\n" +
-  "    let _e192 = mn;\n" +
-  "    let _e194 = mx;\n" +
-  "    mid = ((((_e185 + _e187) + _e190) - _e192) - _e194);\n" +
-  "    let _e196 = mx;\n" +
-  "    let _e197 = mn;\n" +
-  "    if (_e196 <= _e197) {\n" +
+  "    let _e168 = (*c_5)[0u];\n" +
+  "    let _e170 = (*c_5)[1u];\n" +
+  "    let _e172 = (*c_5)[2u];\n" +
+  "    mn = min(_e168, min(_e170, _e172));\n" +
+  "    let _e176 = (*c_5)[0u];\n" +
+  "    let _e178 = (*c_5)[1u];\n" +
+  "    let _e180 = (*c_5)[2u];\n" +
+  "    mx = max(_e176, max(_e178, _e180));\n" +
+  "    let _e184 = (*c_5)[0u];\n" +
+  "    let _e186 = (*c_5)[1u];\n" +
+  "    let _e189 = (*c_5)[2u];\n" +
+  "    let _e191 = mn;\n" +
+  "    let _e193 = mx;\n" +
+  "    mid = ((((_e184 + _e186) + _e189) - _e191) - _e193);\n" +
+  "    let _e195 = mx;\n" +
+  "    let _e196 = mn;\n" +
+  "    if (_e195 <= _e196) {\n" +
   "        return vec3<f32>(0f, 0f, 0f);\n" +
   "    }\n" +
-  "    let _e199 = mid;\n" +
-  "    let _e200 = mn;\n" +
-  "    let _e202 = (*s);\n" +
-  "    let _e204 = mx;\n" +
-  "    let _e205 = mn;\n" +
-  "    mid2_ = (((_e199 - _e200) * _e202) / (_e204 - _e205));\n" +
-  "    let _e208 = (*s);\n" +
-  "    mx2_ = _e208;\n" +
+  "    let _e198 = mid;\n" +
+  "    let _e199 = mn;\n" +
+  "    let _e201 = (*s);\n" +
+  "    let _e203 = mx;\n" +
+  "    let _e204 = mn;\n" +
+  "    mid2_ = (((_e198 - _e199) * _e201) / (_e203 - _e204));\n" +
+  "    let _e207 = (*s);\n" +
+  "    mx2_ = _e207;\n" +
   "    mn2_ = 0f;\n" +
-  "    let _e210 = (*c_5)[0u];\n" +
-  "    let _e211 = mx;\n" +
-  "    if (_e210 == _e211) {\n" +
-  "        let _e213 = mx2_;\n" +
-  "        local_5 = _e213;\n" +
+  "    let _e209 = (*c_5)[0u];\n" +
+  "    let _e210 = mx;\n" +
+  "    if (_e209 == _e210) {\n" +
+  "        let _e212 = mx2_;\n" +
+  "        local_5 = _e212;\n" +
   "    } else {\n" +
-  "        let _e215 = (*c_5)[0u];\n" +
-  "        let _e216 = mn;\n" +
-  "        let _e218 = mn2_;\n" +
-  "        let _e219 = mid2_;\n" +
-  "        local_5 = select(_e219, _e218, (_e215 == _e216));\n" +
+  "        let _e214 = (*c_5)[0u];\n" +
+  "        let _e215 = mn;\n" +
+  "        let _e217 = mn2_;\n" +
+  "        let _e218 = mid2_;\n" +
+  "        local_5 = select(_e218, _e217, (_e214 == _e215));\n" +
   "    }\n" +
-  "    let _e221 = local_5;\n" +
-  "    let _e223 = (*c_5)[1u];\n" +
-  "    let _e224 = mx;\n" +
-  "    if (_e223 == _e224) {\n" +
-  "        let _e226 = mx2_;\n" +
-  "        local_6 = _e226;\n" +
+  "    let _e220 = local_5;\n" +
+  "    let _e222 = (*c_5)[1u];\n" +
+  "    let _e223 = mx;\n" +
+  "    if (_e222 == _e223) {\n" +
+  "        let _e225 = mx2_;\n" +
+  "        local_6 = _e225;\n" +
   "    } else {\n" +
-  "        let _e228 = (*c_5)[1u];\n" +
-  "        let _e229 = mn;\n" +
-  "        let _e231 = mn2_;\n" +
-  "        let _e232 = mid2_;\n" +
-  "        local_6 = select(_e232, _e231, (_e228 == _e229));\n" +
+  "        let _e227 = (*c_5)[1u];\n" +
+  "        let _e228 = mn;\n" +
+  "        let _e230 = mn2_;\n" +
+  "        let _e231 = mid2_;\n" +
+  "        local_6 = select(_e231, _e230, (_e227 == _e228));\n" +
   "    }\n" +
-  "    let _e234 = local_6;\n" +
-  "    let _e236 = (*c_5)[2u];\n" +
-  "    let _e237 = mx;\n" +
-  "    if (_e236 == _e237) {\n" +
-  "        let _e239 = mx2_;\n" +
-  "        local_7 = _e239;\n" +
+  "    let _e233 = local_6;\n" +
+  "    let _e235 = (*c_5)[2u];\n" +
+  "    let _e236 = mx;\n" +
+  "    if (_e235 == _e236) {\n" +
+  "        let _e238 = mx2_;\n" +
+  "        local_7 = _e238;\n" +
   "    } else {\n" +
-  "        let _e241 = (*c_5)[2u];\n" +
-  "        let _e242 = mn;\n" +
-  "        let _e244 = mn2_;\n" +
-  "        let _e245 = mid2_;\n" +
-  "        local_7 = select(_e245, _e244, (_e241 == _e242));\n" +
+  "        let _e240 = (*c_5)[2u];\n" +
+  "        let _e241 = mn;\n" +
+  "        let _e243 = mn2_;\n" +
+  "        let _e244 = mid2_;\n" +
+  "        local_7 = select(_e244, _e243, (_e240 == _e241));\n" +
   "    }\n" +
-  "    let _e247 = local_7;\n" +
-  "    return vec3<f32>(_e221, _e234, _e247);\n" +
+  "    let _e246 = local_7;\n" +
+  "    return vec3<f32>(_e220, _e233, _e246);\n" +
   "}\n" +
   "fn w_sat_u0028_vf3_u003b(c_6: ptr<function, vec3<f32>>) -> f32 {\n" +
-  "    let _e159 = (*c_6)[0u];\n" +
-  "    let _e161 = (*c_6)[1u];\n" +
-  "    let _e163 = (*c_6)[2u];\n" +
-  "    let _e167 = (*c_6)[0u];\n" +
-  "    let _e169 = (*c_6)[1u];\n" +
-  "    let _e171 = (*c_6)[2u];\n" +
-  "    return (max(_e159, max(_e161, _e163)) - min(_e167, min(_e169, _e171)));\n" +
+  "    let _e158 = (*c_6)[0u];\n" +
+  "    let _e160 = (*c_6)[1u];\n" +
+  "    let _e162 = (*c_6)[2u];\n" +
+  "    let _e166 = (*c_6)[0u];\n" +
+  "    let _e168 = (*c_6)[1u];\n" +
+  "    let _e170 = (*c_6)[2u];\n" +
+  "    return (max(_e158, max(_e160, _e162)) - min(_e166, min(_e168, _e170)));\n" +
   "}\n" +
   "fn b_soft_d_u0028_f1_u003b(cb: ptr<function, f32>) -> f32 {\n" +
   "    var local_8: f32;\n" +
-  "    let _e159 = (*cb);\n" +
-  "    if (_e159 <= 0.25f) {\n" +
-  "        let _e161 = (*cb);\n" +
-  "        let _e164 = (*cb);\n" +
-  "        let _e167 = (*cb);\n" +
-  "        local_8 = (((((16f * _e161) - 12f) * _e164) + 4f) * _e167);\n" +
+  "    let _e158 = (*cb);\n" +
+  "    if (_e158 <= 0.25f) {\n" +
+  "        let _e160 = (*cb);\n" +
+  "        let _e163 = (*cb);\n" +
+  "        let _e166 = (*cb);\n" +
+  "        local_8 = (((((16f * _e160) - 12f) * _e163) + 4f) * _e166);\n" +
   "    } else {\n" +
-  "        let _e169 = (*cb);\n" +
-  "        local_8 = sqrt(_e169);\n" +
+  "        let _e168 = (*cb);\n" +
+  "        local_8 = sqrt(_e168);\n" +
   "    }\n" +
-  "    let _e171 = local_8;\n" +
-  "    return _e171;\n" +
+  "    let _e170 = local_8;\n" +
+  "    return _e170;\n" +
   "}\n" +
   "fn b_soft_u0028_f1_u003b_f1_u003b(cb_1: ptr<function, f32>, cs: ptr<function, f32>) -> f32 {\n" +
   "    var param_3: f32;\n" +
-  "    let _e160 = (*cs);\n" +
-  "    if (_e160 <= 0.5f) {\n" +
-  "        let _e162 = (*cb_1);\n" +
-  "        let _e163 = (*cs);\n" +
-  "        let _e166 = (*cb_1);\n" +
-  "        let _e168 = (*cb_1);\n" +
-  "        return (_e162 - (((1f - (2f * _e163)) * _e166) * (1f - _e168)));\n" +
+  "    let _e159 = (*cs);\n" +
+  "    if (_e159 <= 0.5f) {\n" +
+  "        let _e161 = (*cb_1);\n" +
+  "        let _e162 = (*cs);\n" +
+  "        let _e165 = (*cb_1);\n" +
+  "        let _e167 = (*cb_1);\n" +
+  "        return (_e161 - (((1f - (2f * _e162)) * _e165) * (1f - _e167)));\n" +
   "    }\n" +
-  "    let _e172 = (*cb_1);\n" +
-  "    let _e173 = (*cs);\n" +
-  "    let _e176 = (*cb_1);\n" +
-  "    param_3 = _e176;\n" +
-  "    let _e177 = b_soft_d_u0028_f1_u003b((&param_3));\n" +
-  "    let _e178 = (*cb_1);\n" +
-  "    return (_e172 + (((2f * _e173) - 1f) * (_e177 - _e178)));\n" +
+  "    let _e171 = (*cb_1);\n" +
+  "    let _e172 = (*cs);\n" +
+  "    let _e175 = (*cb_1);\n" +
+  "    param_3 = _e175;\n" +
+  "    let _e176 = b_soft_d_u0028_f1_u003b((&param_3));\n" +
+  "    let _e177 = (*cb_1);\n" +
+  "    return (_e171 + (((2f * _e172) - 1f) * (_e176 - _e177)));\n" +
   "}\n" +
   "fn b_burn_u0028_f1_u003b_f1_u003b(cb_2: ptr<function, f32>, cs_1: ptr<function, f32>) -> f32 {\n" +
-  "    let _e159 = (*cb_2);\n" +
-  "    if (_e159 >= 1f) {\n" +
+  "    let _e158 = (*cb_2);\n" +
+  "    if (_e158 >= 1f) {\n" +
   "        return 1f;\n" +
   "    }\n" +
-  "    let _e161 = (*cs_1);\n" +
-  "    if (_e161 <= 0f) {\n" +
+  "    let _e160 = (*cs_1);\n" +
+  "    if (_e160 <= 0f) {\n" +
   "        return 0f;\n" +
   "    }\n" +
-  "    let _e163 = (*cb_2);\n" +
-  "    let _e165 = (*cs_1);\n" +
-  "    return (1f - min(1f, ((1f - _e163) / _e165)));\n" +
+  "    let _e162 = (*cb_2);\n" +
+  "    let _e164 = (*cs_1);\n" +
+  "    return (1f - min(1f, ((1f - _e162) / _e164)));\n" +
   "}\n" +
   "fn b_dodge_u0028_f1_u003b_f1_u003b(cb_3: ptr<function, f32>, cs_2: ptr<function, f32>) -> f32 {\n" +
-  "    let _e159 = (*cb_3);\n" +
-  "    if (_e159 <= 0f) {\n" +
+  "    let _e158 = (*cb_3);\n" +
+  "    if (_e158 <= 0f) {\n" +
   "        return 0f;\n" +
   "    }\n" +
-  "    let _e161 = (*cs_2);\n" +
-  "    if (_e161 >= 1f) {\n" +
+  "    let _e160 = (*cs_2);\n" +
+  "    if (_e160 >= 1f) {\n" +
   "        return 1f;\n" +
   "    }\n" +
-  "    let _e163 = (*cb_3);\n" +
-  "    let _e164 = (*cs_2);\n" +
-  "    return min(1f, (_e163 / (1f - _e164)));\n" +
+  "    let _e162 = (*cb_3);\n" +
+  "    let _e163 = (*cs_2);\n" +
+  "    return min(1f, (_e162 / (1f - _e163)));\n" +
   "}\n" +
   "fn b_scr_u0028_f1_u003b_f1_u003b(cb_4: ptr<function, f32>, cs_3: ptr<function, f32>) -> f32 {\n" +
-  "    let _e159 = (*cs_3);\n" +
-  "    let _e160 = (*cb_4);\n" +
-  "    let _e162 = (*cs_3);\n" +
-  "    let _e163 = (*cb_4);\n" +
-  "    return ((_e159 + _e160) - (_e162 * _e163));\n" +
+  "    let _e158 = (*cs_3);\n" +
+  "    let _e159 = (*cb_4);\n" +
+  "    let _e161 = (*cs_3);\n" +
+  "    let _e162 = (*cb_4);\n" +
+  "    return ((_e158 + _e159) - (_e161 * _e162));\n" +
   "}\n" +
   "fn b_mul_u0028_f1_u003b_f1_u003b(cb_5: ptr<function, f32>, cs_4: ptr<function, f32>) -> f32 {\n" +
-  "    let _e159 = (*cs_4);\n" +
-  "    let _e160 = (*cb_5);\n" +
-  "    return (_e159 * _e160);\n" +
+  "    let _e158 = (*cs_4);\n" +
+  "    let _e159 = (*cb_5);\n" +
+  "    return (_e158 * _e159);\n" +
   "}\n" +
   "fn b_hard_u0028_f1_u003b_f1_u003b(cb_6: ptr<function, f32>, cs_5: ptr<function, f32>) -> f32 {\n" +
   "    var local_9: f32;\n" +
@@ -3491,24 +3486,24 @@ pub let wgsl_prim2d_frag : String =
   "    var param_5: f32;\n" +
   "    var param_6: f32;\n" +
   "    var param_7: f32;\n" +
-  "    let _e164 = (*cs_5);\n" +
-  "    if (_e164 <= 0.5f) {\n" +
-  "        let _e166 = (*cs_5);\n" +
-  "        let _e168 = (*cb_6);\n" +
-  "        param_4 = _e168;\n" +
-  "        param_5 = (_e166 * 2f);\n" +
-  "        let _e169 = b_mul_u0028_f1_u003b_f1_u003b((&param_4), (&param_5));\n" +
-  "        local_9 = _e169;\n" +
+  "    let _e163 = (*cs_5);\n" +
+  "    if (_e163 <= 0.5f) {\n" +
+  "        let _e165 = (*cs_5);\n" +
+  "        let _e167 = (*cb_6);\n" +
+  "        param_4 = _e167;\n" +
+  "        param_5 = (_e165 * 2f);\n" +
+  "        let _e168 = b_mul_u0028_f1_u003b_f1_u003b((&param_4), (&param_5));\n" +
+  "        local_9 = _e168;\n" +
   "    } else {\n" +
-  "        let _e170 = (*cs_5);\n" +
-  "        let _e173 = (*cb_6);\n" +
-  "        param_6 = _e173;\n" +
-  "        param_7 = ((_e170 * 2f) - 1f);\n" +
-  "        let _e174 = b_scr_u0028_f1_u003b_f1_u003b((&param_6), (&param_7));\n" +
-  "        local_9 = _e174;\n" +
+  "        let _e169 = (*cs_5);\n" +
+  "        let _e172 = (*cb_6);\n" +
+  "        param_6 = _e172;\n" +
+  "        param_7 = ((_e169 * 2f) - 1f);\n" +
+  "        let _e173 = b_scr_u0028_f1_u003b_f1_u003b((&param_6), (&param_7));\n" +
+  "        local_9 = _e173;\n" +
   "    }\n" +
-  "    let _e175 = local_9;\n" +
-  "    return _e175;\n" +
+  "    let _e174 = local_9;\n" +
+  "    return _e174;\n" +
   "}\n" +
   "fn blend_color_u0028_i1_u003b_vf3_u003b_vf3_u003b(mode: ptr<function, i32>, cb_7: ptr<function, vec3<f32>>, cs_6: ptr<function, vec3<f32>>) -> vec3<f32> {\n" +
   "    var param_8: f32;\n" +
@@ -3559,205 +3554,205 @@ pub let wgsl_prim2d_frag : String =
   "    var param_53: vec3<f32>;\n" +
   "    var param_54: vec3<f32>;\n" +
   "    var param_55: f32;\n" +
-  "    let _e208 = (*mode);\n" +
-  "    if (_e208 == 12i) {\n" +
-  "        let _e210 = (*cs_6);\n" +
-  "        let _e211 = (*cb_7);\n" +
-  "        return (_e210 * _e211);\n" +
+  "    let _e207 = (*mode);\n" +
+  "    if (_e207 == 12i) {\n" +
+  "        let _e209 = (*cs_6);\n" +
+  "        let _e210 = (*cb_7);\n" +
+  "        return (_e209 * _e210);\n" +
   "    }\n" +
-  "    let _e213 = (*mode);\n" +
-  "    if (_e213 == 13i) {\n" +
-  "        let _e215 = (*cs_6);\n" +
-  "        let _e216 = (*cb_7);\n" +
-  "        let _e218 = (*cs_6);\n" +
-  "        let _e219 = (*cb_7);\n" +
-  "        return ((_e215 + _e216) - (_e218 * _e219));\n" +
+  "    let _e212 = (*mode);\n" +
+  "    if (_e212 == 13i) {\n" +
+  "        let _e214 = (*cs_6);\n" +
+  "        let _e215 = (*cb_7);\n" +
+  "        let _e217 = (*cs_6);\n" +
+  "        let _e218 = (*cb_7);\n" +
+  "        return ((_e214 + _e215) - (_e217 * _e218));\n" +
   "    }\n" +
-  "    let _e222 = (*mode);\n" +
-  "    if (_e222 == 14i) {\n" +
-  "        let _e224 = (*cs_6);\n" +
-  "        let _e225 = (*cb_7);\n" +
-  "        return min(_e224, _e225);\n" +
+  "    let _e221 = (*mode);\n" +
+  "    if (_e221 == 14i) {\n" +
+  "        let _e223 = (*cs_6);\n" +
+  "        let _e224 = (*cb_7);\n" +
+  "        return min(_e223, _e224);\n" +
   "    }\n" +
-  "    let _e227 = (*mode);\n" +
-  "    if (_e227 == 15i) {\n" +
-  "        let _e229 = (*cs_6);\n" +
-  "        let _e230 = (*cb_7);\n" +
-  "        return max(_e229, _e230);\n" +
+  "    let _e226 = (*mode);\n" +
+  "    if (_e226 == 15i) {\n" +
+  "        let _e228 = (*cs_6);\n" +
+  "        let _e229 = (*cb_7);\n" +
+  "        return max(_e228, _e229);\n" +
   "    }\n" +
-  "    let _e232 = (*mode);\n" +
-  "    if (_e232 == 17i) {\n" +
-  "        let _e235 = (*cs_6)[0u];\n" +
-  "        param_8 = _e235;\n" +
-  "        let _e237 = (*cb_7)[0u];\n" +
-  "        param_9 = _e237;\n" +
-  "        let _e238 = b_hard_u0028_f1_u003b_f1_u003b((&param_8), (&param_9));\n" +
-  "        let _e240 = (*cs_6)[1u];\n" +
-  "        param_10 = _e240;\n" +
-  "        let _e242 = (*cb_7)[1u];\n" +
-  "        param_11 = _e242;\n" +
-  "        let _e243 = b_hard_u0028_f1_u003b_f1_u003b((&param_10), (&param_11));\n" +
-  "        let _e245 = (*cs_6)[2u];\n" +
-  "        param_12 = _e245;\n" +
-  "        let _e247 = (*cb_7)[2u];\n" +
-  "        param_13 = _e247;\n" +
-  "        let _e248 = b_hard_u0028_f1_u003b_f1_u003b((&param_12), (&param_13));\n" +
-  "        return vec3<f32>(_e238, _e243, _e248);\n" +
+  "    let _e231 = (*mode);\n" +
+  "    if (_e231 == 17i) {\n" +
+  "        let _e234 = (*cs_6)[0u];\n" +
+  "        param_8 = _e234;\n" +
+  "        let _e236 = (*cb_7)[0u];\n" +
+  "        param_9 = _e236;\n" +
+  "        let _e237 = b_hard_u0028_f1_u003b_f1_u003b((&param_8), (&param_9));\n" +
+  "        let _e239 = (*cs_6)[1u];\n" +
+  "        param_10 = _e239;\n" +
+  "        let _e241 = (*cb_7)[1u];\n" +
+  "        param_11 = _e241;\n" +
+  "        let _e242 = b_hard_u0028_f1_u003b_f1_u003b((&param_10), (&param_11));\n" +
+  "        let _e244 = (*cs_6)[2u];\n" +
+  "        param_12 = _e244;\n" +
+  "        let _e246 = (*cb_7)[2u];\n" +
+  "        param_13 = _e246;\n" +
+  "        let _e247 = b_hard_u0028_f1_u003b_f1_u003b((&param_12), (&param_13));\n" +
+  "        return vec3<f32>(_e237, _e242, _e247);\n" +
   "    }\n" +
-  "    let _e250 = (*mode);\n" +
-  "    if (_e250 == 18i) {\n" +
-  "        let _e253 = (*cb_7)[0u];\n" +
-  "        param_14 = _e253;\n" +
-  "        let _e255 = (*cs_6)[0u];\n" +
-  "        param_15 = _e255;\n" +
-  "        let _e256 = b_dodge_u0028_f1_u003b_f1_u003b((&param_14), (&param_15));\n" +
-  "        let _e258 = (*cb_7)[1u];\n" +
-  "        param_16 = _e258;\n" +
-  "        let _e260 = (*cs_6)[1u];\n" +
-  "        param_17 = _e260;\n" +
-  "        let _e261 = b_dodge_u0028_f1_u003b_f1_u003b((&param_16), (&param_17));\n" +
-  "        let _e263 = (*cb_7)[2u];\n" +
-  "        param_18 = _e263;\n" +
-  "        let _e265 = (*cs_6)[2u];\n" +
-  "        param_19 = _e265;\n" +
-  "        let _e266 = b_dodge_u0028_f1_u003b_f1_u003b((&param_18), (&param_19));\n" +
-  "        return vec3<f32>(_e256, _e261, _e266);\n" +
+  "    let _e249 = (*mode);\n" +
+  "    if (_e249 == 18i) {\n" +
+  "        let _e252 = (*cb_7)[0u];\n" +
+  "        param_14 = _e252;\n" +
+  "        let _e254 = (*cs_6)[0u];\n" +
+  "        param_15 = _e254;\n" +
+  "        let _e255 = b_dodge_u0028_f1_u003b_f1_u003b((&param_14), (&param_15));\n" +
+  "        let _e257 = (*cb_7)[1u];\n" +
+  "        param_16 = _e257;\n" +
+  "        let _e259 = (*cs_6)[1u];\n" +
+  "        param_17 = _e259;\n" +
+  "        let _e260 = b_dodge_u0028_f1_u003b_f1_u003b((&param_16), (&param_17));\n" +
+  "        let _e262 = (*cb_7)[2u];\n" +
+  "        param_18 = _e262;\n" +
+  "        let _e264 = (*cs_6)[2u];\n" +
+  "        param_19 = _e264;\n" +
+  "        let _e265 = b_dodge_u0028_f1_u003b_f1_u003b((&param_18), (&param_19));\n" +
+  "        return vec3<f32>(_e255, _e260, _e265);\n" +
   "    }\n" +
-  "    let _e268 = (*mode);\n" +
-  "    if (_e268 == 19i) {\n" +
-  "        let _e271 = (*cb_7)[0u];\n" +
-  "        param_20 = _e271;\n" +
-  "        let _e273 = (*cs_6)[0u];\n" +
-  "        param_21 = _e273;\n" +
-  "        let _e274 = b_burn_u0028_f1_u003b_f1_u003b((&param_20), (&param_21));\n" +
-  "        let _e276 = (*cb_7)[1u];\n" +
-  "        param_22 = _e276;\n" +
-  "        let _e278 = (*cs_6)[1u];\n" +
-  "        param_23 = _e278;\n" +
-  "        let _e279 = b_burn_u0028_f1_u003b_f1_u003b((&param_22), (&param_23));\n" +
-  "        let _e281 = (*cb_7)[2u];\n" +
-  "        param_24 = _e281;\n" +
-  "        let _e283 = (*cs_6)[2u];\n" +
-  "        param_25 = _e283;\n" +
-  "        let _e284 = b_burn_u0028_f1_u003b_f1_u003b((&param_24), (&param_25));\n" +
-  "        return vec3<f32>(_e274, _e279, _e284);\n" +
+  "    let _e267 = (*mode);\n" +
+  "    if (_e267 == 19i) {\n" +
+  "        let _e270 = (*cb_7)[0u];\n" +
+  "        param_20 = _e270;\n" +
+  "        let _e272 = (*cs_6)[0u];\n" +
+  "        param_21 = _e272;\n" +
+  "        let _e273 = b_burn_u0028_f1_u003b_f1_u003b((&param_20), (&param_21));\n" +
+  "        let _e275 = (*cb_7)[1u];\n" +
+  "        param_22 = _e275;\n" +
+  "        let _e277 = (*cs_6)[1u];\n" +
+  "        param_23 = _e277;\n" +
+  "        let _e278 = b_burn_u0028_f1_u003b_f1_u003b((&param_22), (&param_23));\n" +
+  "        let _e280 = (*cb_7)[2u];\n" +
+  "        param_24 = _e280;\n" +
+  "        let _e282 = (*cs_6)[2u];\n" +
+  "        param_25 = _e282;\n" +
+  "        let _e283 = b_burn_u0028_f1_u003b_f1_u003b((&param_24), (&param_25));\n" +
+  "        return vec3<f32>(_e273, _e278, _e283);\n" +
   "    }\n" +
-  "    let _e286 = (*mode);\n" +
-  "    if (_e286 == 20i) {\n" +
-  "        let _e289 = (*cb_7)[0u];\n" +
-  "        param_26 = _e289;\n" +
-  "        let _e291 = (*cs_6)[0u];\n" +
-  "        param_27 = _e291;\n" +
-  "        let _e292 = b_hard_u0028_f1_u003b_f1_u003b((&param_26), (&param_27));\n" +
-  "        let _e294 = (*cb_7)[1u];\n" +
-  "        param_28 = _e294;\n" +
-  "        let _e296 = (*cs_6)[1u];\n" +
-  "        param_29 = _e296;\n" +
-  "        let _e297 = b_hard_u0028_f1_u003b_f1_u003b((&param_28), (&param_29));\n" +
-  "        let _e299 = (*cb_7)[2u];\n" +
-  "        param_30 = _e299;\n" +
-  "        let _e301 = (*cs_6)[2u];\n" +
-  "        param_31 = _e301;\n" +
-  "        let _e302 = b_hard_u0028_f1_u003b_f1_u003b((&param_30), (&param_31));\n" +
-  "        return vec3<f32>(_e292, _e297, _e302);\n" +
+  "    let _e285 = (*mode);\n" +
+  "    if (_e285 == 20i) {\n" +
+  "        let _e288 = (*cb_7)[0u];\n" +
+  "        param_26 = _e288;\n" +
+  "        let _e290 = (*cs_6)[0u];\n" +
+  "        param_27 = _e290;\n" +
+  "        let _e291 = b_hard_u0028_f1_u003b_f1_u003b((&param_26), (&param_27));\n" +
+  "        let _e293 = (*cb_7)[1u];\n" +
+  "        param_28 = _e293;\n" +
+  "        let _e295 = (*cs_6)[1u];\n" +
+  "        param_29 = _e295;\n" +
+  "        let _e296 = b_hard_u0028_f1_u003b_f1_u003b((&param_28), (&param_29));\n" +
+  "        let _e298 = (*cb_7)[2u];\n" +
+  "        param_30 = _e298;\n" +
+  "        let _e300 = (*cs_6)[2u];\n" +
+  "        param_31 = _e300;\n" +
+  "        let _e301 = b_hard_u0028_f1_u003b_f1_u003b((&param_30), (&param_31));\n" +
+  "        return vec3<f32>(_e291, _e296, _e301);\n" +
   "    }\n" +
-  "    let _e304 = (*mode);\n" +
-  "    if (_e304 == 21i) {\n" +
-  "        let _e307 = (*cb_7)[0u];\n" +
-  "        param_32 = _e307;\n" +
-  "        let _e309 = (*cs_6)[0u];\n" +
-  "        param_33 = _e309;\n" +
-  "        let _e310 = b_soft_u0028_f1_u003b_f1_u003b((&param_32), (&param_33));\n" +
-  "        let _e312 = (*cb_7)[1u];\n" +
-  "        param_34 = _e312;\n" +
-  "        let _e314 = (*cs_6)[1u];\n" +
-  "        param_35 = _e314;\n" +
-  "        let _e315 = b_soft_u0028_f1_u003b_f1_u003b((&param_34), (&param_35));\n" +
-  "        let _e317 = (*cb_7)[2u];\n" +
-  "        param_36 = _e317;\n" +
-  "        let _e319 = (*cs_6)[2u];\n" +
-  "        param_37 = _e319;\n" +
-  "        let _e320 = b_soft_u0028_f1_u003b_f1_u003b((&param_36), (&param_37));\n" +
-  "        return vec3<f32>(_e310, _e315, _e320);\n" +
+  "    let _e303 = (*mode);\n" +
+  "    if (_e303 == 21i) {\n" +
+  "        let _e306 = (*cb_7)[0u];\n" +
+  "        param_32 = _e306;\n" +
+  "        let _e308 = (*cs_6)[0u];\n" +
+  "        param_33 = _e308;\n" +
+  "        let _e309 = b_soft_u0028_f1_u003b_f1_u003b((&param_32), (&param_33));\n" +
+  "        let _e311 = (*cb_7)[1u];\n" +
+  "        param_34 = _e311;\n" +
+  "        let _e313 = (*cs_6)[1u];\n" +
+  "        param_35 = _e313;\n" +
+  "        let _e314 = b_soft_u0028_f1_u003b_f1_u003b((&param_34), (&param_35));\n" +
+  "        let _e316 = (*cb_7)[2u];\n" +
+  "        param_36 = _e316;\n" +
+  "        let _e318 = (*cs_6)[2u];\n" +
+  "        param_37 = _e318;\n" +
+  "        let _e319 = b_soft_u0028_f1_u003b_f1_u003b((&param_36), (&param_37));\n" +
+  "        return vec3<f32>(_e309, _e314, _e319);\n" +
   "    }\n" +
-  "    let _e322 = (*mode);\n" +
-  "    if (_e322 == 22i) {\n" +
-  "        let _e324 = (*cb_7);\n" +
-  "        let _e325 = (*cs_6);\n" +
-  "        return abs((_e324 - _e325));\n" +
+  "    let _e321 = (*mode);\n" +
+  "    if (_e321 == 22i) {\n" +
+  "        let _e323 = (*cb_7);\n" +
+  "        let _e324 = (*cs_6);\n" +
+  "        return abs((_e323 - _e324));\n" +
   "    }\n" +
-  "    let _e328 = (*mode);\n" +
-  "    if (_e328 == 23i) {\n" +
-  "        let _e330 = (*cb_7);\n" +
-  "        let _e331 = (*cs_6);\n" +
-  "        let _e333 = (*cb_7);\n" +
-  "        let _e335 = (*cs_6);\n" +
-  "        return ((_e330 + _e331) - ((_e333 * 2f) * _e335));\n" +
+  "    let _e327 = (*mode);\n" +
+  "    if (_e327 == 23i) {\n" +
+  "        let _e329 = (*cb_7);\n" +
+  "        let _e330 = (*cs_6);\n" +
+  "        let _e332 = (*cb_7);\n" +
+  "        let _e334 = (*cs_6);\n" +
+  "        return ((_e329 + _e330) - ((_e332 * 2f) * _e334));\n" +
   "    }\n" +
-  "    let _e338 = (*mode);\n" +
-  "    if (_e338 == 24i) {\n" +
-  "        let _e340 = (*cb_7);\n" +
-  "        let _e341 = (*cs_6);\n" +
-  "        return (_e340 * _e341);\n" +
+  "    let _e337 = (*mode);\n" +
+  "    if (_e337 == 24i) {\n" +
+  "        let _e339 = (*cb_7);\n" +
+  "        let _e340 = (*cs_6);\n" +
+  "        return (_e339 * _e340);\n" +
   "    }\n" +
-  "    let _e343 = (*mode);\n" +
-  "    if (_e343 == 25i) {\n" +
-  "        let _e345 = (*cb_7);\n" +
-  "        param_38 = _e345;\n" +
-  "        let _e346 = w_sat_u0028_vf3_u003b((&param_38));\n" +
-  "        let _e347 = (*cs_6);\n" +
-  "        param_39 = _e347;\n" +
-  "        param_40 = _e346;\n" +
-  "        let _e348 = w_set_sat_u0028_vf3_u003b_f1_u003b((&param_39), (&param_40));\n" +
-  "        let _e349 = (*cb_7);\n" +
-  "        param_41 = _e349;\n" +
-  "        let _e350 = w_lum_u0028_vf3_u003b((&param_41));\n" +
-  "        param_42 = _e348;\n" +
-  "        param_43 = _e350;\n" +
-  "        let _e351 = w_set_lum_u0028_vf3_u003b_f1_u003b((&param_42), (&param_43));\n" +
-  "        return _e351;\n" +
+  "    let _e342 = (*mode);\n" +
+  "    if (_e342 == 25i) {\n" +
+  "        let _e344 = (*cb_7);\n" +
+  "        param_38 = _e344;\n" +
+  "        let _e345 = w_sat_u0028_vf3_u003b((&param_38));\n" +
+  "        let _e346 = (*cs_6);\n" +
+  "        param_39 = _e346;\n" +
+  "        param_40 = _e345;\n" +
+  "        let _e347 = w_set_sat_u0028_vf3_u003b_f1_u003b((&param_39), (&param_40));\n" +
+  "        let _e348 = (*cb_7);\n" +
+  "        param_41 = _e348;\n" +
+  "        let _e349 = w_lum_u0028_vf3_u003b((&param_41));\n" +
+  "        param_42 = _e347;\n" +
+  "        param_43 = _e349;\n" +
+  "        let _e350 = w_set_lum_u0028_vf3_u003b_f1_u003b((&param_42), (&param_43));\n" +
+  "        return _e350;\n" +
   "    }\n" +
-  "    let _e352 = (*mode);\n" +
-  "    if (_e352 == 26i) {\n" +
-  "        let _e354 = (*cs_6);\n" +
-  "        param_44 = _e354;\n" +
-  "        let _e355 = w_sat_u0028_vf3_u003b((&param_44));\n" +
-  "        let _e356 = (*cb_7);\n" +
-  "        param_45 = _e356;\n" +
-  "        param_46 = _e355;\n" +
-  "        let _e357 = w_set_sat_u0028_vf3_u003b_f1_u003b((&param_45), (&param_46));\n" +
-  "        let _e358 = (*cb_7);\n" +
-  "        param_47 = _e358;\n" +
-  "        let _e359 = w_lum_u0028_vf3_u003b((&param_47));\n" +
-  "        param_48 = _e357;\n" +
-  "        param_49 = _e359;\n" +
-  "        let _e360 = w_set_lum_u0028_vf3_u003b_f1_u003b((&param_48), (&param_49));\n" +
-  "        return _e360;\n" +
+  "    let _e351 = (*mode);\n" +
+  "    if (_e351 == 26i) {\n" +
+  "        let _e353 = (*cs_6);\n" +
+  "        param_44 = _e353;\n" +
+  "        let _e354 = w_sat_u0028_vf3_u003b((&param_44));\n" +
+  "        let _e355 = (*cb_7);\n" +
+  "        param_45 = _e355;\n" +
+  "        param_46 = _e354;\n" +
+  "        let _e356 = w_set_sat_u0028_vf3_u003b_f1_u003b((&param_45), (&param_46));\n" +
+  "        let _e357 = (*cb_7);\n" +
+  "        param_47 = _e357;\n" +
+  "        let _e358 = w_lum_u0028_vf3_u003b((&param_47));\n" +
+  "        param_48 = _e356;\n" +
+  "        param_49 = _e358;\n" +
+  "        let _e359 = w_set_lum_u0028_vf3_u003b_f1_u003b((&param_48), (&param_49));\n" +
+  "        return _e359;\n" +
   "    }\n" +
-  "    let _e361 = (*mode);\n" +
-  "    if (_e361 == 27i) {\n" +
-  "        let _e363 = (*cb_7);\n" +
-  "        param_50 = _e363;\n" +
-  "        let _e364 = w_lum_u0028_vf3_u003b((&param_50));\n" +
-  "        let _e365 = (*cs_6);\n" +
-  "        param_51 = _e365;\n" +
-  "        param_52 = _e364;\n" +
-  "        let _e366 = w_set_lum_u0028_vf3_u003b_f1_u003b((&param_51), (&param_52));\n" +
-  "        return _e366;\n" +
+  "    let _e360 = (*mode);\n" +
+  "    if (_e360 == 27i) {\n" +
+  "        let _e362 = (*cb_7);\n" +
+  "        param_50 = _e362;\n" +
+  "        let _e363 = w_lum_u0028_vf3_u003b((&param_50));\n" +
+  "        let _e364 = (*cs_6);\n" +
+  "        param_51 = _e364;\n" +
+  "        param_52 = _e363;\n" +
+  "        let _e365 = w_set_lum_u0028_vf3_u003b_f1_u003b((&param_51), (&param_52));\n" +
+  "        return _e365;\n" +
   "    }\n" +
-  "    let _e367 = (*mode);\n" +
-  "    if (_e367 == 28i) {\n" +
-  "        let _e369 = (*cs_6);\n" +
-  "        param_53 = _e369;\n" +
-  "        let _e370 = w_lum_u0028_vf3_u003b((&param_53));\n" +
-  "        let _e371 = (*cb_7);\n" +
-  "        param_54 = _e371;\n" +
-  "        param_55 = _e370;\n" +
-  "        let _e372 = w_set_lum_u0028_vf3_u003b_f1_u003b((&param_54), (&param_55));\n" +
-  "        return _e372;\n" +
+  "    let _e366 = (*mode);\n" +
+  "    if (_e366 == 28i) {\n" +
+  "        let _e368 = (*cs_6);\n" +
+  "        param_53 = _e368;\n" +
+  "        let _e369 = w_lum_u0028_vf3_u003b((&param_53));\n" +
+  "        let _e370 = (*cb_7);\n" +
+  "        param_54 = _e370;\n" +
+  "        param_55 = _e369;\n" +
+  "        let _e371 = w_set_lum_u0028_vf3_u003b_f1_u003b((&param_54), (&param_55));\n" +
+  "        return _e371;\n" +
   "    }\n" +
-  "    let _e373 = (*cs_6);\n" +
-  "    return _e373;\n" +
+  "    let _e372 = (*cs_6);\n" +
+  "    return _e372;\n" +
   "}\n" +
   "fn blend_premul_sh_u0028_i1_u003b_vf4_u003b_vf4_u003b(mode_1: ptr<function, i32>, src: ptr<function, vec4<f32>>, dst: ptr<function, vec4<f32>>) -> vec4<f32> {\n" +
   "    var sa: f32;\n" +
@@ -3772,303 +3767,303 @@ pub let wgsl_prim2d_frag : String =
   "    var param_58: vec3<f32>;\n" +
   "    var ao: f32;\n" +
   "    var co: vec3<f32>;\n" +
-  "    let _e173 = (*src)[3u];\n" +
-  "    sa = _e173;\n" +
-  "    let _e175 = (*dst)[3u];\n" +
-  "    da = _e175;\n" +
-  "    let _e176 = (*mode_1);\n" +
-  "    if (_e176 == 0i) {\n" +
-  "        let _e178 = (*src);\n" +
-  "        let _e180 = (*dst);\n" +
-  "        let _e182 = sa;\n" +
-  "        let _e185 = (_e178.xyz + (_e180.xyz * (1f - _e182)));\n" +
-  "        let _e186 = sa;\n" +
-  "        let _e187 = da;\n" +
-  "        let _e188 = sa;\n" +
-  "        return vec4<f32>(_e185.x, _e185.y, _e185.z, (_e186 + (_e187 * (1f - _e188))));\n" +
+  "    let _e172 = (*src)[3u];\n" +
+  "    sa = _e172;\n" +
+  "    let _e174 = (*dst)[3u];\n" +
+  "    da = _e174;\n" +
+  "    let _e175 = (*mode_1);\n" +
+  "    if (_e175 == 0i) {\n" +
+  "        let _e177 = (*src);\n" +
+  "        let _e179 = (*dst);\n" +
+  "        let _e181 = sa;\n" +
+  "        let _e184 = (_e177.xyz + (_e179.xyz * (1f - _e181)));\n" +
+  "        let _e185 = sa;\n" +
+  "        let _e186 = da;\n" +
+  "        let _e187 = sa;\n" +
+  "        return vec4<f32>(_e184.x, _e184.y, _e184.z, (_e185 + (_e186 * (1f - _e187))));\n" +
   "    }\n" +
-  "    let _e196 = (*mode_1);\n" +
-  "    if (_e196 == 1i) {\n" +
-  "        let _e198 = (*src);\n" +
-  "        let _e199 = _e198.xyz;\n" +
-  "        let _e200 = sa;\n" +
-  "        return vec4<f32>(_e199.x, _e199.y, _e199.z, _e200);\n" +
+  "    let _e195 = (*mode_1);\n" +
+  "    if (_e195 == 1i) {\n" +
+  "        let _e197 = (*src);\n" +
+  "        let _e198 = _e197.xyz;\n" +
+  "        let _e199 = sa;\n" +
+  "        return vec4<f32>(_e198.x, _e198.y, _e198.z, _e199);\n" +
   "    }\n" +
-  "    let _e205 = (*mode_1);\n" +
-  "    if (_e205 == 2i) {\n" +
-  "        let _e207 = (*dst);\n" +
-  "        let _e208 = _e207.xyz;\n" +
-  "        let _e209 = da;\n" +
-  "        return vec4<f32>(_e208.x, _e208.y, _e208.z, _e209);\n" +
+  "    let _e204 = (*mode_1);\n" +
+  "    if (_e204 == 2i) {\n" +
+  "        let _e206 = (*dst);\n" +
+  "        let _e207 = _e206.xyz;\n" +
+  "        let _e208 = da;\n" +
+  "        return vec4<f32>(_e207.x, _e207.y, _e207.z, _e208);\n" +
   "    }\n" +
-  "    let _e214 = (*mode_1);\n" +
-  "    if (_e214 == 3i) {\n" +
-  "        let _e216 = (*dst);\n" +
-  "        let _e218 = (*src);\n" +
-  "        let _e220 = da;\n" +
-  "        let _e223 = (_e216.xyz + (_e218.xyz * (1f - _e220)));\n" +
-  "        let _e224 = da;\n" +
-  "        let _e225 = sa;\n" +
-  "        let _e226 = da;\n" +
-  "        return vec4<f32>(_e223.x, _e223.y, _e223.z, (_e224 + (_e225 * (1f - _e226))));\n" +
+  "    let _e213 = (*mode_1);\n" +
+  "    if (_e213 == 3i) {\n" +
+  "        let _e215 = (*dst);\n" +
+  "        let _e217 = (*src);\n" +
+  "        let _e219 = da;\n" +
+  "        let _e222 = (_e215.xyz + (_e217.xyz * (1f - _e219)));\n" +
+  "        let _e223 = da;\n" +
+  "        let _e224 = sa;\n" +
+  "        let _e225 = da;\n" +
+  "        return vec4<f32>(_e222.x, _e222.y, _e222.z, (_e223 + (_e224 * (1f - _e225))));\n" +
   "    }\n" +
-  "    let _e234 = (*mode_1);\n" +
-  "    if (_e234 == 4i) {\n" +
-  "        let _e236 = (*src);\n" +
-  "        let _e238 = da;\n" +
-  "        let _e239 = (_e236.xyz * _e238);\n" +
-  "        let _e240 = sa;\n" +
-  "        let _e241 = da;\n" +
-  "        return vec4<f32>(_e239.x, _e239.y, _e239.z, (_e240 * _e241));\n" +
+  "    let _e233 = (*mode_1);\n" +
+  "    if (_e233 == 4i) {\n" +
+  "        let _e235 = (*src);\n" +
+  "        let _e237 = da;\n" +
+  "        let _e238 = (_e235.xyz * _e237);\n" +
+  "        let _e239 = sa;\n" +
+  "        let _e240 = da;\n" +
+  "        return vec4<f32>(_e238.x, _e238.y, _e238.z, (_e239 * _e240));\n" +
   "    }\n" +
-  "    let _e247 = (*mode_1);\n" +
-  "    if (_e247 == 5i) {\n" +
-  "        let _e249 = (*dst);\n" +
-  "        let _e251 = sa;\n" +
-  "        let _e252 = (_e249.xyz * _e251);\n" +
-  "        let _e253 = sa;\n" +
-  "        let _e254 = da;\n" +
-  "        return vec4<f32>(_e252.x, _e252.y, _e252.z, (_e253 * _e254));\n" +
+  "    let _e246 = (*mode_1);\n" +
+  "    if (_e246 == 5i) {\n" +
+  "        let _e248 = (*dst);\n" +
+  "        let _e250 = sa;\n" +
+  "        let _e251 = (_e248.xyz * _e250);\n" +
+  "        let _e252 = sa;\n" +
+  "        let _e253 = da;\n" +
+  "        return vec4<f32>(_e251.x, _e251.y, _e251.z, (_e252 * _e253));\n" +
   "    }\n" +
-  "    let _e260 = (*mode_1);\n" +
-  "    if (_e260 == 6i) {\n" +
-  "        let _e262 = (*src);\n" +
-  "        let _e264 = da;\n" +
-  "        let _e266 = (_e262.xyz * (1f - _e264));\n" +
-  "        let _e267 = sa;\n" +
-  "        let _e268 = da;\n" +
-  "        return vec4<f32>(_e266.x, _e266.y, _e266.z, (_e267 * (1f - _e268)));\n" +
+  "    let _e259 = (*mode_1);\n" +
+  "    if (_e259 == 6i) {\n" +
+  "        let _e261 = (*src);\n" +
+  "        let _e263 = da;\n" +
+  "        let _e265 = (_e261.xyz * (1f - _e263));\n" +
+  "        let _e266 = sa;\n" +
+  "        let _e267 = da;\n" +
+  "        return vec4<f32>(_e265.x, _e265.y, _e265.z, (_e266 * (1f - _e267)));\n" +
   "    }\n" +
-  "    let _e275 = (*mode_1);\n" +
-  "    if (_e275 == 7i) {\n" +
-  "        let _e277 = (*dst);\n" +
-  "        let _e279 = sa;\n" +
-  "        let _e281 = (_e277.xyz * (1f - _e279));\n" +
-  "        let _e282 = da;\n" +
-  "        let _e283 = sa;\n" +
-  "        return vec4<f32>(_e281.x, _e281.y, _e281.z, (_e282 * (1f - _e283)));\n" +
+  "    let _e274 = (*mode_1);\n" +
+  "    if (_e274 == 7i) {\n" +
+  "        let _e276 = (*dst);\n" +
+  "        let _e278 = sa;\n" +
+  "        let _e280 = (_e276.xyz * (1f - _e278));\n" +
+  "        let _e281 = da;\n" +
+  "        let _e282 = sa;\n" +
+  "        return vec4<f32>(_e280.x, _e280.y, _e280.z, (_e281 * (1f - _e282)));\n" +
   "    }\n" +
-  "    let _e290 = (*mode_1);\n" +
-  "    if (_e290 == 8i) {\n" +
-  "        let _e292 = (*src);\n" +
-  "        let _e294 = da;\n" +
-  "        let _e296 = (*dst);\n" +
-  "        let _e298 = sa;\n" +
-  "        let _e301 = ((_e292.xyz * _e294) + (_e296.xyz * (1f - _e298)));\n" +
-  "        let _e302 = da;\n" +
-  "        return vec4<f32>(_e301.x, _e301.y, _e301.z, _e302);\n" +
+  "    let _e289 = (*mode_1);\n" +
+  "    if (_e289 == 8i) {\n" +
+  "        let _e291 = (*src);\n" +
+  "        let _e293 = da;\n" +
+  "        let _e295 = (*dst);\n" +
+  "        let _e297 = sa;\n" +
+  "        let _e300 = ((_e291.xyz * _e293) + (_e295.xyz * (1f - _e297)));\n" +
+  "        let _e301 = da;\n" +
+  "        return vec4<f32>(_e300.x, _e300.y, _e300.z, _e301);\n" +
   "    }\n" +
-  "    let _e307 = (*mode_1);\n" +
-  "    if (_e307 == 9i) {\n" +
-  "        let _e309 = (*dst);\n" +
-  "        let _e311 = sa;\n" +
-  "        let _e313 = (*src);\n" +
-  "        let _e315 = da;\n" +
-  "        let _e318 = ((_e309.xyz * _e311) + (_e313.xyz * (1f - _e315)));\n" +
-  "        let _e319 = sa;\n" +
-  "        return vec4<f32>(_e318.x, _e318.y, _e318.z, _e319);\n" +
+  "    let _e306 = (*mode_1);\n" +
+  "    if (_e306 == 9i) {\n" +
+  "        let _e308 = (*dst);\n" +
+  "        let _e310 = sa;\n" +
+  "        let _e312 = (*src);\n" +
+  "        let _e314 = da;\n" +
+  "        let _e317 = ((_e308.xyz * _e310) + (_e312.xyz * (1f - _e314)));\n" +
+  "        let _e318 = sa;\n" +
+  "        return vec4<f32>(_e317.x, _e317.y, _e317.z, _e318);\n" +
   "    }\n" +
-  "    let _e324 = (*mode_1);\n" +
-  "    if (_e324 == 10i) {\n" +
-  "        let _e326 = (*src);\n" +
-  "        let _e328 = da;\n" +
-  "        let _e331 = (*dst);\n" +
-  "        let _e333 = sa;\n" +
-  "        let _e336 = ((_e326.xyz * (1f - _e328)) + (_e331.xyz * (1f - _e333)));\n" +
-  "        let _e337 = sa;\n" +
-  "        let _e338 = da;\n" +
-  "        let _e341 = da;\n" +
-  "        let _e342 = sa;\n" +
-  "        return vec4<f32>(_e336.x, _e336.y, _e336.z, ((_e337 * (1f - _e338)) + (_e341 * (1f - _e342))));\n" +
+  "    let _e323 = (*mode_1);\n" +
+  "    if (_e323 == 10i) {\n" +
+  "        let _e325 = (*src);\n" +
+  "        let _e327 = da;\n" +
+  "        let _e330 = (*dst);\n" +
+  "        let _e332 = sa;\n" +
+  "        let _e335 = ((_e325.xyz * (1f - _e327)) + (_e330.xyz * (1f - _e332)));\n" +
+  "        let _e336 = sa;\n" +
+  "        let _e337 = da;\n" +
+  "        let _e340 = da;\n" +
+  "        let _e341 = sa;\n" +
+  "        return vec4<f32>(_e335.x, _e335.y, _e335.z, ((_e336 * (1f - _e337)) + (_e340 * (1f - _e341))));\n" +
   "    }\n" +
-  "    let _e350 = (*mode_1);\n" +
-  "    if (_e350 == 11i) {\n" +
-  "        let _e352 = (*src);\n" +
-  "        let _e354 = (*dst);\n" +
-  "        let _e357 = min((_e352.xyz + _e354.xyz), vec3<f32>(1f, 1f, 1f));\n" +
-  "        let _e358 = sa;\n" +
-  "        let _e359 = da;\n" +
-  "        return vec4<f32>(_e357.x, _e357.y, _e357.z, min((_e358 + _e359), 1f));\n" +
+  "    let _e349 = (*mode_1);\n" +
+  "    if (_e349 == 11i) {\n" +
+  "        let _e351 = (*src);\n" +
+  "        let _e353 = (*dst);\n" +
+  "        let _e356 = min((_e351.xyz + _e353.xyz), vec3<f32>(1f, 1f, 1f));\n" +
+  "        let _e357 = sa;\n" +
+  "        let _e358 = da;\n" +
+  "        return vec4<f32>(_e356.x, _e356.y, _e356.z, min((_e357 + _e358), 1f));\n" +
   "    }\n" +
-  "    let _e366 = (*mode_1);\n" +
-  "    if (_e366 == 24i) {\n" +
-  "        let _e368 = (*src);\n" +
-  "        let _e370 = (*dst);\n" +
-  "        let _e372 = (_e368.xyz * _e370.xyz);\n" +
-  "        let _e373 = sa;\n" +
-  "        let _e374 = da;\n" +
-  "        return vec4<f32>(_e372.x, _e372.y, _e372.z, (_e373 * _e374));\n" +
+  "    let _e365 = (*mode_1);\n" +
+  "    if (_e365 == 24i) {\n" +
+  "        let _e367 = (*src);\n" +
+  "        let _e369 = (*dst);\n" +
+  "        let _e371 = (_e367.xyz * _e369.xyz);\n" +
+  "        let _e372 = sa;\n" +
+  "        let _e373 = da;\n" +
+  "        return vec4<f32>(_e371.x, _e371.y, _e371.z, (_e372 * _e373));\n" +
   "    }\n" +
-  "    let _e380 = sa;\n" +
-  "    if (_e380 > 0.00001f) {\n" +
-  "        let _e382 = (*src);\n" +
-  "        let _e384 = sa;\n" +
-  "        local_10 = (_e382.xyz / vec3(_e384));\n" +
+  "    let _e379 = sa;\n" +
+  "    if (_e379 > 0.00001f) {\n" +
+  "        let _e381 = (*src);\n" +
+  "        let _e383 = sa;\n" +
+  "        local_10 = (_e381.xyz / vec3(_e383));\n" +
   "    } else {\n" +
   "        local_10 = vec3<f32>(0f, 0f, 0f);\n" +
   "    }\n" +
-  "    let _e387 = local_10;\n" +
-  "    cs_7 = _e387;\n" +
-  "    let _e388 = da;\n" +
-  "    if (_e388 > 0.00001f) {\n" +
-  "        let _e390 = (*dst);\n" +
-  "        let _e392 = da;\n" +
-  "        local_11 = (_e390.xyz / vec3(_e392));\n" +
+  "    let _e386 = local_10;\n" +
+  "    cs_7 = _e386;\n" +
+  "    let _e387 = da;\n" +
+  "    if (_e387 > 0.00001f) {\n" +
+  "        let _e389 = (*dst);\n" +
+  "        let _e391 = da;\n" +
+  "        local_11 = (_e389.xyz / vec3(_e391));\n" +
   "    } else {\n" +
   "        local_11 = vec3<f32>(0f, 0f, 0f);\n" +
   "    }\n" +
-  "    let _e395 = local_11;\n" +
-  "    cb_8 = _e395;\n" +
-  "    let _e396 = (*mode_1);\n" +
-  "    param_56 = _e396;\n" +
-  "    let _e397 = cb_8;\n" +
-  "    param_57 = _e397;\n" +
-  "    let _e398 = cs_7;\n" +
-  "    param_58 = _e398;\n" +
-  "    let _e399 = blend_color_u0028_i1_u003b_vf3_u003b_vf3_u003b((&param_56), (&param_57), (&param_58));\n" +
-  "    b_2 = _e399;\n" +
-  "    let _e400 = sa;\n" +
-  "    let _e401 = da;\n" +
-  "    let _e402 = sa;\n" +
-  "    ao = (_e400 + (_e401 * (1f - _e402)));\n" +
-  "    let _e406 = sa;\n" +
-  "    let _e407 = da;\n" +
-  "    let _e409 = b_2;\n" +
-  "    let _e411 = sa;\n" +
-  "    let _e412 = da;\n" +
-  "    let _e415 = cs_7;\n" +
-  "    let _e418 = sa;\n" +
-  "    let _e420 = da;\n" +
-  "    let _e422 = cb_8;\n" +
-  "    co = (((_e409 * (_e406 * _e407)) + (_e415 * (_e411 * (1f - _e412)))) + (_e422 * ((1f - _e418) * _e420)));\n" +
-  "    let _e425 = co;\n" +
-  "    let _e426 = ao;\n" +
-  "    return vec4<f32>(_e425.x, _e425.y, _e425.z, _e426);\n" +
+  "    let _e394 = local_11;\n" +
+  "    cb_8 = _e394;\n" +
+  "    let _e395 = (*mode_1);\n" +
+  "    param_56 = _e395;\n" +
+  "    let _e396 = cb_8;\n" +
+  "    param_57 = _e396;\n" +
+  "    let _e397 = cs_7;\n" +
+  "    param_58 = _e397;\n" +
+  "    let _e398 = blend_color_u0028_i1_u003b_vf3_u003b_vf3_u003b((&param_56), (&param_57), (&param_58));\n" +
+  "    b_2 = _e398;\n" +
+  "    let _e399 = sa;\n" +
+  "    let _e400 = da;\n" +
+  "    let _e401 = sa;\n" +
+  "    ao = (_e399 + (_e400 * (1f - _e401)));\n" +
+  "    let _e405 = sa;\n" +
+  "    let _e406 = da;\n" +
+  "    let _e408 = b_2;\n" +
+  "    let _e410 = sa;\n" +
+  "    let _e411 = da;\n" +
+  "    let _e414 = cs_7;\n" +
+  "    let _e417 = sa;\n" +
+  "    let _e419 = da;\n" +
+  "    let _e421 = cb_8;\n" +
+  "    co = (((_e408 * (_e405 * _e406)) + (_e414 * (_e410 * (1f - _e411)))) + (_e421 * ((1f - _e417) * _e419)));\n" +
+  "    let _e424 = co;\n" +
+  "    let _e425 = ao;\n" +
+  "    return vec4<f32>(_e424.x, _e424.y, _e424.z, _e425);\n" +
   "}\n" +
   "fn to_premul_u0028_vf4_u003b(c_7: ptr<function, vec4<f32>>) -> vec4<f32> {\n" +
-  "    let _e158 = (*c_7);\n" +
-  "    let _e161 = (*c_7)[3u];\n" +
-  "    let _e162 = (_e158.xyz * _e161);\n" +
-  "    let _e164 = (*c_7)[3u];\n" +
-  "    return vec4<f32>(_e162.x, _e162.y, _e162.z, _e164);\n" +
+  "    let _e157 = (*c_7);\n" +
+  "    let _e160 = (*c_7)[3u];\n" +
+  "    let _e161 = (_e157.xyz * _e160);\n" +
+  "    let _e163 = (*c_7)[3u];\n" +
+  "    return vec4<f32>(_e161.x, _e161.y, _e161.z, _e163);\n" +
   "}\n" +
   "fn oklab_to_linear_srgb_u0028_vf3_u003b(lab: ptr<function, vec3<f32>>) -> vec3<f32> {\n" +
   "    var lmsp: vec3<f32>;\n" +
   "    var lms: vec3<f32>;\n" +
-  "    let _e161 = (*lab)[0u];\n" +
-  "    let _e163 = (*lab)[1u];\n" +
-  "    let _e167 = (*lab)[2u];\n" +
-  "    let _e171 = (*lab)[0u];\n" +
-  "    let _e173 = (*lab)[1u];\n" +
-  "    let _e177 = (*lab)[2u];\n" +
-  "    let _e181 = (*lab)[0u];\n" +
-  "    let _e183 = (*lab)[1u];\n" +
-  "    let _e187 = (*lab)[2u];\n" +
-  "    lmsp = vec3<f32>(((_e161 + (0.39633778f * _e163)) + (0.21580376f * _e167)), ((_e171 - (0.105561346f * _e173)) - (0.06385417f * _e177)), ((_e181 - (0.08948418f * _e183)) - (1.2914855f * _e187)));\n" +
+  "    let _e160 = (*lab)[0u];\n" +
+  "    let _e162 = (*lab)[1u];\n" +
+  "    let _e166 = (*lab)[2u];\n" +
+  "    let _e170 = (*lab)[0u];\n" +
+  "    let _e172 = (*lab)[1u];\n" +
+  "    let _e176 = (*lab)[2u];\n" +
+  "    let _e180 = (*lab)[0u];\n" +
+  "    let _e182 = (*lab)[1u];\n" +
+  "    let _e186 = (*lab)[2u];\n" +
+  "    lmsp = vec3<f32>(((_e160 + (0.39633778f * _e162)) + (0.21580376f * _e166)), ((_e170 - (0.105561346f * _e172)) - (0.06385417f * _e176)), ((_e180 - (0.08948418f * _e182)) - (1.2914855f * _e186)));\n" +
+  "    let _e190 = lmsp;\n" +
   "    let _e191 = lmsp;\n" +
-  "    let _e192 = lmsp;\n" +
-  "    let _e194 = lmsp;\n" +
-  "    lms = ((_e191 * _e192) * _e194);\n" +
-  "    let _e197 = lms[0u];\n" +
-  "    let _e200 = lms[1u];\n" +
-  "    let _e204 = lms[2u];\n" +
-  "    let _e208 = lms[0u];\n" +
-  "    let _e211 = lms[1u];\n" +
-  "    let _e215 = lms[2u];\n" +
-  "    let _e219 = lms[0u];\n" +
-  "    let _e222 = lms[1u];\n" +
-  "    let _e226 = lms[2u];\n" +
-  "    return vec3<f32>((((4.0767417f * _e197) - (3.3077116f * _e200)) + (0.23096994f * _e204)), (((-1.268438f * _e208) + (2.6097574f * _e211)) - (0.34131938f * _e215)), (((-0.0041960864f * _e219) - (0.7034186f * _e222)) + (1.7076147f * _e226)));\n" +
+  "    let _e193 = lmsp;\n" +
+  "    lms = ((_e190 * _e191) * _e193);\n" +
+  "    let _e196 = lms[0u];\n" +
+  "    let _e199 = lms[1u];\n" +
+  "    let _e203 = lms[2u];\n" +
+  "    let _e207 = lms[0u];\n" +
+  "    let _e210 = lms[1u];\n" +
+  "    let _e214 = lms[2u];\n" +
+  "    let _e218 = lms[0u];\n" +
+  "    let _e221 = lms[1u];\n" +
+  "    let _e225 = lms[2u];\n" +
+  "    return vec3<f32>((((4.0767417f * _e196) - (3.3077116f * _e199)) + (0.23096994f * _e203)), (((-1.268438f * _e207) + (2.6097574f * _e210)) - (0.34131938f * _e214)), (((-0.0041960864f * _e218) - (0.7034186f * _e221)) + (1.7076147f * _e225)));\n" +
   "}\n" +
   "fn ok_cbrt_u0028_vf3_u003b(x_1: ptr<function, vec3<f32>>) -> vec3<f32> {\n" +
-  "    let _e158 = (*x_1);\n" +
-  "    let _e160 = (*x_1);\n" +
-  "    return (sign(_e158) * pow(abs(_e160), vec3<f32>(0.33333334f, 0.33333334f, 0.33333334f)));\n" +
+  "    let _e157 = (*x_1);\n" +
+  "    let _e159 = (*x_1);\n" +
+  "    return (sign(_e157) * pow(abs(_e159), vec3<f32>(0.33333334f, 0.33333334f, 0.33333334f)));\n" +
   "}\n" +
   "fn linear_srgb_to_oklab_u0028_vf3_u003b(rgb_1: ptr<function, vec3<f32>>) -> vec3<f32> {\n" +
   "    var lms_1: vec3<f32>;\n" +
   "    var lmsp_1: vec3<f32>;\n" +
   "    var param_59: vec3<f32>;\n" +
-  "    let _e162 = (*rgb_1)[0u];\n" +
-  "    let _e165 = (*rgb_1)[1u];\n" +
-  "    let _e169 = (*rgb_1)[2u];\n" +
-  "    let _e173 = (*rgb_1)[0u];\n" +
-  "    let _e176 = (*rgb_1)[1u];\n" +
-  "    let _e180 = (*rgb_1)[2u];\n" +
-  "    let _e184 = (*rgb_1)[0u];\n" +
-  "    let _e187 = (*rgb_1)[1u];\n" +
-  "    let _e191 = (*rgb_1)[2u];\n" +
-  "    lms_1 = vec3<f32>((((0.41222146f * _e162) + (0.53633255f * _e165)) + (0.051445995f * _e169)), (((0.2119035f * _e173) + (0.6806995f * _e176)) + (0.10739696f * _e180)), (((0.08830246f * _e184) + (0.28171885f * _e187)) + (0.6299787f * _e191)));\n" +
-  "    let _e195 = lms_1;\n" +
-  "    param_59 = _e195;\n" +
-  "    let _e196 = ok_cbrt_u0028_vf3_u003b((&param_59));\n" +
-  "    lmsp_1 = _e196;\n" +
-  "    let _e198 = lmsp_1[0u];\n" +
-  "    let _e201 = lmsp_1[1u];\n" +
-  "    let _e205 = lmsp_1[2u];\n" +
-  "    let _e209 = lmsp_1[0u];\n" +
-  "    let _e212 = lmsp_1[1u];\n" +
-  "    let _e216 = lmsp_1[2u];\n" +
-  "    let _e220 = lmsp_1[0u];\n" +
-  "    let _e223 = lmsp_1[1u];\n" +
-  "    let _e227 = lmsp_1[2u];\n" +
-  "    return vec3<f32>((((0.21045426f * _e198) + (0.7936178f * _e201)) - (0.004072047f * _e205)), (((1.9779985f * _e209) - (2.4285922f * _e212)) + (0.4505937f * _e216)), (((0.025904037f * _e220) + (0.78277177f * _e223)) - (0.80867577f * _e227)));\n" +
+  "    let _e161 = (*rgb_1)[0u];\n" +
+  "    let _e164 = (*rgb_1)[1u];\n" +
+  "    let _e168 = (*rgb_1)[2u];\n" +
+  "    let _e172 = (*rgb_1)[0u];\n" +
+  "    let _e175 = (*rgb_1)[1u];\n" +
+  "    let _e179 = (*rgb_1)[2u];\n" +
+  "    let _e183 = (*rgb_1)[0u];\n" +
+  "    let _e186 = (*rgb_1)[1u];\n" +
+  "    let _e190 = (*rgb_1)[2u];\n" +
+  "    lms_1 = vec3<f32>((((0.41222146f * _e161) + (0.53633255f * _e164)) + (0.051445995f * _e168)), (((0.2119035f * _e172) + (0.6806995f * _e175)) + (0.10739696f * _e179)), (((0.08830246f * _e183) + (0.28171885f * _e186)) + (0.6299787f * _e190)));\n" +
+  "    let _e194 = lms_1;\n" +
+  "    param_59 = _e194;\n" +
+  "    let _e195 = ok_cbrt_u0028_vf3_u003b((&param_59));\n" +
+  "    lmsp_1 = _e195;\n" +
+  "    let _e197 = lmsp_1[0u];\n" +
+  "    let _e200 = lmsp_1[1u];\n" +
+  "    let _e204 = lmsp_1[2u];\n" +
+  "    let _e208 = lmsp_1[0u];\n" +
+  "    let _e211 = lmsp_1[1u];\n" +
+  "    let _e215 = lmsp_1[2u];\n" +
+  "    let _e219 = lmsp_1[0u];\n" +
+  "    let _e222 = lmsp_1[1u];\n" +
+  "    let _e226 = lmsp_1[2u];\n" +
+  "    return vec3<f32>((((0.21045426f * _e197) + (0.7936178f * _e200)) - (0.004072047f * _e204)), (((1.9779985f * _e208) - (2.4285922f * _e211)) + (0.4505937f * _e215)), (((0.025904037f * _e219) + (0.78277177f * _e222)) - (0.80867577f * _e226)));\n" +
   "}\n" +
   "fn srgb_enc_u0028_f1_u003b(x_2: ptr<function, f32>) -> f32 {\n" +
   "    var local_12: f32;\n" +
-  "    let _e159 = (*x_2);\n" +
-  "    if (_e159 <= 0.0031308f) {\n" +
-  "        let _e161 = (*x_2);\n" +
-  "        local_12 = (_e161 * 12.92f);\n" +
+  "    let _e158 = (*x_2);\n" +
+  "    if (_e158 <= 0.0031308f) {\n" +
+  "        let _e160 = (*x_2);\n" +
+  "        local_12 = (_e160 * 12.92f);\n" +
   "    } else {\n" +
-  "        let _e163 = (*x_2);\n" +
-  "        local_12 = ((1.055f * pow(_e163, 0.41666666f)) - 0.055f);\n" +
+  "        let _e162 = (*x_2);\n" +
+  "        local_12 = ((1.055f * pow(_e162, 0.41666666f)) - 0.055f);\n" +
   "    }\n" +
-  "    let _e167 = local_12;\n" +
-  "    return _e167;\n" +
+  "    let _e166 = local_12;\n" +
+  "    return _e166;\n" +
   "}\n" +
   "fn encode_srgb_u0028_vf3_u003b(c_8: ptr<function, vec3<f32>>) -> vec3<f32> {\n" +
   "    var param_60: f32;\n" +
   "    var param_61: f32;\n" +
   "    var param_62: f32;\n" +
-  "    let _e162 = (*c_8)[0u];\n" +
-  "    param_60 = _e162;\n" +
-  "    let _e163 = srgb_enc_u0028_f1_u003b((&param_60));\n" +
-  "    let _e165 = (*c_8)[1u];\n" +
-  "    param_61 = _e165;\n" +
-  "    let _e166 = srgb_enc_u0028_f1_u003b((&param_61));\n" +
-  "    let _e168 = (*c_8)[2u];\n" +
-  "    param_62 = _e168;\n" +
-  "    let _e169 = srgb_enc_u0028_f1_u003b((&param_62));\n" +
-  "    return vec3<f32>(_e163, _e166, _e169);\n" +
+  "    let _e161 = (*c_8)[0u];\n" +
+  "    param_60 = _e161;\n" +
+  "    let _e162 = srgb_enc_u0028_f1_u003b((&param_60));\n" +
+  "    let _e164 = (*c_8)[1u];\n" +
+  "    param_61 = _e164;\n" +
+  "    let _e165 = srgb_enc_u0028_f1_u003b((&param_61));\n" +
+  "    let _e167 = (*c_8)[2u];\n" +
+  "    param_62 = _e167;\n" +
+  "    let _e168 = srgb_enc_u0028_f1_u003b((&param_62));\n" +
+  "    return vec3<f32>(_e162, _e165, _e168);\n" +
   "}\n" +
   "fn srgb_dec_u0028_f1_u003b(x_3: ptr<function, f32>) -> f32 {\n" +
   "    var local_13: f32;\n" +
-  "    let _e159 = (*x_3);\n" +
-  "    if (_e159 <= 0.04045f) {\n" +
-  "        let _e161 = (*x_3);\n" +
-  "        local_13 = (_e161 / 12.92f);\n" +
+  "    let _e158 = (*x_3);\n" +
+  "    if (_e158 <= 0.04045f) {\n" +
+  "        let _e160 = (*x_3);\n" +
+  "        local_13 = (_e160 / 12.92f);\n" +
   "    } else {\n" +
-  "        let _e163 = (*x_3);\n" +
-  "        local_13 = pow(((_e163 + 0.055f) / 1.055f), 2.4f);\n" +
+  "        let _e162 = (*x_3);\n" +
+  "        local_13 = pow(((_e162 + 0.055f) / 1.055f), 2.4f);\n" +
   "    }\n" +
-  "    let _e167 = local_13;\n" +
-  "    return _e167;\n" +
+  "    let _e166 = local_13;\n" +
+  "    return _e166;\n" +
   "}\n" +
   "fn decode_srgb_u0028_vf3_u003b(c_9: ptr<function, vec3<f32>>) -> vec3<f32> {\n" +
   "    var param_63: f32;\n" +
   "    var param_64: f32;\n" +
   "    var param_65: f32;\n" +
-  "    let _e162 = (*c_9)[0u];\n" +
-  "    param_63 = _e162;\n" +
-  "    let _e163 = srgb_dec_u0028_f1_u003b((&param_63));\n" +
-  "    let _e165 = (*c_9)[1u];\n" +
-  "    param_64 = _e165;\n" +
-  "    let _e166 = srgb_dec_u0028_f1_u003b((&param_64));\n" +
-  "    let _e168 = (*c_9)[2u];\n" +
-  "    param_65 = _e168;\n" +
-  "    let _e169 = srgb_dec_u0028_f1_u003b((&param_65));\n" +
-  "    return vec3<f32>(_e163, _e166, _e169);\n" +
+  "    let _e161 = (*c_9)[0u];\n" +
+  "    param_63 = _e161;\n" +
+  "    let _e162 = srgb_dec_u0028_f1_u003b((&param_63));\n" +
+  "    let _e164 = (*c_9)[1u];\n" +
+  "    param_64 = _e164;\n" +
+  "    let _e165 = srgb_dec_u0028_f1_u003b((&param_64));\n" +
+  "    let _e167 = (*c_9)[2u];\n" +
+  "    param_65 = _e167;\n" +
+  "    let _e168 = srgb_dec_u0028_f1_u003b((&param_65));\n" +
+  "    return vec3<f32>(_e162, _e165, _e168);\n" +
   "}\n" +
   "fn grad_mix_u0028_vf4_u003b_vf4_u003b_f1_u003b(c0_: ptr<function, vec4<f32>>, c1_: ptr<function, vec4<f32>>, f_1: ptr<function, f32>) -> vec4<f32> {\n" +
   "    var space: i32;\n" +
@@ -4100,152 +4095,152 @@ pub let wgsl_prim2d_frag : String =
   "    var lin_1: vec3<f32>;\n" +
   "    var param_73: vec3<f32>;\n" +
   "    var param_74: vec3<f32>;\n" +
-  "    let _e190 = v_grad_extra_1[0u];\n" +
-  "    space = i32((_e190 + 0.5f));\n" +
-  "    let _e193 = space;\n" +
-  "    if (_e193 <= 1i) {\n" +
-  "        let _e195 = (*c0_);\n" +
-  "        let _e196 = (*c1_);\n" +
-  "        let _e197 = (*f_1);\n" +
-  "        return mix(_e195, _e196, vec4(_e197));\n" +
+  "    let _e189 = v_grad_extra_1[0u];\n" +
+  "    space = i32((_e189 + 0.5f));\n" +
+  "    let _e192 = space;\n" +
+  "    if (_e192 <= 1i) {\n" +
+  "        let _e194 = (*c0_);\n" +
+  "        let _e195 = (*c1_);\n" +
+  "        let _e196 = (*f_1);\n" +
+  "        return mix(_e194, _e195, vec4(_e196));\n" +
   "    }\n" +
-  "    let _e201 = (*c0_)[3u];\n" +
-  "    let _e203 = (*c1_)[3u];\n" +
-  "    let _e204 = (*f_1);\n" +
-  "    a_1 = mix(_e201, _e203, _e204);\n" +
-  "    let _e206 = (*c0_);\n" +
-  "    param_66 = _e206.xyz;\n" +
-  "    let _e208 = decode_srgb_u0028_vf3_u003b((&param_66));\n" +
-  "    l0_ = _e208;\n" +
-  "    let _e209 = (*c1_);\n" +
-  "    param_67 = _e209.xyz;\n" +
-  "    let _e211 = decode_srgb_u0028_vf3_u003b((&param_67));\n" +
-  "    l1_ = _e211;\n" +
-  "    let _e212 = space;\n" +
-  "    if (_e212 == 2i) {\n" +
-  "        let _e214 = l0_;\n" +
-  "        let _e215 = l1_;\n" +
-  "        let _e216 = (*f_1);\n" +
-  "        param_68 = mix(_e214, _e215, vec3(_e216));\n" +
-  "        let _e219 = encode_srgb_u0028_vf3_u003b((&param_68));\n" +
-  "        let _e220 = a_1;\n" +
-  "        return vec4<f32>(_e219.x, _e219.y, _e219.z, _e220);\n" +
+  "    let _e200 = (*c0_)[3u];\n" +
+  "    let _e202 = (*c1_)[3u];\n" +
+  "    let _e203 = (*f_1);\n" +
+  "    a_1 = mix(_e200, _e202, _e203);\n" +
+  "    let _e205 = (*c0_);\n" +
+  "    param_66 = _e205.xyz;\n" +
+  "    let _e207 = decode_srgb_u0028_vf3_u003b((&param_66));\n" +
+  "    l0_ = _e207;\n" +
+  "    let _e208 = (*c1_);\n" +
+  "    param_67 = _e208.xyz;\n" +
+  "    let _e210 = decode_srgb_u0028_vf3_u003b((&param_67));\n" +
+  "    l1_ = _e210;\n" +
+  "    let _e211 = space;\n" +
+  "    if (_e211 == 2i) {\n" +
+  "        let _e213 = l0_;\n" +
+  "        let _e214 = l1_;\n" +
+  "        let _e215 = (*f_1);\n" +
+  "        param_68 = mix(_e213, _e214, vec3(_e215));\n" +
+  "        let _e218 = encode_srgb_u0028_vf3_u003b((&param_68));\n" +
+  "        let _e219 = a_1;\n" +
+  "        return vec4<f32>(_e218.x, _e218.y, _e218.z, _e219);\n" +
   "    }\n" +
-  "    let _e225 = l0_;\n" +
-  "    param_69 = _e225;\n" +
-  "    let _e226 = linear_srgb_to_oklab_u0028_vf3_u003b((&param_69));\n" +
-  "    lab0_ = _e226;\n" +
-  "    let _e227 = l1_;\n" +
-  "    param_70 = _e227;\n" +
-  "    let _e228 = linear_srgb_to_oklab_u0028_vf3_u003b((&param_70));\n" +
-  "    lab1_ = _e228;\n" +
-  "    let _e229 = space;\n" +
-  "    if (_e229 == 3i) {\n" +
-  "        let _e231 = lab0_;\n" +
-  "        let _e232 = lab1_;\n" +
-  "        let _e233 = (*f_1);\n" +
-  "        param_71 = mix(_e231, _e232, vec3(_e233));\n" +
-  "        let _e236 = oklab_to_linear_srgb_u0028_vf3_u003b((&param_71));\n" +
-  "        lin = _e236;\n" +
-  "        let _e237 = lin;\n" +
-  "        param_72 = _e237;\n" +
-  "        let _e238 = encode_srgb_u0028_vf3_u003b((&param_72));\n" +
-  "        let _e241 = clamp(_e238, vec3(0f), vec3(1f));\n" +
-  "        let _e242 = a_1;\n" +
-  "        return vec4<f32>(_e241.x, _e241.y, _e241.z, _e242);\n" +
+  "    let _e224 = l0_;\n" +
+  "    param_69 = _e224;\n" +
+  "    let _e225 = linear_srgb_to_oklab_u0028_vf3_u003b((&param_69));\n" +
+  "    lab0_ = _e225;\n" +
+  "    let _e226 = l1_;\n" +
+  "    param_70 = _e226;\n" +
+  "    let _e227 = linear_srgb_to_oklab_u0028_vf3_u003b((&param_70));\n" +
+  "    lab1_ = _e227;\n" +
+  "    let _e228 = space;\n" +
+  "    if (_e228 == 3i) {\n" +
+  "        let _e230 = lab0_;\n" +
+  "        let _e231 = lab1_;\n" +
+  "        let _e232 = (*f_1);\n" +
+  "        param_71 = mix(_e230, _e231, vec3(_e232));\n" +
+  "        let _e235 = oklab_to_linear_srgb_u0028_vf3_u003b((&param_71));\n" +
+  "        lin = _e235;\n" +
+  "        let _e236 = lin;\n" +
+  "        param_72 = _e236;\n" +
+  "        let _e237 = encode_srgb_u0028_vf3_u003b((&param_72));\n" +
+  "        let _e240 = clamp(_e237, vec3(0f), vec3(1f));\n" +
+  "        let _e241 = a_1;\n" +
+  "        return vec4<f32>(_e240.x, _e240.y, _e240.z, _e241);\n" +
   "    }\n" +
-  "    let _e248 = lab0_[2u];\n" +
-  "    b0_ = _e248;\n" +
-  "    let _e250 = lab1_[2u];\n" +
-  "    b1_ = _e250;\n" +
-  "    let _e252 = lab0_[1u];\n" +
-  "    let _e254 = lab0_[1u];\n" +
+  "    let _e247 = lab0_[2u];\n" +
+  "    b0_ = _e247;\n" +
+  "    let _e249 = lab1_[2u];\n" +
+  "    b1_ = _e249;\n" +
+  "    let _e251 = lab0_[1u];\n" +
+  "    let _e253 = lab0_[1u];\n" +
+  "    let _e255 = b0_;\n" +
   "    let _e256 = b0_;\n" +
-  "    let _e257 = b0_;\n" +
-  "    ch0_ = sqrt(((_e252 * _e254) + (_e256 * _e257)));\n" +
-  "    let _e262 = lab1_[1u];\n" +
-  "    let _e264 = lab1_[1u];\n" +
+  "    ch0_ = sqrt(((_e251 * _e253) + (_e255 * _e256)));\n" +
+  "    let _e261 = lab1_[1u];\n" +
+  "    let _e263 = lab1_[1u];\n" +
+  "    let _e265 = b1_;\n" +
   "    let _e266 = b1_;\n" +
-  "    let _e267 = b1_;\n" +
-  "    ch1_ = sqrt(((_e262 * _e264) + (_e266 * _e267)));\n" +
-  "    let _e271 = b0_;\n" +
-  "    let _e273 = lab0_[1u];\n" +
-  "    h0_ = atan2(_e271, _e273);\n" +
-  "    let _e275 = b1_;\n" +
-  "    let _e277 = lab1_[1u];\n" +
-  "    h1_ = atan2(_e275, _e277);\n" +
-  "    let _e279 = h0_;\n" +
-  "    if (_e279 < 0f) {\n" +
-  "        let _e281 = h0_;\n" +
-  "        h0_ = (_e281 + 6.2831855f);\n" +
+  "    ch1_ = sqrt(((_e261 * _e263) + (_e265 * _e266)));\n" +
+  "    let _e270 = b0_;\n" +
+  "    let _e272 = lab0_[1u];\n" +
+  "    h0_ = atan2(_e270, _e272);\n" +
+  "    let _e274 = b1_;\n" +
+  "    let _e276 = lab1_[1u];\n" +
+  "    h1_ = atan2(_e274, _e276);\n" +
+  "    let _e278 = h0_;\n" +
+  "    if (_e278 < 0f) {\n" +
+  "        let _e280 = h0_;\n" +
+  "        h0_ = (_e280 + 6.2831855f);\n" +
   "    }\n" +
-  "    let _e283 = h1_;\n" +
-  "    if (_e283 < 0f) {\n" +
-  "        let _e285 = h1_;\n" +
-  "        h1_ = (_e285 + 6.2831855f);\n" +
+  "    let _e282 = h1_;\n" +
+  "    if (_e282 < 0f) {\n" +
+  "        let _e284 = h1_;\n" +
+  "        h1_ = (_e284 + 6.2831855f);\n" +
   "    }\n" +
   "    eps = 0.00001f;\n" +
-  "    let _e287 = ch0_;\n" +
-  "    let _e288 = eps;\n" +
-  "    if (_e287 < _e288) {\n" +
-  "        let _e290 = h1_;\n" +
-  "        hf = _e290;\n" +
-  "        let _e291 = ch1_;\n" +
-  "        let _e292 = (*f_1);\n" +
-  "        cf = (_e291 * _e292);\n" +
+  "    let _e286 = ch0_;\n" +
+  "    let _e287 = eps;\n" +
+  "    if (_e286 < _e287) {\n" +
+  "        let _e289 = h1_;\n" +
+  "        hf = _e289;\n" +
+  "        let _e290 = ch1_;\n" +
+  "        let _e291 = (*f_1);\n" +
+  "        cf = (_e290 * _e291);\n" +
   "    } else {\n" +
-  "        let _e294 = ch1_;\n" +
-  "        let _e295 = eps;\n" +
-  "        if (_e294 < _e295) {\n" +
-  "            let _e297 = h0_;\n" +
-  "            hf = _e297;\n" +
-  "            let _e298 = ch0_;\n" +
-  "            let _e299 = (*f_1);\n" +
-  "            cf = (_e298 * (1f - _e299));\n" +
+  "        let _e293 = ch1_;\n" +
+  "        let _e294 = eps;\n" +
+  "        if (_e293 < _e294) {\n" +
+  "            let _e296 = h0_;\n" +
+  "            hf = _e296;\n" +
+  "            let _e297 = ch0_;\n" +
+  "            let _e298 = (*f_1);\n" +
+  "            cf = (_e297 * (1f - _e298));\n" +
   "        } else {\n" +
-  "            let _e302 = h1_;\n" +
-  "            let _e303 = h0_;\n" +
-  "            dh = (_e302 - _e303);\n" +
-  "            let _e305 = dh;\n" +
-  "            if (_e305 > 3.1415927f) {\n" +
-  "                let _e307 = dh;\n" +
-  "                dh = (_e307 - 6.2831855f);\n" +
+  "            let _e301 = h1_;\n" +
+  "            let _e302 = h0_;\n" +
+  "            dh = (_e301 - _e302);\n" +
+  "            let _e304 = dh;\n" +
+  "            if (_e304 > 3.1415927f) {\n" +
+  "                let _e306 = dh;\n" +
+  "                dh = (_e306 - 6.2831855f);\n" +
   "            }\n" +
-  "            let _e309 = dh;\n" +
-  "            if (_e309 < -3.1415927f) {\n" +
-  "                let _e311 = dh;\n" +
-  "                dh = (_e311 + 6.2831855f);\n" +
+  "            let _e308 = dh;\n" +
+  "            if (_e308 < -3.1415927f) {\n" +
+  "                let _e310 = dh;\n" +
+  "                dh = (_e310 + 6.2831855f);\n" +
   "            }\n" +
-  "            let _e313 = h0_;\n" +
-  "            let _e314 = dh;\n" +
-  "            let _e315 = (*f_1);\n" +
-  "            hf = (_e313 + (_e314 * _e315));\n" +
-  "            let _e318 = ch0_;\n" +
-  "            let _e319 = ch1_;\n" +
-  "            let _e320 = (*f_1);\n" +
-  "            cf = mix(_e318, _e319, _e320);\n" +
+  "            let _e312 = h0_;\n" +
+  "            let _e313 = dh;\n" +
+  "            let _e314 = (*f_1);\n" +
+  "            hf = (_e312 + (_e313 * _e314));\n" +
+  "            let _e317 = ch0_;\n" +
+  "            let _e318 = ch1_;\n" +
+  "            let _e319 = (*f_1);\n" +
+  "            cf = mix(_e317, _e318, _e319);\n" +
   "        }\n" +
   "    }\n" +
-  "    let _e323 = lab0_[0u];\n" +
-  "    let _e325 = lab1_[0u];\n" +
-  "    let _e326 = (*f_1);\n" +
-  "    lf = mix(_e323, _e325, _e326);\n" +
-  "    let _e328 = lf;\n" +
-  "    let _e329 = cf;\n" +
-  "    let _e330 = hf;\n" +
-  "    let _e333 = cf;\n" +
-  "    let _e334 = hf;\n" +
-  "    lab_1 = vec3<f32>(_e328, (_e329 * cos(_e330)), (_e333 * sin(_e334)));\n" +
-  "    let _e338 = lab_1;\n" +
-  "    param_73 = _e338;\n" +
-  "    let _e339 = oklab_to_linear_srgb_u0028_vf3_u003b((&param_73));\n" +
-  "    lin_1 = _e339;\n" +
-  "    let _e340 = lin_1;\n" +
-  "    param_74 = _e340;\n" +
-  "    let _e341 = encode_srgb_u0028_vf3_u003b((&param_74));\n" +
-  "    let _e344 = clamp(_e341, vec3(0f), vec3(1f));\n" +
-  "    let _e345 = a_1;\n" +
-  "    return vec4<f32>(_e344.x, _e344.y, _e344.z, _e345);\n" +
+  "    let _e322 = lab0_[0u];\n" +
+  "    let _e324 = lab1_[0u];\n" +
+  "    let _e325 = (*f_1);\n" +
+  "    lf = mix(_e322, _e324, _e325);\n" +
+  "    let _e327 = lf;\n" +
+  "    let _e328 = cf;\n" +
+  "    let _e329 = hf;\n" +
+  "    let _e332 = cf;\n" +
+  "    let _e333 = hf;\n" +
+  "    lab_1 = vec3<f32>(_e327, (_e328 * cos(_e329)), (_e332 * sin(_e333)));\n" +
+  "    let _e337 = lab_1;\n" +
+  "    param_73 = _e337;\n" +
+  "    let _e338 = oklab_to_linear_srgb_u0028_vf3_u003b((&param_73));\n" +
+  "    lin_1 = _e338;\n" +
+  "    let _e339 = lin_1;\n" +
+  "    param_74 = _e339;\n" +
+  "    let _e340 = encode_srgb_u0028_vf3_u003b((&param_74));\n" +
+  "    let _e343 = clamp(_e340, vec3(0f), vec3(1f));\n" +
+  "    let _e344 = a_1;\n" +
+  "    return vec4<f32>(_e343.x, _e343.y, _e343.z, _e344);\n" +
   "}\n" +
   "fn ramp_lookup_u0028_f1_u003b_i1_u003b_i1_u003b(t: ptr<function, f32>, off: ptr<function, i32>, cnt: ptr<function, i32>) -> vec4<f32> {\n" +
   "    var local_14: vec4<f32>;\n" +
@@ -4256,124 +4251,124 @@ pub let wgsl_prim2d_frag : String =
   "    var param_75: vec4<f32>;\n" +
   "    var param_76: vec4<f32>;\n" +
   "    var param_77: f32;\n" +
-  "    let _e168 = (*cnt);\n" +
-  "    if (_e168 <= 1i) {\n" +
-  "        let _e170 = (*cnt);\n" +
-  "        if (_e170 == 1i) {\n" +
-  "            let _e172 = (*off);\n" +
-  "            let _e176 = unnamed.stops[_e172].color;\n" +
-  "            local_14 = _e176;\n" +
+  "    let _e167 = (*cnt);\n" +
+  "    if (_e167 <= 1i) {\n" +
+  "        let _e169 = (*cnt);\n" +
+  "        if (_e169 == 1i) {\n" +
+  "            let _e171 = (*off);\n" +
+  "            let _e175 = unnamed.stops[_e171].color;\n" +
+  "            local_14 = _e175;\n" +
   "        } else {\n" +
-  "            let _e177 = v_fill_1;\n" +
-  "            local_14 = _e177;\n" +
+  "            let _e176 = v_fill_1;\n" +
+  "            local_14 = _e176;\n" +
   "        }\n" +
-  "        let _e178 = local_14;\n" +
-  "        return _e178;\n" +
+  "        let _e177 = local_14;\n" +
+  "        return _e177;\n" +
   "    }\n" +
-  "    let _e179 = (*t);\n" +
-  "    let _e180 = (*off);\n" +
-  "    let _e185 = unnamed.stops[_e180].pos[0u];\n" +
-  "    if (_e179 <= _e185) {\n" +
-  "        let _e187 = (*off);\n" +
-  "        let _e191 = unnamed.stops[_e187].color;\n" +
-  "        return _e191;\n" +
+  "    let _e178 = (*t);\n" +
+  "    let _e179 = (*off);\n" +
+  "    let _e184 = unnamed.stops[_e179].pos[0u];\n" +
+  "    if (_e178 <= _e184) {\n" +
+  "        let _e186 = (*off);\n" +
+  "        let _e190 = unnamed.stops[_e186].color;\n" +
+  "        return _e190;\n" +
   "    }\n" +
   "    i = 0i;\n" +
   "    loop {\n" +
-  "        let _e192 = i;\n" +
-  "        let _e193 = (*cnt);\n" +
-  "        if (_e192 < (_e193 - 1i)) {\n" +
-  "            let _e196 = (*off);\n" +
-  "            let _e197 = i;\n" +
-  "            let _e201 = unnamed.stops[(_e196 + _e197)];\n" +
-  "            s0_.color = _e201.color;\n" +
-  "            s0_.pos = _e201.pos;\n" +
-  "            let _e206 = (*off);\n" +
-  "            let _e207 = i;\n" +
-  "            let _e212 = unnamed.stops[((_e206 + _e207) + 1i)];\n" +
-  "            s1_.color = _e212.color;\n" +
-  "            s1_.pos = _e212.pos;\n" +
-  "            let _e217 = (*t);\n" +
-  "            let _e220 = s1_.pos[0u];\n" +
-  "            if (_e217 <= _e220) {\n" +
-  "                let _e222 = (*t);\n" +
-  "                let _e225 = s0_.pos[0u];\n" +
-  "                let _e229 = s1_.pos[0u];\n" +
-  "                let _e232 = s0_.pos[0u];\n" +
-  "                f_2 = ((_e222 - _e225) / max((_e229 - _e232), 0.00001f));\n" +
-  "                let _e236 = f_2;\n" +
-  "                let _e239 = s0_.color;\n" +
-  "                param_75 = _e239;\n" +
-  "                let _e241 = s1_.color;\n" +
-  "                param_76 = _e241;\n" +
-  "                param_77 = clamp(_e236, 0f, 1f);\n" +
-  "                let _e242 = grad_mix_u0028_vf4_u003b_vf4_u003b_f1_u003b((&param_75), (&param_76), (&param_77));\n" +
-  "                return _e242;\n" +
+  "        let _e191 = i;\n" +
+  "        let _e192 = (*cnt);\n" +
+  "        if (_e191 < (_e192 - 1i)) {\n" +
+  "            let _e195 = (*off);\n" +
+  "            let _e196 = i;\n" +
+  "            let _e200 = unnamed.stops[(_e195 + _e196)];\n" +
+  "            s0_.color = _e200.color;\n" +
+  "            s0_.pos = _e200.pos;\n" +
+  "            let _e205 = (*off);\n" +
+  "            let _e206 = i;\n" +
+  "            let _e211 = unnamed.stops[((_e205 + _e206) + 1i)];\n" +
+  "            s1_.color = _e211.color;\n" +
+  "            s1_.pos = _e211.pos;\n" +
+  "            let _e216 = (*t);\n" +
+  "            let _e219 = s1_.pos[0u];\n" +
+  "            if (_e216 <= _e219) {\n" +
+  "                let _e221 = (*t);\n" +
+  "                let _e224 = s0_.pos[0u];\n" +
+  "                let _e228 = s1_.pos[0u];\n" +
+  "                let _e231 = s0_.pos[0u];\n" +
+  "                f_2 = ((_e221 - _e224) / max((_e228 - _e231), 0.00001f));\n" +
+  "                let _e235 = f_2;\n" +
+  "                let _e238 = s0_.color;\n" +
+  "                param_75 = _e238;\n" +
+  "                let _e240 = s1_.color;\n" +
+  "                param_76 = _e240;\n" +
+  "                param_77 = clamp(_e235, 0f, 1f);\n" +
+  "                let _e241 = grad_mix_u0028_vf4_u003b_vf4_u003b_f1_u003b((&param_75), (&param_76), (&param_77));\n" +
+  "                return _e241;\n" +
   "            }\n" +
   "            continue;\n" +
   "        } else {\n" +
   "            break;\n" +
   "        }\n" +
   "        continuing {\n" +
-  "            let _e243 = i;\n" +
-  "            i = (_e243 + 1i);\n" +
+  "            let _e242 = i;\n" +
+  "            i = (_e242 + 1i);\n" +
   "        }\n" +
   "    }\n" +
-  "    let _e245 = (*off);\n" +
-  "    let _e246 = (*cnt);\n" +
-  "    let _e252 = unnamed.stops[((_e245 + _e246) - 1i)].color;\n" +
-  "    return _e252;\n" +
+  "    let _e244 = (*off);\n" +
+  "    let _e245 = (*cnt);\n" +
+  "    let _e251 = unnamed.stops[((_e244 + _e245) - 1i)].color;\n" +
+  "    return _e251;\n" +
   "}\n" +
   "fn tileParam_u0028_f1_u003b_i1_u003b(t_1: ptr<function, f32>, mode_2: ptr<function, i32>) -> f32 {\n" +
   "    var p_1: f32;\n" +
   "    var local_15: f32;\n" +
-  "    let _e161 = (*mode_2);\n" +
-  "    if (_e161 == 1i) {\n" +
-  "        let _e163 = (*t_1);\n" +
-  "        return fract(_e163);\n" +
+  "    let _e160 = (*mode_2);\n" +
+  "    if (_e160 == 1i) {\n" +
+  "        let _e162 = (*t_1);\n" +
+  "        return fract(_e162);\n" +
   "    } else {\n" +
-  "        let _e165 = (*mode_2);\n" +
-  "        if (_e165 == 2i) {\n" +
-  "            let _e167 = (*t_1);\n" +
-  "            p_1 = (_e167 - (floor((_e167 / 2f)) * 2f));\n" +
-  "            let _e172 = p_1;\n" +
-  "            if (_e172 <= 1f) {\n" +
-  "                let _e174 = p_1;\n" +
-  "                local_15 = _e174;\n" +
+  "        let _e164 = (*mode_2);\n" +
+  "        if (_e164 == 2i) {\n" +
+  "            let _e166 = (*t_1);\n" +
+  "            p_1 = (_e166 - (floor((_e166 / 2f)) * 2f));\n" +
+  "            let _e171 = p_1;\n" +
+  "            if (_e171 <= 1f) {\n" +
+  "                let _e173 = p_1;\n" +
+  "                local_15 = _e173;\n" +
   "            } else {\n" +
-  "                let _e175 = p_1;\n" +
-  "                local_15 = (2f - _e175);\n" +
+  "                let _e174 = p_1;\n" +
+  "                local_15 = (2f - _e174);\n" +
   "            }\n" +
-  "            let _e177 = local_15;\n" +
-  "            return _e177;\n" +
+  "            let _e176 = local_15;\n" +
+  "            return _e176;\n" +
   "        }\n" +
   "    }\n" +
-  "    let _e178 = (*t_1);\n" +
-  "    return clamp(_e178, 0f, 1f);\n" +
+  "    let _e177 = (*t_1);\n" +
+  "    return clamp(_e177, 0f, 1f);\n" +
   "}\n" +
   "fn tycho_grad_dir_u0028_u1_u003b(h: ptr<function, u32>) -> vec2<f32> {\n" +
   "    var q_1: i32;\n" +
   "    var ang: f32;\n" +
-  "    let _e160 = (*h);\n" +
-  "    q_1 = (bitcast<i32>((_e160 >> bitcast<u32>(27u))) & 15i);\n" +
-  "    let _e165 = q_1;\n" +
-  "    ang = (f32(_e165) * 0.3926991f);\n" +
-  "    let _e168 = ang;\n" +
-  "    let _e170 = ang;\n" +
-  "    return vec2<f32>(cos(_e168), sin(_e170));\n" +
+  "    let _e159 = (*h);\n" +
+  "    q_1 = (bitcast<i32>((_e159 >> bitcast<u32>(27u))) & 15i);\n" +
+  "    let _e164 = q_1;\n" +
+  "    ang = (f32(_e164) * 0.3926991f);\n" +
+  "    let _e167 = ang;\n" +
+  "    let _e169 = ang;\n" +
+  "    return vec2<f32>(cos(_e167), sin(_e169));\n" +
   "}\n" +
   "fn tycho_hash_u0028_u1_u003b_u1_u003b_u1_u003b(a_2: ptr<function, u32>, b_3: ptr<function, u32>, seed: ptr<function, u32>) -> u32 {\n" +
   "    var h_1: u32;\n" +
-  "    let _e161 = (*a_2);\n" +
-  "    let _e163 = (*b_3);\n" +
-  "    let _e166 = (*seed);\n" +
-  "    h_1 = (((_e161 * 374761393u) + (_e163 * 668265263u)) + (_e166 * 1013904223u));\n" +
+  "    let _e160 = (*a_2);\n" +
+  "    let _e162 = (*b_3);\n" +
+  "    let _e165 = (*seed);\n" +
+  "    h_1 = (((_e160 * 374761393u) + (_e162 * 668265263u)) + (_e165 * 1013904223u));\n" +
+  "    let _e168 = h_1;\n" +
   "    let _e169 = h_1;\n" +
-  "    let _e170 = h_1;\n" +
-  "    h_1 = ((_e169 ^ (_e170 >> bitcast<u32>(13u))) * 1274126177u);\n" +
+  "    h_1 = ((_e168 ^ (_e169 >> bitcast<u32>(13u))) * 1274126177u);\n" +
+  "    let _e174 = h_1;\n" +
   "    let _e175 = h_1;\n" +
-  "    let _e176 = h_1;\n" +
-  "    return (_e175 ^ (_e176 >> bitcast<u32>(16u)));\n" +
+  "    return (_e174 ^ (_e175 >> bitcast<u32>(16u)));\n" +
   "}\n" +
   "fn tycho_noise2_u0028_vf2_u003b_u1_u003b(p_2: ptr<function, vec2<f32>>, seed_1: ptr<function, u32>) -> f32 {\n" +
   "    var xi: i32;\n" +
@@ -4400,72 +4395,72 @@ pub let wgsl_prim2d_frag : String =
   "    var param_91: u32;\n" +
   "    var param_92: u32;\n" +
   "    var param_93: u32;\n" +
-  "    let _e184 = (*p_2)[0u];\n" +
-  "    xi = i32(floor(_e184));\n" +
-  "    let _e188 = (*p_2)[1u];\n" +
-  "    yi = i32(floor(_e188));\n" +
-  "    let _e191 = (*p_2);\n" +
-  "    let _e192 = xi;\n" +
-  "    let _e194 = yi;\n" +
-  "    f_3 = (_e191 - vec2<f32>(f32(_e192), f32(_e194)));\n" +
+  "    let _e183 = (*p_2)[0u];\n" +
+  "    xi = i32(floor(_e183));\n" +
+  "    let _e187 = (*p_2)[1u];\n" +
+  "    yi = i32(floor(_e187));\n" +
+  "    let _e190 = (*p_2);\n" +
+  "    let _e191 = xi;\n" +
+  "    let _e193 = yi;\n" +
+  "    f_3 = (_e190 - vec2<f32>(f32(_e191), f32(_e193)));\n" +
+  "    let _e197 = f_3;\n" +
   "    let _e198 = f_3;\n" +
-  "    let _e199 = f_3;\n" +
-  "    let _e201 = f_3;\n" +
+  "    let _e200 = f_3;\n" +
+  "    let _e202 = f_3;\n" +
   "    let _e203 = f_3;\n" +
-  "    let _e204 = f_3;\n" +
-  "    u_1 = (((_e198 * _e199) * _e201) * ((_e203 * ((_e204 * 6f) - vec2(15f))) + vec2(10f)));\n" +
-  "    let _e212 = xi;\n" +
-  "    let _e214 = yi;\n" +
-  "    param_78 = bitcast<u32>(_e212);\n" +
-  "    param_79 = bitcast<u32>(_e214);\n" +
-  "    let _e216 = (*seed_1);\n" +
-  "    param_80 = _e216;\n" +
-  "    let _e217 = tycho_hash_u0028_u1_u003b_u1_u003b_u1_u003b((&param_78), (&param_79), (&param_80));\n" +
-  "    param_81 = _e217;\n" +
-  "    let _e218 = tycho_grad_dir_u0028_u1_u003b((&param_81));\n" +
-  "    let _e219 = f_3;\n" +
-  "    n00_ = dot(_e218, _e219);\n" +
-  "    let _e221 = xi;\n" +
-  "    let _e224 = yi;\n" +
-  "    param_82 = bitcast<u32>((_e221 + 1i));\n" +
-  "    param_83 = bitcast<u32>(_e224);\n" +
-  "    let _e226 = (*seed_1);\n" +
-  "    param_84 = _e226;\n" +
-  "    let _e227 = tycho_hash_u0028_u1_u003b_u1_u003b_u1_u003b((&param_82), (&param_83), (&param_84));\n" +
-  "    param_85 = _e227;\n" +
-  "    let _e228 = tycho_grad_dir_u0028_u1_u003b((&param_85));\n" +
-  "    let _e229 = f_3;\n" +
-  "    n10_ = dot(_e228, (_e229 - vec2<f32>(1f, 0f)));\n" +
-  "    let _e232 = xi;\n" +
-  "    let _e234 = yi;\n" +
-  "    param_86 = bitcast<u32>(_e232);\n" +
-  "    param_87 = bitcast<u32>((_e234 + 1i));\n" +
-  "    let _e237 = (*seed_1);\n" +
-  "    param_88 = _e237;\n" +
-  "    let _e238 = tycho_hash_u0028_u1_u003b_u1_u003b_u1_u003b((&param_86), (&param_87), (&param_88));\n" +
-  "    param_89 = _e238;\n" +
-  "    let _e239 = tycho_grad_dir_u0028_u1_u003b((&param_89));\n" +
-  "    let _e240 = f_3;\n" +
-  "    n01_ = dot(_e239, (_e240 - vec2<f32>(0f, 1f)));\n" +
-  "    let _e243 = xi;\n" +
-  "    let _e246 = yi;\n" +
-  "    param_90 = bitcast<u32>((_e243 + 1i));\n" +
-  "    param_91 = bitcast<u32>((_e246 + 1i));\n" +
-  "    let _e249 = (*seed_1);\n" +
-  "    param_92 = _e249;\n" +
-  "    let _e250 = tycho_hash_u0028_u1_u003b_u1_u003b_u1_u003b((&param_90), (&param_91), (&param_92));\n" +
-  "    param_93 = _e250;\n" +
-  "    let _e251 = tycho_grad_dir_u0028_u1_u003b((&param_93));\n" +
-  "    let _e252 = f_3;\n" +
-  "    n11_ = dot(_e251, (_e252 - vec2<f32>(1f, 1f)));\n" +
-  "    let _e255 = n00_;\n" +
-  "    let _e256 = n10_;\n" +
-  "    let _e258 = u_1[0u];\n" +
-  "    let _e260 = n01_;\n" +
-  "    let _e261 = n11_;\n" +
-  "    let _e263 = u_1[0u];\n" +
-  "    let _e266 = u_1[1u];\n" +
-  "    return mix(mix(_e255, _e256, _e258), mix(_e260, _e261, _e263), _e266);\n" +
+  "    u_1 = (((_e197 * _e198) * _e200) * ((_e202 * ((_e203 * 6f) - vec2(15f))) + vec2(10f)));\n" +
+  "    let _e211 = xi;\n" +
+  "    let _e213 = yi;\n" +
+  "    param_78 = bitcast<u32>(_e211);\n" +
+  "    param_79 = bitcast<u32>(_e213);\n" +
+  "    let _e215 = (*seed_1);\n" +
+  "    param_80 = _e215;\n" +
+  "    let _e216 = tycho_hash_u0028_u1_u003b_u1_u003b_u1_u003b((&param_78), (&param_79), (&param_80));\n" +
+  "    param_81 = _e216;\n" +
+  "    let _e217 = tycho_grad_dir_u0028_u1_u003b((&param_81));\n" +
+  "    let _e218 = f_3;\n" +
+  "    n00_ = dot(_e217, _e218);\n" +
+  "    let _e220 = xi;\n" +
+  "    let _e223 = yi;\n" +
+  "    param_82 = bitcast<u32>((_e220 + 1i));\n" +
+  "    param_83 = bitcast<u32>(_e223);\n" +
+  "    let _e225 = (*seed_1);\n" +
+  "    param_84 = _e225;\n" +
+  "    let _e226 = tycho_hash_u0028_u1_u003b_u1_u003b_u1_u003b((&param_82), (&param_83), (&param_84));\n" +
+  "    param_85 = _e226;\n" +
+  "    let _e227 = tycho_grad_dir_u0028_u1_u003b((&param_85));\n" +
+  "    let _e228 = f_3;\n" +
+  "    n10_ = dot(_e227, (_e228 - vec2<f32>(1f, 0f)));\n" +
+  "    let _e231 = xi;\n" +
+  "    let _e233 = yi;\n" +
+  "    param_86 = bitcast<u32>(_e231);\n" +
+  "    param_87 = bitcast<u32>((_e233 + 1i));\n" +
+  "    let _e236 = (*seed_1);\n" +
+  "    param_88 = _e236;\n" +
+  "    let _e237 = tycho_hash_u0028_u1_u003b_u1_u003b_u1_u003b((&param_86), (&param_87), (&param_88));\n" +
+  "    param_89 = _e237;\n" +
+  "    let _e238 = tycho_grad_dir_u0028_u1_u003b((&param_89));\n" +
+  "    let _e239 = f_3;\n" +
+  "    n01_ = dot(_e238, (_e239 - vec2<f32>(0f, 1f)));\n" +
+  "    let _e242 = xi;\n" +
+  "    let _e245 = yi;\n" +
+  "    param_90 = bitcast<u32>((_e242 + 1i));\n" +
+  "    param_91 = bitcast<u32>((_e245 + 1i));\n" +
+  "    let _e248 = (*seed_1);\n" +
+  "    param_92 = _e248;\n" +
+  "    let _e249 = tycho_hash_u0028_u1_u003b_u1_u003b_u1_u003b((&param_90), (&param_91), (&param_92));\n" +
+  "    param_93 = _e249;\n" +
+  "    let _e250 = tycho_grad_dir_u0028_u1_u003b((&param_93));\n" +
+  "    let _e251 = f_3;\n" +
+  "    n11_ = dot(_e250, (_e251 - vec2<f32>(1f, 1f)));\n" +
+  "    let _e254 = n00_;\n" +
+  "    let _e255 = n10_;\n" +
+  "    let _e257 = u_1[0u];\n" +
+  "    let _e259 = n01_;\n" +
+  "    let _e260 = n11_;\n" +
+  "    let _e262 = u_1[0u];\n" +
+  "    let _e265 = u_1[1u];\n" +
+  "    return mix(mix(_e254, _e255, _e257), mix(_e259, _e260, _e262), _e265);\n" +
   "}\n" +
   "fn perlin_field_u0028_vf2_u003b_vf4_u003b_f1_u003b_i1_u003b(pt: ptr<function, vec2<f32>>, gp: ptr<function, vec4<f32>>, kind_code: ptr<function, f32>, ch: ptr<function, i32>) -> f32 {\n" +
   "    var oct: i32;\n" +
@@ -4485,80 +4480,80 @@ pub let wgsl_prim2d_frag : String =
   "    var local_16: f32;\n" +
   "    var raw: f32;\n" +
   "    var local_17: f32;\n" +
-  "    let _e179 = (*gp)[2u];\n" +
-  "    oct = i32((_e179 + 0.5f));\n" +
-  "    let _e183 = (*gp)[3u];\n" +
-  "    sd = (i32(_e183) & 65535i);\n" +
-  "    let _e186 = sd;\n" +
-  "    let _e188 = (*ch);\n" +
-  "    su0_ = (bitcast<u32>(((_e186 * 3129871i) + (_e188 * 11618478i))) & 2147483647u);\n" +
-  "    let _e193 = (*pt);\n" +
-  "    let _e194 = (*gp);\n" +
-  "    let _e197 = (*ch);\n" +
-  "    let _e201 = (*ch);\n" +
-  "    p_3 = ((_e193 * _e194.xy) + vec2<f32>(((f32(_e197) * 211f) * 0.0137f), ((f32(_e201) * 137f) * 0.0129f)));\n" +
-  "    let _e207 = (*kind_code);\n" +
-  "    kind = i32((_e207 + 0.5f));\n" +
+  "    let _e178 = (*gp)[2u];\n" +
+  "    oct = i32((_e178 + 0.5f));\n" +
+  "    let _e182 = (*gp)[3u];\n" +
+  "    sd = (i32(_e182) & 65535i);\n" +
+  "    let _e185 = sd;\n" +
+  "    let _e187 = (*ch);\n" +
+  "    su0_ = (bitcast<u32>(((_e185 * 3129871i) + (_e187 * 11618478i))) & 2147483647u);\n" +
+  "    let _e192 = (*pt);\n" +
+  "    let _e193 = (*gp);\n" +
+  "    let _e196 = (*ch);\n" +
+  "    let _e200 = (*ch);\n" +
+  "    p_3 = ((_e192 * _e193.xy) + vec2<f32>(((f32(_e196) * 211f) * 0.0137f), ((f32(_e200) * 137f) * 0.0129f)));\n" +
+  "    let _e206 = (*kind_code);\n" +
+  "    kind = i32((_e206 + 0.5f));\n" +
   "    sum = 0f;\n" +
   "    norm = 0f;\n" +
   "    amp = 1f;\n" +
   "    i_1 = 0i;\n" +
   "    loop {\n" +
-  "        let _e210 = i_1;\n" +
-  "        let _e211 = oct;\n" +
-  "        if (_e210 < _e211) {\n" +
-  "            let _e213 = su0_;\n" +
-  "            let _e214 = i_1;\n" +
-  "            seed_2 = (_e213 | (bitcast<u32>(_e214) << bitcast<u32>(24u)));\n" +
-  "            let _e219 = p_3;\n" +
-  "            param_94 = _e219;\n" +
-  "            let _e220 = seed_2;\n" +
-  "            param_95 = _e220;\n" +
-  "            let _e221 = tycho_noise2_u0028_vf2_u003b_u1_u003b((&param_94), (&param_95));\n" +
-  "            n_1 = _e221;\n" +
-  "            let _e222 = kind;\n" +
-  "            if (_e222 == 1i) {\n" +
-  "                let _e224 = n_1;\n" +
-  "                local_16 = abs(_e224);\n" +
+  "        let _e209 = i_1;\n" +
+  "        let _e210 = oct;\n" +
+  "        if (_e209 < _e210) {\n" +
+  "            let _e212 = su0_;\n" +
+  "            let _e213 = i_1;\n" +
+  "            seed_2 = (_e212 | (bitcast<u32>(_e213) << bitcast<u32>(24u)));\n" +
+  "            let _e218 = p_3;\n" +
+  "            param_94 = _e218;\n" +
+  "            let _e219 = seed_2;\n" +
+  "            param_95 = _e219;\n" +
+  "            let _e220 = tycho_noise2_u0028_vf2_u003b_u1_u003b((&param_94), (&param_95));\n" +
+  "            n_1 = _e220;\n" +
+  "            let _e221 = kind;\n" +
+  "            if (_e221 == 1i) {\n" +
+  "                let _e223 = n_1;\n" +
+  "                local_16 = abs(_e223);\n" +
   "            } else {\n" +
-  "                let _e226 = n_1;\n" +
-  "                local_16 = _e226;\n" +
+  "                let _e225 = n_1;\n" +
+  "                local_16 = _e225;\n" +
   "            }\n" +
-  "            let _e227 = local_16;\n" +
-  "            v = _e227;\n" +
-  "            let _e228 = v;\n" +
-  "            let _e229 = amp;\n" +
-  "            let _e231 = sum;\n" +
-  "            sum = (_e231 + (_e228 * _e229));\n" +
-  "            let _e233 = amp;\n" +
-  "            let _e234 = norm;\n" +
-  "            norm = (_e234 + _e233);\n" +
-  "            let _e236 = amp;\n" +
-  "            amp = (_e236 * 0.5f);\n" +
-  "            let _e238 = p_3;\n" +
-  "            p_3 = (_e238 * 2f);\n" +
+  "            let _e226 = local_16;\n" +
+  "            v = _e226;\n" +
+  "            let _e227 = v;\n" +
+  "            let _e228 = amp;\n" +
+  "            let _e230 = sum;\n" +
+  "            sum = (_e230 + (_e227 * _e228));\n" +
+  "            let _e232 = amp;\n" +
+  "            let _e233 = norm;\n" +
+  "            norm = (_e233 + _e232);\n" +
+  "            let _e235 = amp;\n" +
+  "            amp = (_e235 * 0.5f);\n" +
+  "            let _e237 = p_3;\n" +
+  "            p_3 = (_e237 * 2f);\n" +
   "            continue;\n" +
   "        } else {\n" +
   "            break;\n" +
   "        }\n" +
   "        continuing {\n" +
-  "            let _e240 = i_1;\n" +
-  "            i_1 = (_e240 + 1i);\n" +
+  "            let _e239 = i_1;\n" +
+  "            i_1 = (_e239 + 1i);\n" +
   "        }\n" +
   "    }\n" +
-  "    let _e242 = sum;\n" +
-  "    let _e243 = norm;\n" +
-  "    raw = (_e242 / max(_e243, 0.000001f));\n" +
-  "    let _e246 = kind;\n" +
-  "    if (_e246 == 1i) {\n" +
-  "        let _e248 = raw;\n" +
-  "        local_17 = _e248;\n" +
+  "    let _e241 = sum;\n" +
+  "    let _e242 = norm;\n" +
+  "    raw = (_e241 / max(_e242, 0.000001f));\n" +
+  "    let _e245 = kind;\n" +
+  "    if (_e245 == 1i) {\n" +
+  "        let _e247 = raw;\n" +
+  "        local_17 = _e247;\n" +
   "    } else {\n" +
-  "        let _e249 = raw;\n" +
-  "        local_17 = ((_e249 * 0.5f) + 0.5f);\n" +
+  "        let _e248 = raw;\n" +
+  "        local_17 = ((_e248 * 0.5f) + 0.5f);\n" +
   "    }\n" +
-  "    let _e252 = local_17;\n" +
-  "    return _e252;\n" +
+  "    let _e251 = local_17;\n" +
+  "    return _e251;\n" +
   "}\n" +
   "fn perlin_color_u0028_vf2_u003b_vf4_u003b_f1_u003b(pt_1: ptr<function, vec2<f32>>, gp_1: ptr<function, vec4<f32>>, kind_code_1: ptr<function, f32>) -> vec4<f32> {\n" +
   "    var n_2: vec3<f32>;\n" +
@@ -4574,36 +4569,36 @@ pub let wgsl_prim2d_frag : String =
   "    var param_105: vec4<f32>;\n" +
   "    var param_106: f32;\n" +
   "    var param_107: i32;\n" +
-  "    let _e173 = (*pt_1);\n" +
-  "    param_96 = _e173;\n" +
-  "    let _e174 = (*gp_1);\n" +
-  "    param_97 = _e174;\n" +
-  "    let _e175 = (*kind_code_1);\n" +
-  "    param_98 = _e175;\n" +
+  "    let _e172 = (*pt_1);\n" +
+  "    param_96 = _e172;\n" +
+  "    let _e173 = (*gp_1);\n" +
+  "    param_97 = _e173;\n" +
+  "    let _e174 = (*kind_code_1);\n" +
+  "    param_98 = _e174;\n" +
   "    param_99 = 0i;\n" +
-  "    let _e176 = perlin_field_u0028_vf2_u003b_vf4_u003b_f1_u003b_i1_u003b((&param_96), (&param_97), (&param_98), (&param_99));\n" +
-  "    let _e177 = (*pt_1);\n" +
-  "    param_100 = _e177;\n" +
-  "    let _e178 = (*gp_1);\n" +
-  "    param_101 = _e178;\n" +
-  "    let _e179 = (*kind_code_1);\n" +
-  "    param_102 = _e179;\n" +
+  "    let _e175 = perlin_field_u0028_vf2_u003b_vf4_u003b_f1_u003b_i1_u003b((&param_96), (&param_97), (&param_98), (&param_99));\n" +
+  "    let _e176 = (*pt_1);\n" +
+  "    param_100 = _e176;\n" +
+  "    let _e177 = (*gp_1);\n" +
+  "    param_101 = _e177;\n" +
+  "    let _e178 = (*kind_code_1);\n" +
+  "    param_102 = _e178;\n" +
   "    param_103 = 1i;\n" +
-  "    let _e180 = perlin_field_u0028_vf2_u003b_vf4_u003b_f1_u003b_i1_u003b((&param_100), (&param_101), (&param_102), (&param_103));\n" +
-  "    let _e181 = (*pt_1);\n" +
-  "    param_104 = _e181;\n" +
-  "    let _e182 = (*gp_1);\n" +
-  "    param_105 = _e182;\n" +
-  "    let _e183 = (*kind_code_1);\n" +
-  "    param_106 = _e183;\n" +
+  "    let _e179 = perlin_field_u0028_vf2_u003b_vf4_u003b_f1_u003b_i1_u003b((&param_100), (&param_101), (&param_102), (&param_103));\n" +
+  "    let _e180 = (*pt_1);\n" +
+  "    param_104 = _e180;\n" +
+  "    let _e181 = (*gp_1);\n" +
+  "    param_105 = _e181;\n" +
+  "    let _e182 = (*kind_code_1);\n" +
+  "    param_106 = _e182;\n" +
   "    param_107 = 2i;\n" +
-  "    let _e184 = perlin_field_u0028_vf2_u003b_vf4_u003b_f1_u003b_i1_u003b((&param_104), (&param_105), (&param_106), (&param_107));\n" +
-  "    n_2 = vec3<f32>(_e176, _e180, _e184);\n" +
-  "    let _e186 = n_2;\n" +
-  "    let _e187 = v_fill_1;\n" +
-  "    let _e189 = (_e186 * _e187.xyz);\n" +
-  "    let _e191 = v_fill_1[3u];\n" +
-  "    return vec4<f32>(_e189.x, _e189.y, _e189.z, _e191);\n" +
+  "    let _e183 = perlin_field_u0028_vf2_u003b_vf4_u003b_f1_u003b_i1_u003b((&param_104), (&param_105), (&param_106), (&param_107));\n" +
+  "    n_2 = vec3<f32>(_e175, _e179, _e183);\n" +
+  "    let _e185 = n_2;\n" +
+  "    let _e186 = v_fill_1;\n" +
+  "    let _e188 = (_e185 * _e186.xyz);\n" +
+  "    let _e190 = v_fill_1[3u];\n" +
+  "    return vec4<f32>(_e188.x, _e188.y, _e188.z, _e190);\n" +
   "}\n" +
   "fn child_eval_u0028_i1_u003b_vf2_u003b_vf4_u003b_f1_u003b_i1_u003b_i1_u003b_i1_u003b(gtype: ptr<function, i32>, pt_2: ptr<function, vec2<f32>>, gp_2: ptr<function, vec4<f32>>, extra: ptr<function, f32>, tile: ptr<function, i32>, off_1: ptr<function, i32>, cnt_1: ptr<function, i32>) -> vec4<f32> {\n" +
   "    var param_108: vec2<f32>;\n" +
@@ -4622,131 +4617,131 @@ pub let wgsl_prim2d_frag : String =
   "    var param_113: f32;\n" +
   "    var param_114: i32;\n" +
   "    var param_115: i32;\n" +
-  "    let _e180 = (*gtype);\n" +
-  "    if (_e180 == 0i) {\n" +
-  "        let _e182 = (*gp_2);\n" +
-  "        let _e183 = _e182.xyz;\n" +
-  "        let _e185 = (*gp_2)[3u];\n" +
-  "        return vec4<f32>(_e183.x, _e183.y, _e183.z, _e185);\n" +
+  "    let _e179 = (*gtype);\n" +
+  "    if (_e179 == 0i) {\n" +
+  "        let _e181 = (*gp_2);\n" +
+  "        let _e182 = _e181.xyz;\n" +
+  "        let _e184 = (*gp_2)[3u];\n" +
+  "        return vec4<f32>(_e182.x, _e182.y, _e182.z, _e184);\n" +
   "    }\n" +
-  "    let _e190 = (*gtype);\n" +
-  "    if (_e190 == 6i) {\n" +
-  "        let _e192 = (*pt_2);\n" +
-  "        param_108 = _e192;\n" +
-  "        let _e193 = (*gp_2);\n" +
-  "        param_109 = _e193;\n" +
-  "        let _e194 = (*extra);\n" +
-  "        param_110 = _e194;\n" +
-  "        let _e195 = perlin_color_u0028_vf2_u003b_vf4_u003b_f1_u003b((&param_108), (&param_109), (&param_110));\n" +
-  "        return _e195;\n" +
+  "    let _e189 = (*gtype);\n" +
+  "    if (_e189 == 6i) {\n" +
+  "        let _e191 = (*pt_2);\n" +
+  "        param_108 = _e191;\n" +
+  "        let _e192 = (*gp_2);\n" +
+  "        param_109 = _e192;\n" +
+  "        let _e193 = (*extra);\n" +
+  "        param_110 = _e193;\n" +
+  "        let _e194 = perlin_color_u0028_vf2_u003b_vf4_u003b_f1_u003b((&param_108), (&param_109), (&param_110));\n" +
+  "        return _e194;\n" +
   "    }\n" +
   "    t_2 = 0f;\n" +
-  "    let _e196 = (*gtype);\n" +
-  "    if (_e196 == 1i) {\n" +
-  "        let _e198 = (*gp_2);\n" +
-  "        a_3 = _e198.xy;\n" +
-  "        let _e200 = (*gp_2);\n" +
-  "        let _e202 = a_3;\n" +
-  "        ab = (_e200.zw - _e202);\n" +
-  "        let _e204 = (*pt_2);\n" +
-  "        let _e205 = a_3;\n" +
-  "        let _e207 = ab;\n" +
+  "    let _e195 = (*gtype);\n" +
+  "    if (_e195 == 1i) {\n" +
+  "        let _e197 = (*gp_2);\n" +
+  "        a_3 = _e197.xy;\n" +
+  "        let _e199 = (*gp_2);\n" +
+  "        let _e201 = a_3;\n" +
+  "        ab = (_e199.zw - _e201);\n" +
+  "        let _e203 = (*pt_2);\n" +
+  "        let _e204 = a_3;\n" +
+  "        let _e206 = ab;\n" +
+  "        let _e208 = ab;\n" +
   "        let _e209 = ab;\n" +
-  "        let _e210 = ab;\n" +
-  "        t_2 = (dot((_e204 - _e205), _e207) / max(dot(_e209, _e210), 0.000001f));\n" +
+  "        t_2 = (dot((_e203 - _e204), _e206) / max(dot(_e208, _e209), 0.000001f));\n" +
   "    } else {\n" +
-  "        let _e214 = (*gtype);\n" +
-  "        if (_e214 == 2i) {\n" +
-  "            let _e217 = (*gp_2)[2u];\n" +
-  "            r_2 = max(_e217, 0.0001f);\n" +
-  "            let _e219 = (*pt_2);\n" +
-  "            let _e220 = (*gp_2);\n" +
-  "            let _e224 = r_2;\n" +
-  "            t_2 = (length((_e219 - _e220.xy)) / _e224);\n" +
+  "        let _e213 = (*gtype);\n" +
+  "        if (_e213 == 2i) {\n" +
+  "            let _e216 = (*gp_2)[2u];\n" +
+  "            r_2 = max(_e216, 0.0001f);\n" +
+  "            let _e218 = (*pt_2);\n" +
+  "            let _e219 = (*gp_2);\n" +
+  "            let _e223 = r_2;\n" +
+  "            t_2 = (length((_e218 - _e219.xy)) / _e223);\n" +
   "        } else {\n" +
-  "            let _e226 = (*pt_2);\n" +
-  "            let _e227 = (*gp_2);\n" +
-  "            d = (_e226 - _e227.xy);\n" +
-  "            let _e231 = d[1u];\n" +
-  "            let _e233 = d[0u];\n" +
-  "            ang_1 = atan2(_e231, _e233);\n" +
-  "            let _e235 = ang_1;\n" +
-  "            if (_e235 < 0f) {\n" +
-  "                let _e237 = ang_1;\n" +
-  "                ang_1 = (_e237 + 6.2831855f);\n" +
+  "            let _e225 = (*pt_2);\n" +
+  "            let _e226 = (*gp_2);\n" +
+  "            d = (_e225 - _e226.xy);\n" +
+  "            let _e230 = d[1u];\n" +
+  "            let _e232 = d[0u];\n" +
+  "            ang_1 = atan2(_e230, _e232);\n" +
+  "            let _e234 = ang_1;\n" +
+  "            if (_e234 < 0f) {\n" +
+  "                let _e236 = ang_1;\n" +
+  "                ang_1 = (_e236 + 6.2831855f);\n" +
   "            }\n" +
-  "            let _e240 = (*gp_2)[2u];\n" +
-  "            a0_ = _e240;\n" +
-  "            let _e242 = (*gp_2)[3u];\n" +
-  "            a1_ = _e242;\n" +
-  "            let _e243 = ang_1;\n" +
-  "            let _e244 = a0_;\n" +
-  "            let _e246 = a1_;\n" +
-  "            let _e247 = a0_;\n" +
-  "            t_2 = ((_e243 - _e244) / max((_e246 - _e247), 0.0001f));\n" +
+  "            let _e239 = (*gp_2)[2u];\n" +
+  "            a0_ = _e239;\n" +
+  "            let _e241 = (*gp_2)[3u];\n" +
+  "            a1_ = _e241;\n" +
+  "            let _e242 = ang_1;\n" +
+  "            let _e243 = a0_;\n" +
+  "            let _e245 = a1_;\n" +
+  "            let _e246 = a0_;\n" +
+  "            t_2 = ((_e242 - _e243) / max((_e245 - _e246), 0.0001f));\n" +
   "        }\n" +
   "    }\n" +
-  "    let _e251 = t_2;\n" +
-  "    param_111 = _e251;\n" +
-  "    let _e252 = (*tile);\n" +
-  "    param_112 = _e252;\n" +
-  "    let _e253 = tileParam_u0028_f1_u003b_i1_u003b((&param_111), (&param_112));\n" +
-  "    t_2 = _e253;\n" +
-  "    let _e254 = t_2;\n" +
-  "    param_113 = _e254;\n" +
-  "    let _e255 = (*off_1);\n" +
-  "    param_114 = _e255;\n" +
-  "    let _e256 = (*cnt_1);\n" +
-  "    param_115 = _e256;\n" +
-  "    let _e257 = ramp_lookup_u0028_f1_u003b_i1_u003b_i1_u003b((&param_113), (&param_114), (&param_115));\n" +
-  "    return _e257;\n" +
+  "    let _e250 = t_2;\n" +
+  "    param_111 = _e250;\n" +
+  "    let _e251 = (*tile);\n" +
+  "    param_112 = _e251;\n" +
+  "    let _e252 = tileParam_u0028_f1_u003b_i1_u003b((&param_111), (&param_112));\n" +
+  "    t_2 = _e252;\n" +
+  "    let _e253 = t_2;\n" +
+  "    param_113 = _e253;\n" +
+  "    let _e254 = (*off_1);\n" +
+  "    param_114 = _e254;\n" +
+  "    let _e255 = (*cnt_1);\n" +
+  "    param_115 = _e255;\n" +
+  "    let _e256 = ramp_lookup_u0028_f1_u003b_i1_u003b_i1_u003b((&param_113), (&param_114), (&param_115));\n" +
+  "    return _e256;\n" +
   "}\n" +
   "fn image_atlas_sample_u0028_vf2_u003b(q_2: ptr<function, vec2<f32>>) -> vec4<f32> {\n" +
   "    var auv: vec2<f32>;\n" +
-  "    let _e159 = v_uv_rect_1;\n" +
-  "    let _e161 = v_uv_rect_1;\n" +
-  "    let _e163 = (*q_2);\n" +
-  "    auv = mix(_e159.xy, _e161.zw, _e163);\n" +
-  "    let _e165 = auv;\n" +
-  "    let _e166 = v_uv_rect_1;\n" +
-  "    let _e168 = v_uv_rect_1;\n" +
-  "    let _e171 = textureSampleLevel(u_color_atlas, u_color_atlas_sampler, clamp(_e165, _e166.xy, _e168.zw), 0.0);\n" +
-  "    return _e171;\n" +
+  "    let _e158 = v_uv_rect_1;\n" +
+  "    let _e160 = v_uv_rect_1;\n" +
+  "    let _e162 = (*q_2);\n" +
+  "    auv = mix(_e158.xy, _e160.zw, _e162);\n" +
+  "    let _e164 = auv;\n" +
+  "    let _e165 = v_uv_rect_1;\n" +
+  "    let _e167 = v_uv_rect_1;\n" +
+  "    let _e170 = textureSampleLevel(u_color_atlas, u_color_atlas_sampler, clamp(_e164, _e165.xy, _e167.zw), 0.0);\n" +
+  "    return _e170;\n" +
   "}\n" +
   "fn cubic_w_u0028_f1_u003b_f1_u003b_f1_u003b(x_4: ptr<function, f32>, B: ptr<function, f32>, C: ptr<function, f32>) -> f32 {\n" +
-  "    let _e160 = (*x_4);\n" +
-  "    (*x_4) = abs(_e160);\n" +
-  "    let _e162 = (*x_4);\n" +
-  "    if (_e162 < 1f) {\n" +
-  "        let _e164 = (*B);\n" +
-  "        let _e167 = (*C);\n" +
-  "        let _e170 = (*x_4);\n" +
-  "        let _e172 = (*x_4);\n" +
-  "        let _e174 = (*x_4);\n" +
-  "        let _e176 = (*B);\n" +
-  "        let _e179 = (*C);\n" +
-  "        let _e182 = (*x_4);\n" +
-  "        let _e184 = (*x_4);\n" +
-  "        let _e187 = (*B);\n" +
-  "        return ((((((((12f - (9f * _e164)) - (6f * _e167)) * _e170) * _e172) * _e174) + ((((-18f + (12f * _e176)) + (6f * _e179)) * _e182) * _e184)) + (6f - (2f * _e187))) / 6f);\n" +
+  "    let _e159 = (*x_4);\n" +
+  "    (*x_4) = abs(_e159);\n" +
+  "    let _e161 = (*x_4);\n" +
+  "    if (_e161 < 1f) {\n" +
+  "        let _e163 = (*B);\n" +
+  "        let _e166 = (*C);\n" +
+  "        let _e169 = (*x_4);\n" +
+  "        let _e171 = (*x_4);\n" +
+  "        let _e173 = (*x_4);\n" +
+  "        let _e175 = (*B);\n" +
+  "        let _e178 = (*C);\n" +
+  "        let _e181 = (*x_4);\n" +
+  "        let _e183 = (*x_4);\n" +
+  "        let _e186 = (*B);\n" +
+  "        return ((((((((12f - (9f * _e163)) - (6f * _e166)) * _e169) * _e171) * _e173) + ((((-18f + (12f * _e175)) + (6f * _e178)) * _e181) * _e183)) + (6f - (2f * _e186))) / 6f);\n" +
   "    }\n" +
-  "    let _e192 = (*x_4);\n" +
-  "    if (_e192 < 2f) {\n" +
-  "        let _e194 = (*B);\n" +
-  "        let _e196 = (*C);\n" +
-  "        let _e199 = (*x_4);\n" +
-  "        let _e201 = (*x_4);\n" +
-  "        let _e203 = (*x_4);\n" +
-  "        let _e205 = (*B);\n" +
-  "        let _e207 = (*C);\n" +
-  "        let _e210 = (*x_4);\n" +
-  "        let _e212 = (*x_4);\n" +
-  "        let _e215 = (*B);\n" +
-  "        let _e217 = (*C);\n" +
-  "        let _e220 = (*x_4);\n" +
-  "        let _e223 = (*B);\n" +
-  "        let _e225 = (*C);\n" +
-  "        return ((((((((-(_e194) - (6f * _e196)) * _e199) * _e201) * _e203) + ((((6f * _e205) + (30f * _e207)) * _e210) * _e212)) + (((-12f * _e215) - (48f * _e217)) * _e220)) + ((8f * _e223) + (24f * _e225))) / 6f);\n" +
+  "    let _e191 = (*x_4);\n" +
+  "    if (_e191 < 2f) {\n" +
+  "        let _e193 = (*B);\n" +
+  "        let _e195 = (*C);\n" +
+  "        let _e198 = (*x_4);\n" +
+  "        let _e200 = (*x_4);\n" +
+  "        let _e202 = (*x_4);\n" +
+  "        let _e204 = (*B);\n" +
+  "        let _e206 = (*C);\n" +
+  "        let _e209 = (*x_4);\n" +
+  "        let _e211 = (*x_4);\n" +
+  "        let _e214 = (*B);\n" +
+  "        let _e216 = (*C);\n" +
+  "        let _e219 = (*x_4);\n" +
+  "        let _e222 = (*B);\n" +
+  "        let _e224 = (*C);\n" +
+  "        return ((((((((-(_e193) - (6f * _e195)) * _e198) * _e200) * _e202) + ((((6f * _e204) + (30f * _e206)) * _e209) * _e211)) + (((-12f * _e214) - (48f * _e216)) * _e219)) + ((8f * _e222) + (24f * _e224))) / 6f);\n" +
   "    }\n" +
   "    return 0f;\n" +
   "}\n" +
@@ -4804,159 +4799,159 @@ pub let wgsl_prim2d_frag : String =
   "    var param_143: vec2<f32>;\n" +
   "    var wsum: f32;\n" +
   "    var acc: vec4<f32>;\n" +
-  "    let _e214 = (*tuv);\n" +
-  "    let _e215 = (*size);\n" +
-  "    t_3 = ((_e214 * _e215) - vec2<f32>(0.5f, 0.5f));\n" +
-  "    let _e218 = t_3;\n" +
-  "    fl = floor(_e218);\n" +
-  "    let _e220 = t_3;\n" +
-  "    let _e221 = fl;\n" +
-  "    fr = (_e220 - _e221);\n" +
-  "    let _e224 = fr[0u];\n" +
-  "    param_116 = (_e224 + 1f);\n" +
-  "    let _e226 = (*B_1);\n" +
-  "    param_117 = _e226;\n" +
-  "    let _e227 = (*C_1);\n" +
-  "    param_118 = _e227;\n" +
-  "    let _e228 = cubic_w_u0028_f1_u003b_f1_u003b_f1_u003b((&param_116), (&param_117), (&param_118));\n" +
-  "    wx0_ = _e228;\n" +
-  "    let _e230 = fr[0u];\n" +
-  "    param_119 = _e230;\n" +
-  "    let _e231 = (*B_1);\n" +
-  "    param_120 = _e231;\n" +
-  "    let _e232 = (*C_1);\n" +
-  "    param_121 = _e232;\n" +
-  "    let _e233 = cubic_w_u0028_f1_u003b_f1_u003b_f1_u003b((&param_119), (&param_120), (&param_121));\n" +
-  "    wx1_ = _e233;\n" +
-  "    let _e235 = fr[0u];\n" +
-  "    param_122 = (_e235 - 1f);\n" +
-  "    let _e237 = (*B_1);\n" +
-  "    param_123 = _e237;\n" +
-  "    let _e238 = (*C_1);\n" +
-  "    param_124 = _e238;\n" +
-  "    let _e239 = cubic_w_u0028_f1_u003b_f1_u003b_f1_u003b((&param_122), (&param_123), (&param_124));\n" +
-  "    wx2_ = _e239;\n" +
-  "    let _e241 = fr[0u];\n" +
-  "    param_125 = (_e241 - 2f);\n" +
-  "    let _e243 = (*B_1);\n" +
-  "    param_126 = _e243;\n" +
-  "    let _e244 = (*C_1);\n" +
-  "    param_127 = _e244;\n" +
-  "    let _e245 = cubic_w_u0028_f1_u003b_f1_u003b_f1_u003b((&param_125), (&param_126), (&param_127));\n" +
-  "    wx3_ = _e245;\n" +
-  "    let _e247 = fr[1u];\n" +
-  "    param_128 = (_e247 + 1f);\n" +
-  "    let _e249 = (*B_1);\n" +
-  "    param_129 = _e249;\n" +
-  "    let _e250 = (*C_1);\n" +
-  "    param_130 = _e250;\n" +
-  "    let _e251 = cubic_w_u0028_f1_u003b_f1_u003b_f1_u003b((&param_128), (&param_129), (&param_130));\n" +
-  "    wy0_ = _e251;\n" +
-  "    let _e253 = fr[1u];\n" +
-  "    param_131 = _e253;\n" +
-  "    let _e254 = (*B_1);\n" +
-  "    param_132 = _e254;\n" +
-  "    let _e255 = (*C_1);\n" +
-  "    param_133 = _e255;\n" +
-  "    let _e256 = cubic_w_u0028_f1_u003b_f1_u003b_f1_u003b((&param_131), (&param_132), (&param_133));\n" +
-  "    wy1_ = _e256;\n" +
-  "    let _e258 = fr[1u];\n" +
-  "    param_134 = (_e258 - 1f);\n" +
-  "    let _e260 = (*B_1);\n" +
-  "    param_135 = _e260;\n" +
-  "    let _e261 = (*C_1);\n" +
-  "    param_136 = _e261;\n" +
-  "    let _e262 = cubic_w_u0028_f1_u003b_f1_u003b_f1_u003b((&param_134), (&param_135), (&param_136));\n" +
-  "    wy2_ = _e262;\n" +
-  "    let _e264 = fr[1u];\n" +
-  "    param_137 = (_e264 - 2f);\n" +
-  "    let _e266 = (*B_1);\n" +
-  "    param_138 = _e266;\n" +
-  "    let _e267 = (*C_1);\n" +
-  "    param_139 = _e267;\n" +
-  "    let _e268 = cubic_w_u0028_f1_u003b_f1_u003b_f1_u003b((&param_137), (&param_138), (&param_139));\n" +
-  "    wy3_ = _e268;\n" +
-  "    let _e269 = wx0_;\n" +
-  "    let _e270 = wx1_;\n" +
-  "    swx0_ = (_e269 + _e270);\n" +
-  "    let _e272 = wx2_;\n" +
-  "    let _e273 = wx3_;\n" +
-  "    swx1_ = (_e272 + _e273);\n" +
-  "    let _e275 = wy0_;\n" +
-  "    let _e276 = wy1_;\n" +
-  "    swy0_ = (_e275 + _e276);\n" +
-  "    let _e278 = wy2_;\n" +
-  "    let _e279 = wy3_;\n" +
-  "    swy1_ = (_e278 + _e279);\n" +
-  "    let _e282 = fl[0u];\n" +
-  "    let _e284 = wx0_;\n" +
-  "    let _e287 = fl[0u];\n" +
-  "    let _e288 = wx1_;\n" +
-  "    let _e291 = swx0_;\n" +
-  "    px0_ = ((((_e282 - 1f) * _e284) + (_e287 * _e288)) / max(_e291, 0.000001f));\n" +
-  "    let _e295 = fl[0u];\n" +
-  "    let _e297 = wx2_;\n" +
-  "    let _e300 = fl[0u];\n" +
-  "    let _e302 = wx3_;\n" +
-  "    let _e305 = swx1_;\n" +
-  "    px1_ = ((((_e295 + 1f) * _e297) + ((_e300 + 2f) * _e302)) / max(_e305, 0.000001f));\n" +
-  "    let _e309 = fl[1u];\n" +
-  "    let _e311 = wy0_;\n" +
-  "    let _e314 = fl[1u];\n" +
-  "    let _e315 = wy1_;\n" +
-  "    let _e318 = swy0_;\n" +
-  "    py0_ = ((((_e309 - 1f) * _e311) + (_e314 * _e315)) / max(_e318, 0.000001f));\n" +
-  "    let _e322 = fl[1u];\n" +
-  "    let _e324 = wy2_;\n" +
-  "    let _e327 = fl[1u];\n" +
-  "    let _e329 = wy3_;\n" +
-  "    let _e332 = swy1_;\n" +
-  "    py1_ = ((((_e322 + 1f) * _e324) + ((_e327 + 2f) * _e329)) / max(_e332, 0.000001f));\n" +
-  "    let _e335 = px0_;\n" +
-  "    let _e337 = py0_;\n" +
-  "    let _e340 = (*size);\n" +
-  "    param_140 = (vec2<f32>((_e335 + 0.5f), (_e337 + 0.5f)) / _e340);\n" +
-  "    let _e342 = image_atlas_sample_u0028_vf2_u003b((&param_140));\n" +
-  "    s0_1 = _e342;\n" +
-  "    let _e343 = px0_;\n" +
-  "    let _e345 = py1_;\n" +
-  "    let _e348 = (*size);\n" +
-  "    param_141 = (vec2<f32>((_e343 + 0.5f), (_e345 + 0.5f)) / _e348);\n" +
-  "    let _e350 = image_atlas_sample_u0028_vf2_u003b((&param_141));\n" +
-  "    s1_1 = _e350;\n" +
-  "    let _e351 = px1_;\n" +
-  "    let _e353 = py0_;\n" +
-  "    let _e356 = (*size);\n" +
-  "    param_142 = (vec2<f32>((_e351 + 0.5f), (_e353 + 0.5f)) / _e356);\n" +
-  "    let _e358 = image_atlas_sample_u0028_vf2_u003b((&param_142));\n" +
-  "    s2_ = _e358;\n" +
-  "    let _e359 = px1_;\n" +
-  "    let _e361 = py1_;\n" +
-  "    let _e364 = (*size);\n" +
-  "    param_143 = (vec2<f32>((_e359 + 0.5f), (_e361 + 0.5f)) / _e364);\n" +
-  "    let _e366 = image_atlas_sample_u0028_vf2_u003b((&param_143));\n" +
-  "    s3_ = _e366;\n" +
-  "    let _e367 = swx0_;\n" +
-  "    let _e368 = swx1_;\n" +
-  "    let _e370 = swy0_;\n" +
-  "    let _e371 = swy1_;\n" +
-  "    wsum = ((_e367 + _e368) * (_e370 + _e371));\n" +
-  "    let _e374 = s0_1;\n" +
-  "    let _e375 = swx0_;\n" +
-  "    let _e376 = swy0_;\n" +
-  "    let _e379 = s1_1;\n" +
-  "    let _e380 = swx0_;\n" +
-  "    let _e381 = swy1_;\n" +
-  "    let _e385 = s2_;\n" +
-  "    let _e386 = swx1_;\n" +
-  "    let _e387 = swy0_;\n" +
-  "    let _e391 = s3_;\n" +
-  "    let _e392 = swx1_;\n" +
-  "    let _e393 = swy1_;\n" +
-  "    acc = ((((_e374 * (_e375 * _e376)) + (_e379 * (_e380 * _e381))) + (_e385 * (_e386 * _e387))) + (_e391 * (_e392 * _e393)));\n" +
-  "    let _e397 = acc;\n" +
-  "    let _e398 = wsum;\n" +
-  "    return (_e397 / vec4(max(_e398, 0.000001f)));\n" +
+  "    let _e213 = (*tuv);\n" +
+  "    let _e214 = (*size);\n" +
+  "    t_3 = ((_e213 * _e214) - vec2<f32>(0.5f, 0.5f));\n" +
+  "    let _e217 = t_3;\n" +
+  "    fl = floor(_e217);\n" +
+  "    let _e219 = t_3;\n" +
+  "    let _e220 = fl;\n" +
+  "    fr = (_e219 - _e220);\n" +
+  "    let _e223 = fr[0u];\n" +
+  "    param_116 = (_e223 + 1f);\n" +
+  "    let _e225 = (*B_1);\n" +
+  "    param_117 = _e225;\n" +
+  "    let _e226 = (*C_1);\n" +
+  "    param_118 = _e226;\n" +
+  "    let _e227 = cubic_w_u0028_f1_u003b_f1_u003b_f1_u003b((&param_116), (&param_117), (&param_118));\n" +
+  "    wx0_ = _e227;\n" +
+  "    let _e229 = fr[0u];\n" +
+  "    param_119 = _e229;\n" +
+  "    let _e230 = (*B_1);\n" +
+  "    param_120 = _e230;\n" +
+  "    let _e231 = (*C_1);\n" +
+  "    param_121 = _e231;\n" +
+  "    let _e232 = cubic_w_u0028_f1_u003b_f1_u003b_f1_u003b((&param_119), (&param_120), (&param_121));\n" +
+  "    wx1_ = _e232;\n" +
+  "    let _e234 = fr[0u];\n" +
+  "    param_122 = (_e234 - 1f);\n" +
+  "    let _e236 = (*B_1);\n" +
+  "    param_123 = _e236;\n" +
+  "    let _e237 = (*C_1);\n" +
+  "    param_124 = _e237;\n" +
+  "    let _e238 = cubic_w_u0028_f1_u003b_f1_u003b_f1_u003b((&param_122), (&param_123), (&param_124));\n" +
+  "    wx2_ = _e238;\n" +
+  "    let _e240 = fr[0u];\n" +
+  "    param_125 = (_e240 - 2f);\n" +
+  "    let _e242 = (*B_1);\n" +
+  "    param_126 = _e242;\n" +
+  "    let _e243 = (*C_1);\n" +
+  "    param_127 = _e243;\n" +
+  "    let _e244 = cubic_w_u0028_f1_u003b_f1_u003b_f1_u003b((&param_125), (&param_126), (&param_127));\n" +
+  "    wx3_ = _e244;\n" +
+  "    let _e246 = fr[1u];\n" +
+  "    param_128 = (_e246 + 1f);\n" +
+  "    let _e248 = (*B_1);\n" +
+  "    param_129 = _e248;\n" +
+  "    let _e249 = (*C_1);\n" +
+  "    param_130 = _e249;\n" +
+  "    let _e250 = cubic_w_u0028_f1_u003b_f1_u003b_f1_u003b((&param_128), (&param_129), (&param_130));\n" +
+  "    wy0_ = _e250;\n" +
+  "    let _e252 = fr[1u];\n" +
+  "    param_131 = _e252;\n" +
+  "    let _e253 = (*B_1);\n" +
+  "    param_132 = _e253;\n" +
+  "    let _e254 = (*C_1);\n" +
+  "    param_133 = _e254;\n" +
+  "    let _e255 = cubic_w_u0028_f1_u003b_f1_u003b_f1_u003b((&param_131), (&param_132), (&param_133));\n" +
+  "    wy1_ = _e255;\n" +
+  "    let _e257 = fr[1u];\n" +
+  "    param_134 = (_e257 - 1f);\n" +
+  "    let _e259 = (*B_1);\n" +
+  "    param_135 = _e259;\n" +
+  "    let _e260 = (*C_1);\n" +
+  "    param_136 = _e260;\n" +
+  "    let _e261 = cubic_w_u0028_f1_u003b_f1_u003b_f1_u003b((&param_134), (&param_135), (&param_136));\n" +
+  "    wy2_ = _e261;\n" +
+  "    let _e263 = fr[1u];\n" +
+  "    param_137 = (_e263 - 2f);\n" +
+  "    let _e265 = (*B_1);\n" +
+  "    param_138 = _e265;\n" +
+  "    let _e266 = (*C_1);\n" +
+  "    param_139 = _e266;\n" +
+  "    let _e267 = cubic_w_u0028_f1_u003b_f1_u003b_f1_u003b((&param_137), (&param_138), (&param_139));\n" +
+  "    wy3_ = _e267;\n" +
+  "    let _e268 = wx0_;\n" +
+  "    let _e269 = wx1_;\n" +
+  "    swx0_ = (_e268 + _e269);\n" +
+  "    let _e271 = wx2_;\n" +
+  "    let _e272 = wx3_;\n" +
+  "    swx1_ = (_e271 + _e272);\n" +
+  "    let _e274 = wy0_;\n" +
+  "    let _e275 = wy1_;\n" +
+  "    swy0_ = (_e274 + _e275);\n" +
+  "    let _e277 = wy2_;\n" +
+  "    let _e278 = wy3_;\n" +
+  "    swy1_ = (_e277 + _e278);\n" +
+  "    let _e281 = fl[0u];\n" +
+  "    let _e283 = wx0_;\n" +
+  "    let _e286 = fl[0u];\n" +
+  "    let _e287 = wx1_;\n" +
+  "    let _e290 = swx0_;\n" +
+  "    px0_ = ((((_e281 - 1f) * _e283) + (_e286 * _e287)) / max(_e290, 0.000001f));\n" +
+  "    let _e294 = fl[0u];\n" +
+  "    let _e296 = wx2_;\n" +
+  "    let _e299 = fl[0u];\n" +
+  "    let _e301 = wx3_;\n" +
+  "    let _e304 = swx1_;\n" +
+  "    px1_ = ((((_e294 + 1f) * _e296) + ((_e299 + 2f) * _e301)) / max(_e304, 0.000001f));\n" +
+  "    let _e308 = fl[1u];\n" +
+  "    let _e310 = wy0_;\n" +
+  "    let _e313 = fl[1u];\n" +
+  "    let _e314 = wy1_;\n" +
+  "    let _e317 = swy0_;\n" +
+  "    py0_ = ((((_e308 - 1f) * _e310) + (_e313 * _e314)) / max(_e317, 0.000001f));\n" +
+  "    let _e321 = fl[1u];\n" +
+  "    let _e323 = wy2_;\n" +
+  "    let _e326 = fl[1u];\n" +
+  "    let _e328 = wy3_;\n" +
+  "    let _e331 = swy1_;\n" +
+  "    py1_ = ((((_e321 + 1f) * _e323) + ((_e326 + 2f) * _e328)) / max(_e331, 0.000001f));\n" +
+  "    let _e334 = px0_;\n" +
+  "    let _e336 = py0_;\n" +
+  "    let _e339 = (*size);\n" +
+  "    param_140 = (vec2<f32>((_e334 + 0.5f), (_e336 + 0.5f)) / _e339);\n" +
+  "    let _e341 = image_atlas_sample_u0028_vf2_u003b((&param_140));\n" +
+  "    s0_1 = _e341;\n" +
+  "    let _e342 = px0_;\n" +
+  "    let _e344 = py1_;\n" +
+  "    let _e347 = (*size);\n" +
+  "    param_141 = (vec2<f32>((_e342 + 0.5f), (_e344 + 0.5f)) / _e347);\n" +
+  "    let _e349 = image_atlas_sample_u0028_vf2_u003b((&param_141));\n" +
+  "    s1_1 = _e349;\n" +
+  "    let _e350 = px1_;\n" +
+  "    let _e352 = py0_;\n" +
+  "    let _e355 = (*size);\n" +
+  "    param_142 = (vec2<f32>((_e350 + 0.5f), (_e352 + 0.5f)) / _e355);\n" +
+  "    let _e357 = image_atlas_sample_u0028_vf2_u003b((&param_142));\n" +
+  "    s2_ = _e357;\n" +
+  "    let _e358 = px1_;\n" +
+  "    let _e360 = py1_;\n" +
+  "    let _e363 = (*size);\n" +
+  "    param_143 = (vec2<f32>((_e358 + 0.5f), (_e360 + 0.5f)) / _e363);\n" +
+  "    let _e365 = image_atlas_sample_u0028_vf2_u003b((&param_143));\n" +
+  "    s3_ = _e365;\n" +
+  "    let _e366 = swx0_;\n" +
+  "    let _e367 = swx1_;\n" +
+  "    let _e369 = swy0_;\n" +
+  "    let _e370 = swy1_;\n" +
+  "    wsum = ((_e366 + _e367) * (_e369 + _e370));\n" +
+  "    let _e373 = s0_1;\n" +
+  "    let _e374 = swx0_;\n" +
+  "    let _e375 = swy0_;\n" +
+  "    let _e378 = s1_1;\n" +
+  "    let _e379 = swx0_;\n" +
+  "    let _e380 = swy1_;\n" +
+  "    let _e384 = s2_;\n" +
+  "    let _e385 = swx1_;\n" +
+  "    let _e386 = swy0_;\n" +
+  "    let _e390 = s3_;\n" +
+  "    let _e391 = swx1_;\n" +
+  "    let _e392 = swy1_;\n" +
+  "    acc = ((((_e373 * (_e374 * _e375)) + (_e378 * (_e379 * _e380))) + (_e384 * (_e385 * _e386))) + (_e390 * (_e391 * _e392)));\n" +
+  "    let _e396 = acc;\n" +
+  "    let _e397 = wsum;\n" +
+  "    return (_e396 / vec4(max(_e397, 0.000001f)));\n" +
   "}\n" +
   "fn image_sample_u0028_vf2_u003b(tuv_1: ptr<function, vec2<f32>>) -> vec4<f32> {\n" +
   "    var size_1: vec2<f32>;\n" +
@@ -4968,38 +4963,38 @@ pub let wgsl_prim2d_frag : String =
   "    var param_147: f32;\n" +
   "    var param_148: f32;\n" +
   "    var param_149: vec2<f32>;\n" +
-  "    let _e167 = v_grad_pts2_1;\n" +
-  "    size_1 = _e167.xy;\n" +
-  "    let _e170 = v_grad_pts2_1[2u];\n" +
-  "    code = i32((_e170 + 0.5f));\n" +
-  "    let _e173 = code;\n" +
-  "    if (_e173 == 1i) {\n" +
-  "        let _e175 = (*tuv_1);\n" +
-  "        let _e176 = size_1;\n" +
-  "        let _e180 = size_1;\n" +
-  "        q_3 = ((floor((_e175 * _e176)) + vec2<f32>(0.5f, 0.5f)) / _e180);\n" +
-  "        let _e182 = q_3;\n" +
-  "        param_144 = _e182;\n" +
-  "        let _e183 = image_atlas_sample_u0028_vf2_u003b((&param_144));\n" +
-  "        return _e183;\n" +
+  "    let _e166 = v_grad_pts2_1;\n" +
+  "    size_1 = _e166.xy;\n" +
+  "    let _e169 = v_grad_pts2_1[2u];\n" +
+  "    code = i32((_e169 + 0.5f));\n" +
+  "    let _e172 = code;\n" +
+  "    if (_e172 == 1i) {\n" +
+  "        let _e174 = (*tuv_1);\n" +
+  "        let _e175 = size_1;\n" +
+  "        let _e179 = size_1;\n" +
+  "        q_3 = ((floor((_e174 * _e175)) + vec2<f32>(0.5f, 0.5f)) / _e179);\n" +
+  "        let _e181 = q_3;\n" +
+  "        param_144 = _e181;\n" +
+  "        let _e182 = image_atlas_sample_u0028_vf2_u003b((&param_144));\n" +
+  "        return _e182;\n" +
   "    }\n" +
-  "    let _e184 = code;\n" +
-  "    if (_e184 == 2i) {\n" +
-  "        let _e186 = (*tuv_1);\n" +
-  "        param_145 = _e186;\n" +
-  "        let _e187 = size_1;\n" +
-  "        param_146 = _e187;\n" +
-  "        let _e189 = v_grad_pts2_1[3u];\n" +
-  "        param_147 = _e189;\n" +
-  "        let _e191 = v_grad_pts3_1[0u];\n" +
-  "        param_148 = _e191;\n" +
-  "        let _e192 = image_cubic_sample_u0028_vf2_u003b_vf2_u003b_f1_u003b_f1_u003b((&param_145), (&param_146), (&param_147), (&param_148));\n" +
-  "        return _e192;\n" +
+  "    let _e183 = code;\n" +
+  "    if (_e183 == 2i) {\n" +
+  "        let _e185 = (*tuv_1);\n" +
+  "        param_145 = _e185;\n" +
+  "        let _e186 = size_1;\n" +
+  "        param_146 = _e186;\n" +
+  "        let _e188 = v_grad_pts2_1[3u];\n" +
+  "        param_147 = _e188;\n" +
+  "        let _e190 = v_grad_pts3_1[0u];\n" +
+  "        param_148 = _e190;\n" +
+  "        let _e191 = image_cubic_sample_u0028_vf2_u003b_vf2_u003b_f1_u003b_f1_u003b((&param_145), (&param_146), (&param_147), (&param_148));\n" +
+  "        return _e191;\n" +
   "    }\n" +
-  "    let _e193 = (*tuv_1);\n" +
-  "    param_149 = _e193;\n" +
-  "    let _e194 = image_atlas_sample_u0028_vf2_u003b((&param_149));\n" +
-  "    return _e194;\n" +
+  "    let _e192 = (*tuv_1);\n" +
+  "    param_149 = _e192;\n" +
+  "    let _e193 = image_atlas_sample_u0028_vf2_u003b((&param_149));\n" +
+  "    return _e193;\n" +
   "}\n" +
   "fn evalGradient_u0028_vf2_u003b(pt_3: ptr<function, vec2<f32>>) -> vec4<f32> {\n" +
   "    var gtype_1: i32;\n" +
@@ -5115,222 +5110,222 @@ pub let wgsl_prim2d_frag : String =
   "    var phi_3014_: bool;\n" +
   "    var phi_3015_: bool;\n" +
   "    var phi_3016_: bool;\n" +
-  "    let _e267 = v_grad_meta_1[0u];\n" +
-  "    gtype_1 = i32((_e267 + 0.5f));\n" +
-  "    let _e270 = gtype_1;\n" +
-  "    if (_e270 == 0i) {\n" +
-  "        let _e272 = v_fill_1;\n" +
-  "        return _e272;\n" +
+  "    let _e266 = v_grad_meta_1[0u];\n" +
+  "    gtype_1 = i32((_e266 + 0.5f));\n" +
+  "    let _e269 = gtype_1;\n" +
+  "    if (_e269 == 0i) {\n" +
+  "        let _e271 = v_fill_1;\n" +
+  "        return _e271;\n" +
   "    }\n" +
-  "    let _e273 = gtype_1;\n" +
-  "    if (_e273 == 4i) {\n" +
-  "        let _e276 = v_grad_pts_1[0u];\n" +
-  "        let _e278 = (*pt_3)[0u];\n" +
-  "        let _e281 = v_grad_pts_1[1u];\n" +
-  "        let _e283 = (*pt_3)[1u];\n" +
-  "        let _e287 = v_grad_pts_1[2u];\n" +
-  "        let _e290 = v_grad_pts_1[3u];\n" +
-  "        let _e292 = (*pt_3)[0u];\n" +
-  "        let _e295 = v_grad_extra_1[0u];\n" +
-  "        let _e297 = (*pt_3)[1u];\n" +
-  "        let _e301 = v_grad_extra_1[1u];\n" +
-  "        puv = vec2<f32>((((_e276 * _e278) + (_e281 * _e283)) + _e287), (((_e290 * _e292) + (_e295 * _e297)) + _e301));\n" +
-  "        let _e305 = v_grad_meta_1[1u];\n" +
-  "        packed_tile = i32((_e305 + 0.5f));\n" +
-  "        let _e308 = packed_tile;\n" +
-  "        tx_mode = (_e308 & 3i);\n" +
-  "        let _e310 = packed_tile;\n" +
-  "        ty_mode = ((_e310 >> bitcast<u32>(2i)) & 3i);\n" +
-  "        let _e314 = tx_mode;\n" +
-  "        let _e315 = (_e314 == 3i);\n" +
-  "        phi_2997_ = _e315;\n" +
-  "        if _e315 {\n" +
-  "            let _e317 = puv[0u];\n" +
-  "            let _e318 = (_e317 < 0f);\n" +
-  "            phi_2996_ = _e318;\n" +
-  "            if !(_e318) {\n" +
-  "                let _e321 = puv[0u];\n" +
-  "                phi_2996_ = (_e321 > 1f);\n" +
+  "    let _e272 = gtype_1;\n" +
+  "    if (_e272 == 4i) {\n" +
+  "        let _e275 = v_grad_pts_1[0u];\n" +
+  "        let _e277 = (*pt_3)[0u];\n" +
+  "        let _e280 = v_grad_pts_1[1u];\n" +
+  "        let _e282 = (*pt_3)[1u];\n" +
+  "        let _e286 = v_grad_pts_1[2u];\n" +
+  "        let _e289 = v_grad_pts_1[3u];\n" +
+  "        let _e291 = (*pt_3)[0u];\n" +
+  "        let _e294 = v_grad_extra_1[0u];\n" +
+  "        let _e296 = (*pt_3)[1u];\n" +
+  "        let _e300 = v_grad_extra_1[1u];\n" +
+  "        puv = vec2<f32>((((_e275 * _e277) + (_e280 * _e282)) + _e286), (((_e289 * _e291) + (_e294 * _e296)) + _e300));\n" +
+  "        let _e304 = v_grad_meta_1[1u];\n" +
+  "        packed_tile = i32((_e304 + 0.5f));\n" +
+  "        let _e307 = packed_tile;\n" +
+  "        tx_mode = (_e307 & 3i);\n" +
+  "        let _e309 = packed_tile;\n" +
+  "        ty_mode = ((_e309 >> bitcast<u32>(2i)) & 3i);\n" +
+  "        let _e313 = tx_mode;\n" +
+  "        let _e314 = (_e313 == 3i);\n" +
+  "        phi_2997_ = _e314;\n" +
+  "        if _e314 {\n" +
+  "            let _e316 = puv[0u];\n" +
+  "            let _e317 = (_e316 < 0f);\n" +
+  "            phi_2996_ = _e317;\n" +
+  "            if !(_e317) {\n" +
+  "                let _e320 = puv[0u];\n" +
+  "                phi_2996_ = (_e320 > 1f);\n" +
   "            }\n" +
-  "            let _e324 = phi_2996_;\n" +
-  "            phi_2997_ = _e324;\n" +
+  "            let _e323 = phi_2996_;\n" +
+  "            phi_2997_ = _e323;\n" +
   "        }\n" +
-  "        let _e326 = phi_2997_;\n" +
-  "        phi_3016_ = _e326;\n" +
-  "        if !(_e326) {\n" +
-  "            let _e328 = ty_mode;\n" +
-  "            let _e329 = (_e328 == 3i);\n" +
-  "            phi_3015_ = _e329;\n" +
-  "            if _e329 {\n" +
-  "                let _e331 = puv[1u];\n" +
-  "                let _e332 = (_e331 < 0f);\n" +
-  "                phi_3014_ = _e332;\n" +
-  "                if !(_e332) {\n" +
-  "                    let _e335 = puv[1u];\n" +
-  "                    phi_3014_ = (_e335 > 1f);\n" +
+  "        let _e325 = phi_2997_;\n" +
+  "        phi_3016_ = _e325;\n" +
+  "        if !(_e325) {\n" +
+  "            let _e327 = ty_mode;\n" +
+  "            let _e328 = (_e327 == 3i);\n" +
+  "            phi_3015_ = _e328;\n" +
+  "            if _e328 {\n" +
+  "                let _e330 = puv[1u];\n" +
+  "                let _e331 = (_e330 < 0f);\n" +
+  "                phi_3014_ = _e331;\n" +
+  "                if !(_e331) {\n" +
+  "                    let _e334 = puv[1u];\n" +
+  "                    phi_3014_ = (_e334 > 1f);\n" +
   "                }\n" +
-  "                let _e338 = phi_3014_;\n" +
-  "                phi_3015_ = _e338;\n" +
+  "                let _e337 = phi_3014_;\n" +
+  "                phi_3015_ = _e337;\n" +
   "            }\n" +
-  "            let _e340 = phi_3015_;\n" +
-  "            phi_3016_ = _e340;\n" +
+  "            let _e339 = phi_3015_;\n" +
+  "            phi_3016_ = _e339;\n" +
   "        }\n" +
-  "        let _e342 = phi_3016_;\n" +
-  "        if _e342 {\n" +
+  "        let _e341 = phi_3016_;\n" +
+  "        if _e341 {\n" +
   "            return vec4<f32>(0f, 0f, 0f, 0f);\n" +
   "        }\n" +
-  "        let _e344 = puv[0u];\n" +
-  "        param_150 = _e344;\n" +
-  "        let _e345 = tx_mode;\n" +
-  "        param_151 = _e345;\n" +
-  "        let _e346 = tileParam_u0028_f1_u003b_i1_u003b((&param_150), (&param_151));\n" +
-  "        let _e348 = puv[1u];\n" +
-  "        param_152 = _e348;\n" +
-  "        let _e349 = ty_mode;\n" +
-  "        param_153 = _e349;\n" +
-  "        let _e350 = tileParam_u0028_f1_u003b_i1_u003b((&param_152), (&param_153));\n" +
-  "        tuv_2 = vec2<f32>(_e346, _e350);\n" +
-  "        let _e352 = tuv_2;\n" +
-  "        param_154 = _e352;\n" +
-  "        let _e353 = image_sample_u0028_vf2_u003b((&param_154));\n" +
-  "        tex = _e353;\n" +
-  "        let _e354 = tex;\n" +
-  "        let _e356 = v_fill_1;\n" +
-  "        let _e358 = (_e354.xyz * _e356.xyz);\n" +
-  "        let _e360 = tex[3u];\n" +
-  "        let _e362 = v_fill_1[3u];\n" +
-  "        return vec4<f32>(_e358.x, _e358.y, _e358.z, (_e360 * _e362));\n" +
+  "        let _e343 = puv[0u];\n" +
+  "        param_150 = _e343;\n" +
+  "        let _e344 = tx_mode;\n" +
+  "        param_151 = _e344;\n" +
+  "        let _e345 = tileParam_u0028_f1_u003b_i1_u003b((&param_150), (&param_151));\n" +
+  "        let _e347 = puv[1u];\n" +
+  "        param_152 = _e347;\n" +
+  "        let _e348 = ty_mode;\n" +
+  "        param_153 = _e348;\n" +
+  "        let _e349 = tileParam_u0028_f1_u003b_i1_u003b((&param_152), (&param_153));\n" +
+  "        tuv_2 = vec2<f32>(_e345, _e349);\n" +
+  "        let _e351 = tuv_2;\n" +
+  "        param_154 = _e351;\n" +
+  "        let _e352 = image_sample_u0028_vf2_u003b((&param_154));\n" +
+  "        tex = _e352;\n" +
+  "        let _e353 = tex;\n" +
+  "        let _e355 = v_fill_1;\n" +
+  "        let _e357 = (_e353.xyz * _e355.xyz);\n" +
+  "        let _e359 = tex[3u];\n" +
+  "        let _e361 = v_fill_1[3u];\n" +
+  "        return vec4<f32>(_e357.x, _e357.y, _e357.z, (_e359 * _e361));\n" +
   "    }\n" +
-  "    let _e369 = v_grad_meta_1[1u];\n" +
-  "    tile_1 = i32((_e369 + 0.5f));\n" +
-  "    let _e373 = v_grad_meta_1[2u];\n" +
-  "    off_2 = i32((_e373 + 0.5f));\n" +
-  "    let _e377 = v_grad_meta_1[3u];\n" +
-  "    cnt_2 = i32((_e377 + 0.5f));\n" +
-  "    let _e380 = gtype_1;\n" +
-  "    if (_e380 == 5i) {\n" +
-  "        let _e383 = v_grad_pts3_1[0u];\n" +
-  "        radial = i32((_e383 + 0.5f));\n" +
-  "        let _e386 = radial;\n" +
-  "        if (_e386 == 1i) {\n" +
-  "            let _e388 = (*pt_3);\n" +
-  "            let _e389 = v_grad_pts_1;\n" +
-  "            d_1 = (_e388 - _e389.xy);\n" +
-  "            let _e392 = d_1;\n" +
-  "            let _e395 = v_grad_pts_1[2u];\n" +
-  "            let _e398 = v_grad_pts_1[3u];\n" +
-  "            t_4 = ((length(_e392) - _e395) / _e398);\n" +
+  "    let _e368 = v_grad_meta_1[1u];\n" +
+  "    tile_1 = i32((_e368 + 0.5f));\n" +
+  "    let _e372 = v_grad_meta_1[2u];\n" +
+  "    off_2 = i32((_e372 + 0.5f));\n" +
+  "    let _e376 = v_grad_meta_1[3u];\n" +
+  "    cnt_2 = i32((_e376 + 0.5f));\n" +
+  "    let _e379 = gtype_1;\n" +
+  "    if (_e379 == 5i) {\n" +
+  "        let _e382 = v_grad_pts3_1[0u];\n" +
+  "        radial = i32((_e382 + 0.5f));\n" +
+  "        let _e385 = radial;\n" +
+  "        if (_e385 == 1i) {\n" +
+  "            let _e387 = (*pt_3);\n" +
+  "            let _e388 = v_grad_pts_1;\n" +
+  "            d_1 = (_e387 - _e388.xy);\n" +
+  "            let _e391 = d_1;\n" +
+  "            let _e394 = v_grad_pts_1[2u];\n" +
+  "            let _e397 = v_grad_pts_1[3u];\n" +
+  "            t_4 = ((length(_e391) - _e394) / _e397);\n" +
   "        } else {\n" +
-  "            let _e401 = v_grad_pts_1[0u];\n" +
-  "            let _e403 = (*pt_3)[0u];\n" +
-  "            let _e406 = v_grad_pts_1[1u];\n" +
-  "            let _e408 = (*pt_3)[1u];\n" +
-  "            let _e412 = v_grad_pts_1[2u];\n" +
-  "            let _e415 = v_grad_pts2_1[0u];\n" +
-  "            let _e417 = (*pt_3)[0u];\n" +
-  "            let _e420 = v_grad_pts2_1[1u];\n" +
-  "            let _e422 = (*pt_3)[1u];\n" +
-  "            let _e426 = v_grad_pts2_1[2u];\n" +
-  "            p_4 = vec2<f32>((((_e401 * _e403) + (_e406 * _e408)) + _e412), (((_e415 * _e417) + (_e420 * _e422)) + _e426));\n" +
-  "            let _e430 = v_grad_pts_1[3u];\n" +
-  "            r0_1 = _e430;\n" +
-  "            let _e432 = v_grad_pts2_1[3u];\n" +
-  "            dr = _e432;\n" +
+  "            let _e400 = v_grad_pts_1[0u];\n" +
+  "            let _e402 = (*pt_3)[0u];\n" +
+  "            let _e405 = v_grad_pts_1[1u];\n" +
+  "            let _e407 = (*pt_3)[1u];\n" +
+  "            let _e411 = v_grad_pts_1[2u];\n" +
+  "            let _e414 = v_grad_pts2_1[0u];\n" +
+  "            let _e416 = (*pt_3)[0u];\n" +
+  "            let _e419 = v_grad_pts2_1[1u];\n" +
+  "            let _e421 = (*pt_3)[1u];\n" +
+  "            let _e425 = v_grad_pts2_1[2u];\n" +
+  "            p_4 = vec2<f32>((((_e400 * _e402) + (_e405 * _e407)) + _e411), (((_e414 * _e416) + (_e419 * _e421)) + _e425));\n" +
+  "            let _e429 = v_grad_pts_1[3u];\n" +
+  "            r0_1 = _e429;\n" +
+  "            let _e431 = v_grad_pts2_1[3u];\n" +
+  "            dr = _e431;\n" +
+  "            let _e432 = dr;\n" +
   "            let _e433 = dr;\n" +
-  "            let _e434 = dr;\n" +
-  "            A = (1f - (_e433 * _e434));\n" +
-  "            let _e438 = p_4[0u];\n" +
-  "            let _e439 = r0_1;\n" +
-  "            let _e440 = dr;\n" +
-  "            B_2 = (-2f * (_e438 + (_e439 * _e440)));\n" +
-  "            let _e445 = p_4[0u];\n" +
-  "            let _e447 = p_4[0u];\n" +
-  "            let _e450 = p_4[1u];\n" +
-  "            let _e452 = p_4[1u];\n" +
+  "            A = (1f - (_e432 * _e433));\n" +
+  "            let _e437 = p_4[0u];\n" +
+  "            let _e438 = r0_1;\n" +
+  "            let _e439 = dr;\n" +
+  "            B_2 = (-2f * (_e437 + (_e438 * _e439)));\n" +
+  "            let _e444 = p_4[0u];\n" +
+  "            let _e446 = p_4[0u];\n" +
+  "            let _e449 = p_4[1u];\n" +
+  "            let _e451 = p_4[1u];\n" +
+  "            let _e454 = r0_1;\n" +
   "            let _e455 = r0_1;\n" +
-  "            let _e456 = r0_1;\n" +
-  "            C_2 = (((_e445 * _e447) + (_e450 * _e452)) - (_e455 * _e456));\n" +
+  "            C_2 = (((_e444 * _e446) + (_e449 * _e451)) - (_e454 * _e455));\n" +
   "            eps_1 = 0.00001f;\n" +
-  "            let _e459 = dr;\n" +
-  "            let _e461 = eps_1;\n" +
-  "            if (abs(_e459) < _e461) {\n" +
+  "            let _e458 = dr;\n" +
+  "            let _e460 = eps_1;\n" +
+  "            if (abs(_e458) < _e460) {\n" +
+  "                let _e462 = B_2;\n" +
   "                let _e463 = B_2;\n" +
-  "                let _e464 = B_2;\n" +
-  "                let _e466 = C_2;\n" +
-  "                disc = ((_e463 * _e464) - (4f * _e466));\n" +
-  "                let _e469 = disc;\n" +
-  "                if (_e469 < 0f) {\n" +
+  "                let _e465 = C_2;\n" +
+  "                disc = ((_e462 * _e463) - (4f * _e465));\n" +
+  "                let _e468 = disc;\n" +
+  "                if (_e468 < 0f) {\n" +
   "                    local_18 = -1f;\n" +
   "                } else {\n" +
-  "                    let _e471 = B_2;\n" +
-  "                    let _e473 = disc;\n" +
-  "                    local_18 = ((-(_e471) + sqrt(_e473)) * 0.5f);\n" +
+  "                    let _e470 = B_2;\n" +
+  "                    let _e472 = disc;\n" +
+  "                    local_18 = ((-(_e470) + sqrt(_e472)) * 0.5f);\n" +
   "                }\n" +
-  "                let _e477 = local_18;\n" +
-  "                t_4 = _e477;\n" +
+  "                let _e476 = local_18;\n" +
+  "                t_4 = _e476;\n" +
   "            } else {\n" +
-  "                let _e478 = A;\n" +
-  "                let _e480 = eps_1;\n" +
-  "                if (abs(_e478) < _e480) {\n" +
-  "                    let _e482 = B_2;\n" +
-  "                    let _e484 = eps_1;\n" +
-  "                    if (abs(_e482) < _e484) {\n" +
+  "                let _e477 = A;\n" +
+  "                let _e479 = eps_1;\n" +
+  "                if (abs(_e477) < _e479) {\n" +
+  "                    let _e481 = B_2;\n" +
+  "                    let _e483 = eps_1;\n" +
+  "                    if (abs(_e481) < _e483) {\n" +
   "                        local_19 = -1f;\n" +
   "                    } else {\n" +
-  "                        let _e486 = C_2;\n" +
-  "                        let _e488 = B_2;\n" +
-  "                        local_19 = (-(_e486) / _e488);\n" +
+  "                        let _e485 = C_2;\n" +
+  "                        let _e487 = B_2;\n" +
+  "                        local_19 = (-(_e485) / _e487);\n" +
   "                    }\n" +
-  "                    let _e490 = local_19;\n" +
-  "                    t_4 = _e490;\n" +
+  "                    let _e489 = local_19;\n" +
+  "                    t_4 = _e489;\n" +
   "                } else {\n" +
+  "                    let _e490 = B_2;\n" +
   "                    let _e491 = B_2;\n" +
-  "                    let _e492 = B_2;\n" +
-  "                    let _e494 = A;\n" +
-  "                    let _e496 = C_2;\n" +
-  "                    disc_1 = ((_e491 * _e492) - ((4f * _e494) * _e496));\n" +
-  "                    let _e499 = disc_1;\n" +
-  "                    if (_e499 < 0f) {\n" +
+  "                    let _e493 = A;\n" +
+  "                    let _e495 = C_2;\n" +
+  "                    disc_1 = ((_e490 * _e491) - ((4f * _e493) * _e495));\n" +
+  "                    let _e498 = disc_1;\n" +
+  "                    if (_e498 < 0f) {\n" +
   "                        t_4 = -1f;\n" +
   "                    } else {\n" +
-  "                        let _e501 = disc_1;\n" +
-  "                        sq = sqrt(_e501);\n" +
-  "                        let _e503 = A;\n" +
-  "                        inv2a = (1f / (2f * _e503));\n" +
-  "                        let _e506 = B_2;\n" +
-  "                        let _e508 = sq;\n" +
-  "                        let _e510 = inv2a;\n" +
-  "                        t0_ = ((-(_e506) - _e508) * _e510);\n" +
-  "                        let _e512 = B_2;\n" +
-  "                        let _e514 = sq;\n" +
-  "                        let _e516 = inv2a;\n" +
-  "                        t1_ = ((-(_e512) + _e514) * _e516);\n" +
-  "                        let _e518 = r0_1;\n" +
-  "                        let _e519 = t0_;\n" +
-  "                        let _e520 = dr;\n" +
-  "                        let _e523 = eps_1;\n" +
-  "                        v0ok = ((_e518 + (_e519 * _e520)) >= -(_e523));\n" +
-  "                        let _e526 = r0_1;\n" +
-  "                        let _e527 = t1_;\n" +
-  "                        let _e528 = dr;\n" +
-  "                        let _e531 = eps_1;\n" +
-  "                        v1ok = ((_e526 + (_e527 * _e528)) >= -(_e531));\n" +
-  "                        let _e534 = v0ok;\n" +
-  "                        let _e535 = v1ok;\n" +
-  "                        if (_e534 && _e535) {\n" +
-  "                            let _e537 = t0_;\n" +
-  "                            let _e538 = t1_;\n" +
-  "                            t_4 = min(_e537, _e538);\n" +
+  "                        let _e500 = disc_1;\n" +
+  "                        sq = sqrt(_e500);\n" +
+  "                        let _e502 = A;\n" +
+  "                        inv2a = (1f / (2f * _e502));\n" +
+  "                        let _e505 = B_2;\n" +
+  "                        let _e507 = sq;\n" +
+  "                        let _e509 = inv2a;\n" +
+  "                        t0_ = ((-(_e505) - _e507) * _e509);\n" +
+  "                        let _e511 = B_2;\n" +
+  "                        let _e513 = sq;\n" +
+  "                        let _e515 = inv2a;\n" +
+  "                        t1_ = ((-(_e511) + _e513) * _e515);\n" +
+  "                        let _e517 = r0_1;\n" +
+  "                        let _e518 = t0_;\n" +
+  "                        let _e519 = dr;\n" +
+  "                        let _e522 = eps_1;\n" +
+  "                        v0ok = ((_e517 + (_e518 * _e519)) >= -(_e522));\n" +
+  "                        let _e525 = r0_1;\n" +
+  "                        let _e526 = t1_;\n" +
+  "                        let _e527 = dr;\n" +
+  "                        let _e530 = eps_1;\n" +
+  "                        v1ok = ((_e525 + (_e526 * _e527)) >= -(_e530));\n" +
+  "                        let _e533 = v0ok;\n" +
+  "                        let _e534 = v1ok;\n" +
+  "                        if (_e533 && _e534) {\n" +
+  "                            let _e536 = t0_;\n" +
+  "                            let _e537 = t1_;\n" +
+  "                            t_4 = min(_e536, _e537);\n" +
   "                        } else {\n" +
-  "                            let _e540 = v0ok;\n" +
-  "                            if _e540 {\n" +
-  "                                let _e541 = t0_;\n" +
-  "                                t_4 = _e541;\n" +
+  "                            let _e539 = v0ok;\n" +
+  "                            if _e539 {\n" +
+  "                                let _e540 = t0_;\n" +
+  "                                t_4 = _e540;\n" +
   "                            } else {\n" +
-  "                                let _e542 = v1ok;\n" +
-  "                                if _e542 {\n" +
-  "                                    let _e543 = t1_;\n" +
-  "                                    t_4 = _e543;\n" +
+  "                                let _e541 = v1ok;\n" +
+  "                                if _e541 {\n" +
+  "                                    let _e542 = t1_;\n" +
+  "                                    t_4 = _e542;\n" +
   "                                } else {\n" +
   "                                    t_4 = -1f;\n" +
   "                                }\n" +
@@ -5340,239 +5335,239 @@ pub let wgsl_prim2d_frag : String =
   "                }\n" +
   "            }\n" +
   "        }\n" +
-  "        let _e544 = t_4;\n" +
-  "        param_155 = _e544;\n" +
-  "        let _e545 = tile_1;\n" +
-  "        param_156 = _e545;\n" +
-  "        let _e546 = tileParam_u0028_f1_u003b_i1_u003b((&param_155), (&param_156));\n" +
-  "        t_4 = _e546;\n" +
-  "        let _e547 = t_4;\n" +
-  "        param_157 = _e547;\n" +
-  "        let _e548 = off_2;\n" +
-  "        param_158 = _e548;\n" +
-  "        let _e549 = cnt_2;\n" +
-  "        param_159 = _e549;\n" +
-  "        let _e550 = ramp_lookup_u0028_f1_u003b_i1_u003b_i1_u003b((&param_157), (&param_158), (&param_159));\n" +
-  "        return _e550;\n" +
+  "        let _e543 = t_4;\n" +
+  "        param_155 = _e543;\n" +
+  "        let _e544 = tile_1;\n" +
+  "        param_156 = _e544;\n" +
+  "        let _e545 = tileParam_u0028_f1_u003b_i1_u003b((&param_155), (&param_156));\n" +
+  "        t_4 = _e545;\n" +
+  "        let _e546 = t_4;\n" +
+  "        param_157 = _e546;\n" +
+  "        let _e547 = off_2;\n" +
+  "        param_158 = _e547;\n" +
+  "        let _e548 = cnt_2;\n" +
+  "        param_159 = _e548;\n" +
+  "        let _e549 = ramp_lookup_u0028_f1_u003b_i1_u003b_i1_u003b((&param_157), (&param_158), (&param_159));\n" +
+  "        return _e549;\n" +
   "    }\n" +
-  "    let _e551 = gtype_1;\n" +
-  "    if (_e551 == 6i) {\n" +
-  "        let _e553 = (*pt_3);\n" +
-  "        param_160 = _e553;\n" +
-  "        let _e554 = v_grad_pts_1;\n" +
-  "        param_161 = _e554;\n" +
-  "        let _e556 = v_grad_extra_1[0u];\n" +
-  "        param_162 = _e556;\n" +
-  "        let _e557 = perlin_color_u0028_vf2_u003b_vf4_u003b_f1_u003b((&param_160), (&param_161), (&param_162));\n" +
-  "        return _e557;\n" +
+  "    let _e550 = gtype_1;\n" +
+  "    if (_e550 == 6i) {\n" +
+  "        let _e552 = (*pt_3);\n" +
+  "        param_160 = _e552;\n" +
+  "        let _e553 = v_grad_pts_1;\n" +
+  "        param_161 = _e553;\n" +
+  "        let _e555 = v_grad_extra_1[0u];\n" +
+  "        param_162 = _e555;\n" +
+  "        let _e556 = perlin_color_u0028_vf2_u003b_vf4_u003b_f1_u003b((&param_160), (&param_161), (&param_162));\n" +
+  "        return _e556;\n" +
   "    }\n" +
-  "    let _e558 = gtype_1;\n" +
-  "    if (_e558 == 7i) {\n" +
-  "        let _e561 = v_grad_pts2_1[1u];\n" +
-  "        mode_3 = i32((_e561 + 0.5f));\n" +
-  "        let _e565 = v_grad_pts2_1[2u];\n" +
-  "        solid_is_dst = i32((_e565 + 0.5f));\n" +
-  "        let _e569 = v_grad_pts2_1[3u];\n" +
-  "        nested = i32((_e569 + 0.5f));\n" +
-  "        let _e572 = off_2;\n" +
-  "        let _e576 = unnamed.stops[_e572].color;\n" +
-  "        solid_c = _e576;\n" +
-  "        let _e577 = nested;\n" +
-  "        if (_e577 == 1i) {\n" +
-  "            let _e580 = v_grad_pts3_1[0u];\n" +
-  "            imode = i32((_e580 + 0.5f));\n" +
-  "            let _e584 = v_grad_pts3_1[1u];\n" +
-  "            i_solid_dst = i32((_e584 + 0.5f));\n" +
-  "            let _e587 = off_2;\n" +
-  "            let _e592 = unnamed.stops[(_e587 + 1i)].color;\n" +
-  "            i_solid = _e592;\n" +
-  "            let _e594 = v_grad_pts2_1[0u];\n" +
-  "            let _e597 = off_2;\n" +
-  "            let _e599 = cnt_2;\n" +
-  "            param_163 = i32((_e594 + 0.5f));\n" +
-  "            let _e601 = (*pt_3);\n" +
-  "            param_164 = _e601;\n" +
-  "            let _e602 = v_grad_pts_1;\n" +
-  "            param_165 = _e602;\n" +
-  "            let _e604 = v_grad_extra_1[0u];\n" +
-  "            param_166 = _e604;\n" +
-  "            let _e605 = tile_1;\n" +
-  "            param_167 = _e605;\n" +
-  "            param_168 = (_e597 + 2i);\n" +
-  "            param_169 = (_e599 - 2i);\n" +
-  "            let _e606 = child_eval_u0028_i1_u003b_vf2_u003b_vf4_u003b_f1_u003b_i1_u003b_i1_u003b_i1_u003b((&param_163), (&param_164), (&param_165), (&param_166), (&param_167), (&param_168), (&param_169));\n" +
-  "            leaf_c = _e606;\n" +
-  "            let _e607 = i_solid_dst;\n" +
-  "            if (_e607 == 1i) {\n" +
-  "                let _e609 = leaf_c;\n" +
-  "                param_170 = _e609;\n" +
-  "                let _e610 = to_premul_u0028_vf4_u003b((&param_170));\n" +
-  "                let _e611 = i_solid;\n" +
-  "                param_171 = _e611;\n" +
-  "                let _e612 = to_premul_u0028_vf4_u003b((&param_171));\n" +
-  "                let _e613 = imode;\n" +
-  "                param_172 = _e613;\n" +
-  "                param_173 = _e610;\n" +
-  "                param_174 = _e612;\n" +
-  "                let _e614 = blend_premul_sh_u0028_i1_u003b_vf4_u003b_vf4_u003b((&param_172), (&param_173), (&param_174));\n" +
-  "                local_20 = _e614;\n" +
+  "    let _e557 = gtype_1;\n" +
+  "    if (_e557 == 7i) {\n" +
+  "        let _e560 = v_grad_pts2_1[1u];\n" +
+  "        mode_3 = i32((_e560 + 0.5f));\n" +
+  "        let _e564 = v_grad_pts2_1[2u];\n" +
+  "        solid_is_dst = i32((_e564 + 0.5f));\n" +
+  "        let _e568 = v_grad_pts2_1[3u];\n" +
+  "        nested = i32((_e568 + 0.5f));\n" +
+  "        let _e571 = off_2;\n" +
+  "        let _e575 = unnamed.stops[_e571].color;\n" +
+  "        solid_c = _e575;\n" +
+  "        let _e576 = nested;\n" +
+  "        if (_e576 == 1i) {\n" +
+  "            let _e579 = v_grad_pts3_1[0u];\n" +
+  "            imode = i32((_e579 + 0.5f));\n" +
+  "            let _e583 = v_grad_pts3_1[1u];\n" +
+  "            i_solid_dst = i32((_e583 + 0.5f));\n" +
+  "            let _e586 = off_2;\n" +
+  "            let _e591 = unnamed.stops[(_e586 + 1i)].color;\n" +
+  "            i_solid = _e591;\n" +
+  "            let _e593 = v_grad_pts2_1[0u];\n" +
+  "            let _e596 = off_2;\n" +
+  "            let _e598 = cnt_2;\n" +
+  "            param_163 = i32((_e593 + 0.5f));\n" +
+  "            let _e600 = (*pt_3);\n" +
+  "            param_164 = _e600;\n" +
+  "            let _e601 = v_grad_pts_1;\n" +
+  "            param_165 = _e601;\n" +
+  "            let _e603 = v_grad_extra_1[0u];\n" +
+  "            param_166 = _e603;\n" +
+  "            let _e604 = tile_1;\n" +
+  "            param_167 = _e604;\n" +
+  "            param_168 = (_e596 + 2i);\n" +
+  "            param_169 = (_e598 - 2i);\n" +
+  "            let _e605 = child_eval_u0028_i1_u003b_vf2_u003b_vf4_u003b_f1_u003b_i1_u003b_i1_u003b_i1_u003b((&param_163), (&param_164), (&param_165), (&param_166), (&param_167), (&param_168), (&param_169));\n" +
+  "            leaf_c = _e605;\n" +
+  "            let _e606 = i_solid_dst;\n" +
+  "            if (_e606 == 1i) {\n" +
+  "                let _e608 = leaf_c;\n" +
+  "                param_170 = _e608;\n" +
+  "                let _e609 = to_premul_u0028_vf4_u003b((&param_170));\n" +
+  "                let _e610 = i_solid;\n" +
+  "                param_171 = _e610;\n" +
+  "                let _e611 = to_premul_u0028_vf4_u003b((&param_171));\n" +
+  "                let _e612 = imode;\n" +
+  "                param_172 = _e612;\n" +
+  "                param_173 = _e609;\n" +
+  "                param_174 = _e611;\n" +
+  "                let _e613 = blend_premul_sh_u0028_i1_u003b_vf4_u003b_vf4_u003b((&param_172), (&param_173), (&param_174));\n" +
+  "                local_20 = _e613;\n" +
   "            } else {\n" +
-  "                let _e615 = i_solid;\n" +
-  "                param_175 = _e615;\n" +
-  "                let _e616 = to_premul_u0028_vf4_u003b((&param_175));\n" +
-  "                let _e617 = leaf_c;\n" +
-  "                param_176 = _e617;\n" +
-  "                let _e618 = to_premul_u0028_vf4_u003b((&param_176));\n" +
-  "                let _e619 = imode;\n" +
-  "                param_177 = _e619;\n" +
-  "                param_178 = _e616;\n" +
-  "                param_179 = _e618;\n" +
-  "                let _e620 = blend_premul_sh_u0028_i1_u003b_vf4_u003b_vf4_u003b((&param_177), (&param_178), (&param_179));\n" +
-  "                local_20 = _e620;\n" +
+  "                let _e614 = i_solid;\n" +
+  "                param_175 = _e614;\n" +
+  "                let _e615 = to_premul_u0028_vf4_u003b((&param_175));\n" +
+  "                let _e616 = leaf_c;\n" +
+  "                param_176 = _e616;\n" +
+  "                let _e617 = to_premul_u0028_vf4_u003b((&param_176));\n" +
+  "                let _e618 = imode;\n" +
+  "                param_177 = _e618;\n" +
+  "                param_178 = _e615;\n" +
+  "                param_179 = _e617;\n" +
+  "                let _e619 = blend_premul_sh_u0028_i1_u003b_vf4_u003b_vf4_u003b((&param_177), (&param_178), (&param_179));\n" +
+  "                local_20 = _e619;\n" +
   "            }\n" +
-  "            let _e621 = local_20;\n" +
-  "            ir = _e621;\n" +
-  "            let _e623 = ir[3u];\n" +
-  "            if (_e623 > 0.00001f) {\n" +
-  "                let _e626 = ir[3u];\n" +
-  "                local_21 = (1f / _e626);\n" +
+  "            let _e620 = local_20;\n" +
+  "            ir = _e620;\n" +
+  "            let _e622 = ir[3u];\n" +
+  "            if (_e622 > 0.00001f) {\n" +
+  "                let _e625 = ir[3u];\n" +
+  "                local_21 = (1f / _e625);\n" +
   "            } else {\n" +
   "                local_21 = 0f;\n" +
   "            }\n" +
-  "            let _e628 = local_21;\n" +
-  "            iia = _e628;\n" +
-  "            let _e629 = ir;\n" +
-  "            let _e631 = iia;\n" +
-  "            let _e632 = (_e629.xyz * _e631);\n" +
-  "            let _e634 = ir[3u];\n" +
-  "            child_c = vec4<f32>(_e632.x, _e632.y, _e632.z, _e634);\n" +
+  "            let _e627 = local_21;\n" +
+  "            iia = _e627;\n" +
+  "            let _e628 = ir;\n" +
+  "            let _e630 = iia;\n" +
+  "            let _e631 = (_e628.xyz * _e630);\n" +
+  "            let _e633 = ir[3u];\n" +
+  "            child_c = vec4<f32>(_e631.x, _e631.y, _e631.z, _e633);\n" +
   "        } else {\n" +
-  "            let _e640 = v_grad_pts2_1[0u];\n" +
-  "            let _e643 = off_2;\n" +
-  "            let _e645 = cnt_2;\n" +
-  "            param_180 = i32((_e640 + 0.5f));\n" +
-  "            let _e647 = (*pt_3);\n" +
-  "            param_181 = _e647;\n" +
-  "            let _e648 = v_grad_pts_1;\n" +
-  "            param_182 = _e648;\n" +
-  "            let _e650 = v_grad_extra_1[0u];\n" +
-  "            param_183 = _e650;\n" +
-  "            let _e651 = tile_1;\n" +
-  "            param_184 = _e651;\n" +
-  "            param_185 = (_e643 + 1i);\n" +
-  "            param_186 = (_e645 - 1i);\n" +
-  "            let _e652 = child_eval_u0028_i1_u003b_vf2_u003b_vf4_u003b_f1_u003b_i1_u003b_i1_u003b_i1_u003b((&param_180), (&param_181), (&param_182), (&param_183), (&param_184), (&param_185), (&param_186));\n" +
-  "            child_c = _e652;\n" +
+  "            let _e639 = v_grad_pts2_1[0u];\n" +
+  "            let _e642 = off_2;\n" +
+  "            let _e644 = cnt_2;\n" +
+  "            param_180 = i32((_e639 + 0.5f));\n" +
+  "            let _e646 = (*pt_3);\n" +
+  "            param_181 = _e646;\n" +
+  "            let _e647 = v_grad_pts_1;\n" +
+  "            param_182 = _e647;\n" +
+  "            let _e649 = v_grad_extra_1[0u];\n" +
+  "            param_183 = _e649;\n" +
+  "            let _e650 = tile_1;\n" +
+  "            param_184 = _e650;\n" +
+  "            param_185 = (_e642 + 1i);\n" +
+  "            param_186 = (_e644 - 1i);\n" +
+  "            let _e651 = child_eval_u0028_i1_u003b_vf2_u003b_vf4_u003b_f1_u003b_i1_u003b_i1_u003b_i1_u003b((&param_180), (&param_181), (&param_182), (&param_183), (&param_184), (&param_185), (&param_186));\n" +
+  "            child_c = _e651;\n" +
   "        }\n" +
-  "        let _e653 = solid_is_dst;\n" +
-  "        if (_e653 == 1i) {\n" +
-  "            let _e655 = child_c;\n" +
-  "            param_187 = _e655;\n" +
-  "            let _e656 = to_premul_u0028_vf4_u003b((&param_187));\n" +
-  "            let _e657 = solid_c;\n" +
-  "            param_188 = _e657;\n" +
-  "            let _e658 = to_premul_u0028_vf4_u003b((&param_188));\n" +
-  "            let _e659 = mode_3;\n" +
-  "            param_189 = _e659;\n" +
-  "            param_190 = _e656;\n" +
-  "            param_191 = _e658;\n" +
-  "            let _e660 = blend_premul_sh_u0028_i1_u003b_vf4_u003b_vf4_u003b((&param_189), (&param_190), (&param_191));\n" +
-  "            res = _e660;\n" +
+  "        let _e652 = solid_is_dst;\n" +
+  "        if (_e652 == 1i) {\n" +
+  "            let _e654 = child_c;\n" +
+  "            param_187 = _e654;\n" +
+  "            let _e655 = to_premul_u0028_vf4_u003b((&param_187));\n" +
+  "            let _e656 = solid_c;\n" +
+  "            param_188 = _e656;\n" +
+  "            let _e657 = to_premul_u0028_vf4_u003b((&param_188));\n" +
+  "            let _e658 = mode_3;\n" +
+  "            param_189 = _e658;\n" +
+  "            param_190 = _e655;\n" +
+  "            param_191 = _e657;\n" +
+  "            let _e659 = blend_premul_sh_u0028_i1_u003b_vf4_u003b_vf4_u003b((&param_189), (&param_190), (&param_191));\n" +
+  "            res = _e659;\n" +
   "        } else {\n" +
-  "            let _e661 = solid_c;\n" +
-  "            param_192 = _e661;\n" +
-  "            let _e662 = to_premul_u0028_vf4_u003b((&param_192));\n" +
-  "            let _e663 = child_c;\n" +
-  "            param_193 = _e663;\n" +
-  "            let _e664 = to_premul_u0028_vf4_u003b((&param_193));\n" +
-  "            let _e665 = mode_3;\n" +
-  "            param_194 = _e665;\n" +
-  "            param_195 = _e662;\n" +
-  "            param_196 = _e664;\n" +
-  "            let _e666 = blend_premul_sh_u0028_i1_u003b_vf4_u003b_vf4_u003b((&param_194), (&param_195), (&param_196));\n" +
-  "            res = _e666;\n" +
+  "            let _e660 = solid_c;\n" +
+  "            param_192 = _e660;\n" +
+  "            let _e661 = to_premul_u0028_vf4_u003b((&param_192));\n" +
+  "            let _e662 = child_c;\n" +
+  "            param_193 = _e662;\n" +
+  "            let _e663 = to_premul_u0028_vf4_u003b((&param_193));\n" +
+  "            let _e664 = mode_3;\n" +
+  "            param_194 = _e664;\n" +
+  "            param_195 = _e661;\n" +
+  "            param_196 = _e663;\n" +
+  "            let _e665 = blend_premul_sh_u0028_i1_u003b_vf4_u003b_vf4_u003b((&param_194), (&param_195), (&param_196));\n" +
+  "            res = _e665;\n" +
   "        }\n" +
-  "        let _e668 = res[3u];\n" +
-  "        if (_e668 > 0.00001f) {\n" +
-  "            let _e671 = res[3u];\n" +
-  "            local_22 = (1f / _e671);\n" +
+  "        let _e667 = res[3u];\n" +
+  "        if (_e667 > 0.00001f) {\n" +
+  "            let _e670 = res[3u];\n" +
+  "            local_22 = (1f / _e670);\n" +
   "        } else {\n" +
   "            local_22 = 0f;\n" +
   "        }\n" +
-  "        let _e673 = local_22;\n" +
-  "        ia = _e673;\n" +
-  "        let _e674 = res;\n" +
-  "        let _e676 = ia;\n" +
-  "        let _e677 = (_e674.xyz * _e676);\n" +
-  "        let _e679 = res[3u];\n" +
-  "        return vec4<f32>(_e677.x, _e677.y, _e677.z, _e679);\n" +
+  "        let _e672 = local_22;\n" +
+  "        ia = _e672;\n" +
+  "        let _e673 = res;\n" +
+  "        let _e675 = ia;\n" +
+  "        let _e676 = (_e673.xyz * _e675);\n" +
+  "        let _e678 = res[3u];\n" +
+  "        return vec4<f32>(_e676.x, _e676.y, _e676.z, _e678);\n" +
   "    }\n" +
-  "    let _e684 = gtype_1;\n" +
-  "    if (_e684 == 8i) {\n" +
-  "        let _e687 = v_grad_pts_1[0u];\n" +
-  "        let _e689 = (*pt_3)[0u];\n" +
-  "        let _e692 = v_grad_pts_1[1u];\n" +
-  "        let _e694 = (*pt_3)[1u];\n" +
-  "        let _e698 = v_grad_pts_1[2u];\n" +
-  "        let _e701 = v_grad_pts_1[3u];\n" +
-  "        let _e703 = (*pt_3)[0u];\n" +
-  "        let _e706 = v_grad_pts2_1[0u];\n" +
-  "        let _e708 = (*pt_3)[1u];\n" +
-  "        let _e712 = v_grad_pts2_1[1u];\n" +
-  "        p2_ = vec2<f32>((((_e687 * _e689) + (_e692 * _e694)) + _e698), (((_e701 * _e703) + (_e706 * _e708)) + _e712));\n" +
-  "        let _e716 = v_grad_pts2_1[2u];\n" +
-  "        param_197 = i32((_e716 + 0.5f));\n" +
-  "        let _e719 = p2_;\n" +
-  "        param_198 = _e719;\n" +
-  "        let _e720 = v_grad_pts3_1;\n" +
-  "        param_199 = _e720;\n" +
-  "        let _e722 = v_grad_extra_1[0u];\n" +
-  "        param_200 = _e722;\n" +
-  "        let _e723 = tile_1;\n" +
-  "        param_201 = _e723;\n" +
-  "        let _e724 = off_2;\n" +
-  "        param_202 = _e724;\n" +
-  "        let _e725 = cnt_2;\n" +
-  "        param_203 = _e725;\n" +
-  "        let _e726 = child_eval_u0028_i1_u003b_vf2_u003b_vf4_u003b_f1_u003b_i1_u003b_i1_u003b_i1_u003b((&param_197), (&param_198), (&param_199), (&param_200), (&param_201), (&param_202), (&param_203));\n" +
-  "        return _e726;\n" +
+  "    let _e683 = gtype_1;\n" +
+  "    if (_e683 == 8i) {\n" +
+  "        let _e686 = v_grad_pts_1[0u];\n" +
+  "        let _e688 = (*pt_3)[0u];\n" +
+  "        let _e691 = v_grad_pts_1[1u];\n" +
+  "        let _e693 = (*pt_3)[1u];\n" +
+  "        let _e697 = v_grad_pts_1[2u];\n" +
+  "        let _e700 = v_grad_pts_1[3u];\n" +
+  "        let _e702 = (*pt_3)[0u];\n" +
+  "        let _e705 = v_grad_pts2_1[0u];\n" +
+  "        let _e707 = (*pt_3)[1u];\n" +
+  "        let _e711 = v_grad_pts2_1[1u];\n" +
+  "        p2_ = vec2<f32>((((_e686 * _e688) + (_e691 * _e693)) + _e697), (((_e700 * _e702) + (_e705 * _e707)) + _e711));\n" +
+  "        let _e715 = v_grad_pts2_1[2u];\n" +
+  "        param_197 = i32((_e715 + 0.5f));\n" +
+  "        let _e718 = p2_;\n" +
+  "        param_198 = _e718;\n" +
+  "        let _e719 = v_grad_pts3_1;\n" +
+  "        param_199 = _e719;\n" +
+  "        let _e721 = v_grad_extra_1[0u];\n" +
+  "        param_200 = _e721;\n" +
+  "        let _e722 = tile_1;\n" +
+  "        param_201 = _e722;\n" +
+  "        let _e723 = off_2;\n" +
+  "        param_202 = _e723;\n" +
+  "        let _e724 = cnt_2;\n" +
+  "        param_203 = _e724;\n" +
+  "        let _e725 = child_eval_u0028_i1_u003b_vf2_u003b_vf4_u003b_f1_u003b_i1_u003b_i1_u003b_i1_u003b((&param_197), (&param_198), (&param_199), (&param_200), (&param_201), (&param_202), (&param_203));\n" +
+  "        return _e725;\n" +
   "    }\n" +
-  "    let _e727 = gtype_1;\n" +
-  "    param_204 = _e727;\n" +
-  "    let _e728 = (*pt_3);\n" +
-  "    param_205 = _e728;\n" +
-  "    let _e729 = v_grad_pts_1;\n" +
-  "    param_206 = _e729;\n" +
-  "    let _e731 = v_grad_extra_1[0u];\n" +
-  "    param_207 = _e731;\n" +
-  "    let _e732 = tile_1;\n" +
-  "    param_208 = _e732;\n" +
-  "    let _e733 = off_2;\n" +
-  "    param_209 = _e733;\n" +
-  "    let _e734 = cnt_2;\n" +
-  "    param_210 = _e734;\n" +
-  "    let _e735 = child_eval_u0028_i1_u003b_vf2_u003b_vf4_u003b_f1_u003b_i1_u003b_i1_u003b_i1_u003b((&param_204), (&param_205), (&param_206), (&param_207), (&param_208), (&param_209), (&param_210));\n" +
-  "    return _e735;\n" +
+  "    let _e726 = gtype_1;\n" +
+  "    param_204 = _e726;\n" +
+  "    let _e727 = (*pt_3);\n" +
+  "    param_205 = _e727;\n" +
+  "    let _e728 = v_grad_pts_1;\n" +
+  "    param_206 = _e728;\n" +
+  "    let _e730 = v_grad_extra_1[0u];\n" +
+  "    param_207 = _e730;\n" +
+  "    let _e731 = tile_1;\n" +
+  "    param_208 = _e731;\n" +
+  "    let _e732 = off_2;\n" +
+  "    param_209 = _e732;\n" +
+  "    let _e733 = cnt_2;\n" +
+  "    param_210 = _e733;\n" +
+  "    let _e734 = child_eval_u0028_i1_u003b_vf2_u003b_vf4_u003b_f1_u003b_i1_u003b_i1_u003b_i1_u003b((&param_204), (&param_205), (&param_206), (&param_207), (&param_208), (&param_209), (&param_210));\n" +
+  "    return _e734;\n" +
   "}\n" +
   "fn sdSegment_u0028_vf2_u003b_vf2_u003b_vf2_u003b(p_5: ptr<function, vec2<f32>>, a_4: ptr<function, vec2<f32>>, b_4: ptr<function, vec2<f32>>) -> f32 {\n" +
   "    var pa: vec2<f32>;\n" +
   "    var ba: vec2<f32>;\n" +
   "    var h_2: f32;\n" +
-  "    let _e163 = (*p_5);\n" +
-  "    let _e164 = (*a_4);\n" +
-  "    pa = (_e163 - _e164);\n" +
-  "    let _e166 = (*b_4);\n" +
-  "    let _e167 = (*a_4);\n" +
-  "    ba = (_e166 - _e167);\n" +
-  "    let _e169 = pa;\n" +
-  "    let _e170 = ba;\n" +
+  "    let _e162 = (*p_5);\n" +
+  "    let _e163 = (*a_4);\n" +
+  "    pa = (_e162 - _e163);\n" +
+  "    let _e165 = (*b_4);\n" +
+  "    let _e166 = (*a_4);\n" +
+  "    ba = (_e165 - _e166);\n" +
+  "    let _e168 = pa;\n" +
+  "    let _e169 = ba;\n" +
+  "    let _e171 = ba;\n" +
   "    let _e172 = ba;\n" +
-  "    let _e173 = ba;\n" +
-  "    h_2 = clamp((dot(_e169, _e170) / max(dot(_e172, _e173), 0.000001f)), 0f, 1f);\n" +
-  "    let _e178 = pa;\n" +
-  "    let _e179 = ba;\n" +
-  "    let _e180 = h_2;\n" +
-  "    return length((_e178 - (_e179 * _e180)));\n" +
+  "    h_2 = clamp((dot(_e168, _e169) / max(dot(_e171, _e172), 0.000001f)), 0f, 1f);\n" +
+  "    let _e177 = pa;\n" +
+  "    let _e178 = ba;\n" +
+  "    let _e179 = h_2;\n" +
+  "    return length((_e177 - (_e178 * _e179)));\n" +
   "}\n" +
   "fn sdRoundedBox_u0028_vf2_u003b_vf2_u003b_vf4_u003b(p_6: ptr<function, vec2<f32>>, b_5: ptr<function, vec2<f32>>, r_3: ptr<function, vec4<f32>>) -> f32 {\n" +
   "    var rr_1: vec2<f32>;\n" +
@@ -5580,41 +5575,41 @@ pub let wgsl_prim2d_frag : String =
   "    var rad: f32;\n" +
   "    var local_24: f32;\n" +
   "    var q_4: vec2<f32>;\n" +
-  "    let _e166 = (*p_6)[0u];\n" +
-  "    if (_e166 > 0f) {\n" +
-  "        let _e169 = (*r_3)[1u];\n" +
-  "        let _e171 = (*r_3)[2u];\n" +
-  "        local_23 = vec2<f32>(_e169, _e171);\n" +
+  "    let _e165 = (*p_6)[0u];\n" +
+  "    if (_e165 > 0f) {\n" +
+  "        let _e168 = (*r_3)[1u];\n" +
+  "        let _e170 = (*r_3)[2u];\n" +
+  "        local_23 = vec2<f32>(_e168, _e170);\n" +
   "    } else {\n" +
-  "        let _e174 = (*r_3)[0u];\n" +
-  "        let _e176 = (*r_3)[3u];\n" +
-  "        local_23 = vec2<f32>(_e174, _e176);\n" +
+  "        let _e173 = (*r_3)[0u];\n" +
+  "        let _e175 = (*r_3)[3u];\n" +
+  "        local_23 = vec2<f32>(_e173, _e175);\n" +
   "    }\n" +
-  "    let _e178 = local_23;\n" +
-  "    rr_1 = _e178;\n" +
-  "    let _e180 = (*p_6)[1u];\n" +
-  "    if (_e180 > 0f) {\n" +
-  "        let _e183 = rr_1[1u];\n" +
-  "        local_24 = _e183;\n" +
+  "    let _e177 = local_23;\n" +
+  "    rr_1 = _e177;\n" +
+  "    let _e179 = (*p_6)[1u];\n" +
+  "    if (_e179 > 0f) {\n" +
+  "        let _e182 = rr_1[1u];\n" +
+  "        local_24 = _e182;\n" +
   "    } else {\n" +
-  "        let _e185 = rr_1[0u];\n" +
-  "        local_24 = _e185;\n" +
+  "        let _e184 = rr_1[0u];\n" +
+  "        local_24 = _e184;\n" +
   "    }\n" +
-  "    let _e186 = local_24;\n" +
-  "    rad = _e186;\n" +
-  "    let _e187 = rad;\n" +
-  "    let _e189 = (*b_5)[0u];\n" +
-  "    let _e191 = (*b_5)[1u];\n" +
-  "    rad = min(_e187, min(_e189, _e191));\n" +
-  "    let _e194 = (*p_6);\n" +
-  "    let _e196 = (*b_5);\n" +
-  "    let _e198 = rad;\n" +
-  "    q_4 = ((abs(_e194) - _e196) + vec2(_e198));\n" +
-  "    let _e202 = q_4[0u];\n" +
-  "    let _e204 = q_4[1u];\n" +
-  "    let _e207 = q_4;\n" +
-  "    let _e212 = rad;\n" +
-  "    return ((min(max(_e202, _e204), 0f) + length(max(_e207, vec2(0f)))) - _e212);\n" +
+  "    let _e185 = local_24;\n" +
+  "    rad = _e185;\n" +
+  "    let _e186 = rad;\n" +
+  "    let _e188 = (*b_5)[0u];\n" +
+  "    let _e190 = (*b_5)[1u];\n" +
+  "    rad = min(_e186, min(_e188, _e190));\n" +
+  "    let _e193 = (*p_6);\n" +
+  "    let _e195 = (*b_5);\n" +
+  "    let _e197 = rad;\n" +
+  "    q_4 = ((abs(_e193) - _e195) + vec2(_e197));\n" +
+  "    let _e201 = q_4[0u];\n" +
+  "    let _e203 = q_4[1u];\n" +
+  "    let _e206 = q_4;\n" +
+  "    let _e211 = rad;\n" +
+  "    return ((min(max(_e201, _e203), 0f) + length(max(_e206, vec2(0f)))) - _e211);\n" +
   "}\n" +
   "fn rectClipCov_u0028_vf2_u003b_vf4_u003b(p_7: ptr<function, vec2<f32>>, c_10: ptr<function, vec4<f32>>) -> f32 {\n" +
   "    var lo: vec2<f32>;\n" +
@@ -5622,37 +5617,39 @@ pub let wgsl_prim2d_frag : String =
   "    var a_5: vec2<f32>;\n" +
   "    var b_6: vec2<f32>;\n" +
   "    var phi_443_: bool;\n" +
-  "    let _e164 = (*c_10)[2u];\n" +
-  "    let _e165 = (_e164 <= 0f);\n" +
-  "    phi_443_ = _e165;\n" +
-  "    if !(_e165) {\n" +
-  "        let _e168 = (*c_10)[3u];\n" +
-  "        phi_443_ = (_e168 <= 0f);\n" +
+  "    let _e163 = (*c_10)[2u];\n" +
+  "    let _e164 = (_e163 <= 0f);\n" +
+  "    phi_443_ = _e164;\n" +
+  "    if !(_e164) {\n" +
+  "        let _e167 = (*c_10)[3u];\n" +
+  "        phi_443_ = (_e167 <= 0f);\n" +
   "    }\n" +
-  "    let _e171 = phi_443_;\n" +
-  "    if _e171 {\n" +
+  "    let _e170 = phi_443_;\n" +
+  "    if _e170 {\n" +
   "        return 1f;\n" +
   "    }\n" +
-  "    let _e172 = (*c_10);\n" +
-  "    lo = _e172.xy;\n" +
-  "    let _e174 = (*c_10);\n" +
-  "    let _e176 = (*c_10);\n" +
-  "    hi = (_e174.xy + _e176.zw);\n" +
-  "    let _e179 = lo;\n" +
-  "    let _e182 = lo;\n" +
-  "    let _e185 = (*p_7);\n" +
-  "    a_5 = smoothstep((_e179 - vec2(0.5f)), (_e182 + vec2(0.5f)), _e185);\n" +
-  "    let _e187 = hi;\n" +
-  "    let _e190 = hi;\n" +
-  "    let _e193 = (*p_7);\n" +
-  "    b_6 = (vec2<f32>(1f, 1f) - smoothstep((_e187 - vec2(0.5f)), (_e190 + vec2(0.5f)), _e193));\n" +
-  "    let _e197 = a_5[0u];\n" +
-  "    let _e199 = a_5[1u];\n" +
-  "    let _e202 = b_6[0u];\n" +
-  "    let _e205 = b_6[1u];\n" +
-  "    return (((_e197 * _e199) * _e202) * _e205);\n" +
+  "    let _e171 = (*c_10);\n" +
+  "    lo = _e171.xy;\n" +
+  "    let _e173 = (*c_10);\n" +
+  "    let _e175 = (*c_10);\n" +
+  "    hi = (_e173.xy + _e175.zw);\n" +
+  "    let _e178 = lo;\n" +
+  "    let _e181 = lo;\n" +
+  "    let _e184 = (*p_7);\n" +
+  "    a_5 = smoothstep((_e178 - vec2(0.5f)), (_e181 + vec2(0.5f)), _e184);\n" +
+  "    let _e186 = hi;\n" +
+  "    let _e189 = hi;\n" +
+  "    let _e192 = (*p_7);\n" +
+  "    b_6 = (vec2<f32>(1f, 1f) - smoothstep((_e186 - vec2(0.5f)), (_e189 + vec2(0.5f)), _e192));\n" +
+  "    let _e196 = a_5[0u];\n" +
+  "    let _e198 = a_5[1u];\n" +
+  "    let _e201 = b_6[0u];\n" +
+  "    let _e204 = b_6[1u];\n" +
+  "    return (((_e196 * _e198) * _e201) * _e204);\n" +
   "}\n" +
   "fn shade_u0028_() -> vec4<f32> {\n" +
+  "    var v_screen_pos: vec2<f32>;\n" +
+  "    var v_shape_pos: vec2<f32>;\n" +
   "    var uv_hoist: vec2<f32>;\n" +
   "    var s_glyph: f32;\n" +
   "    var s_msdf: vec3<f32>;\n" +
@@ -5710,313 +5707,317 @@ pub let wgsl_prim2d_frag : String =
   "    var a_14: f32;\n" +
   "    var inner_cov_1: f32;\n" +
   "    var a_15: f32;\n" +
-  "    var phi_3787_: bool;\n" +
-  "    var phi_4145_: bool;\n" +
-  "    let _e214 = v_uv_1;\n" +
-  "    let _e215 = v_uv_rect_1;\n" +
-  "    let _e217 = v_uv_rect_1;\n" +
-  "    uv_hoist = clamp(_e214, _e215.xy, _e217.zw);\n" +
-  "    let _e220 = uv_hoist;\n" +
-  "    let _e221 = textureSampleLevel(u_glyph_atlas, u_glyph_atlas_sampler, _e220, 0.0);\n" +
-  "    s_glyph = _e221.x;\n" +
-  "    let _e223 = uv_hoist;\n" +
-  "    let _e224 = textureSampleLevel(u_msdf_atlas, u_msdf_atlas_sampler, _e223, 0.0);\n" +
-  "    s_msdf = _e224.xyz;\n" +
-  "    let _e227 = s_msdf[0u];\n" +
-  "    let _e229 = s_msdf[1u];\n" +
+  "    var phi_3793_: bool;\n" +
+  "    var phi_4150_: bool;\n" +
+  "    let _e215 = v_screen_shape_1;\n" +
+  "    v_screen_pos = _e215.xy;\n" +
+  "    let _e217 = v_screen_shape_1;\n" +
+  "    v_shape_pos = _e217.zw;\n" +
+  "    let _e219 = v_uv_1;\n" +
+  "    let _e220 = v_uv_rect_1;\n" +
+  "    let _e222 = v_uv_rect_1;\n" +
+  "    uv_hoist = clamp(_e219, _e220.xy, _e222.zw);\n" +
+  "    let _e225 = uv_hoist;\n" +
+  "    let _e226 = textureSampleLevel(u_glyph_atlas, u_glyph_atlas_sampler, _e225, 0.0);\n" +
+  "    s_glyph = _e226.x;\n" +
+  "    let _e228 = uv_hoist;\n" +
+  "    let _e229 = textureSampleLevel(u_msdf_atlas, u_msdf_atlas_sampler, _e228, 0.0);\n" +
+  "    s_msdf = _e229.xyz;\n" +
   "    let _e232 = s_msdf[0u];\n" +
   "    let _e234 = s_msdf[1u];\n" +
-  "    let _e237 = s_msdf[2u];\n" +
-  "    d_msdf = max(min(_e227, _e229), min(max(_e232, _e234), _e237));\n" +
-  "    let _e240 = s_glyph;\n" +
-  "    let _e241 = fwidth(_e240);\n" +
-  "    w_glyph = max(_e241, 0.0001f);\n" +
-  "    let _e243 = d_msdf;\n" +
-  "    let _e244 = fwidth(_e243);\n" +
-  "    w_msdf = max(_e244, 0.0001f);\n" +
-  "    let _e246 = v_screen_pos_1;\n" +
-  "    param_211 = _e246;\n" +
-  "    let _e247 = v_clip_1;\n" +
-  "    param_212 = _e247;\n" +
-  "    let _e248 = rectClipCov_u0028_vf2_u003b_vf4_u003b((&param_211), (&param_212));\n" +
-  "    clip_cov = _e248;\n" +
-  "    let _e251 = pc.clip_rect[2u];\n" +
-  "    let _e252 = (_e251 > 0f);\n" +
-  "    phi_3787_ = _e252;\n" +
-  "    if _e252 {\n" +
-  "        let _e255 = pc.clip_rect[3u];\n" +
-  "        phi_3787_ = (_e255 > 0f);\n" +
+  "    let _e237 = s_msdf[0u];\n" +
+  "    let _e239 = s_msdf[1u];\n" +
+  "    let _e242 = s_msdf[2u];\n" +
+  "    d_msdf = max(min(_e232, _e234), min(max(_e237, _e239), _e242));\n" +
+  "    let _e245 = s_glyph;\n" +
+  "    let _e246 = fwidth(_e245);\n" +
+  "    w_glyph = max(_e246, 0.0001f);\n" +
+  "    let _e248 = d_msdf;\n" +
+  "    let _e249 = fwidth(_e248);\n" +
+  "    w_msdf = max(_e249, 0.0001f);\n" +
+  "    let _e251 = v_screen_pos;\n" +
+  "    param_211 = _e251;\n" +
+  "    let _e252 = v_clip_1;\n" +
+  "    param_212 = _e252;\n" +
+  "    let _e253 = rectClipCov_u0028_vf2_u003b_vf4_u003b((&param_211), (&param_212));\n" +
+  "    clip_cov = _e253;\n" +
+  "    let _e256 = pc.clip_rect[2u];\n" +
+  "    let _e257 = (_e256 > 0f);\n" +
+  "    phi_3793_ = _e257;\n" +
+  "    if _e257 {\n" +
+  "        let _e260 = pc.clip_rect[3u];\n" +
+  "        phi_3793_ = (_e260 > 0f);\n" +
   "    }\n" +
-  "    let _e258 = phi_3787_;\n" +
-  "    if _e258 {\n" +
-  "        let _e260 = pc.clip_rect;\n" +
-  "        chalf = (_e260.zw * 0.5f);\n" +
-  "        let _e264 = pc.clip_rect;\n" +
-  "        let _e266 = chalf;\n" +
-  "        ccenter = (_e264.xy + _e266);\n" +
-  "        let _e268 = v_screen_pos_1;\n" +
-  "        let _e269 = ccenter;\n" +
-  "        param_213 = (_e268 - _e269);\n" +
+  "    let _e263 = phi_3793_;\n" +
+  "    if _e263 {\n" +
+  "        let _e265 = pc.clip_rect;\n" +
+  "        chalf = (_e265.zw * 0.5f);\n" +
+  "        let _e269 = pc.clip_rect;\n" +
   "        let _e271 = chalf;\n" +
-  "        param_214 = _e271;\n" +
-  "        let _e273 = pc.clip_radii;\n" +
-  "        param_215 = _e273;\n" +
-  "        let _e274 = sdRoundedBox_u0028_vf2_u003b_vf2_u003b_vf4_u003b((&param_213), (&param_214), (&param_215));\n" +
-  "        dc = _e274;\n" +
-  "        let _e275 = clip_cov;\n" +
-  "        let _e276 = dc;\n" +
-  "        clip_cov = (_e275 * clamp((0.5f - _e276), 0f, 1f));\n" +
+  "        ccenter = (_e269.xy + _e271);\n" +
+  "        let _e273 = v_screen_pos;\n" +
+  "        let _e274 = ccenter;\n" +
+  "        param_213 = (_e273 - _e274);\n" +
+  "        let _e276 = chalf;\n" +
+  "        param_214 = _e276;\n" +
+  "        let _e278 = pc.clip_radii;\n" +
+  "        param_215 = _e278;\n" +
+  "        let _e279 = sdRoundedBox_u0028_vf2_u003b_vf2_u003b_vf4_u003b((&param_213), (&param_214), (&param_215));\n" +
+  "        dc = _e279;\n" +
   "        let _e280 = clip_cov;\n" +
-  "        if (_e280 <= 0.001f) {\n" +
+  "        let _e281 = dc;\n" +
+  "        clip_cov = (_e280 * clamp((0.5f - _e281), 0f, 1f));\n" +
+  "        let _e285 = clip_cov;\n" +
+  "        if (_e285 <= 0.001f) {\n" +
   "            return vec4<f32>(0f, 0f, 0f, 0f);\n" +
   "        }\n" +
   "    }\n" +
-  "    let _e283 = v_params_1[2u];\n" +
-  "    kind_1 = i32((_e283 + 0.5f));\n" +
-  "    let _e286 = kind_1;\n" +
-  "    if (_e286 == 5i) {\n" +
-  "        let _e288 = v_shape_pos_1;\n" +
-  "        param_216 = _e288;\n" +
-  "        let _e289 = v_radii_1;\n" +
-  "        param_217 = _e289.xy;\n" +
-  "        let _e291 = v_radii_1;\n" +
-  "        param_218 = _e291.zw;\n" +
-  "        let _e293 = sdSegment_u0028_vf2_u003b_vf2_u003b_vf2_u003b((&param_216), (&param_217), (&param_218));\n" +
-  "        let _e295 = v_half_size_1[0u];\n" +
-  "        d_2 = (_e293 - _e295);\n" +
-  "        let _e297 = d_2;\n" +
-  "        let _e300 = clip_cov;\n" +
-  "        cov = (clamp((0.5f - _e297), 0f, 1f) * _e300);\n" +
-  "        let _e302 = v_shape_pos_1;\n" +
-  "        param_219 = _e302;\n" +
-  "        let _e303 = evalGradient_u0028_vf2_u003b((&param_219));\n" +
-  "        base_1 = _e303;\n" +
-  "        let _e305 = base_1[3u];\n" +
-  "        let _e306 = cov;\n" +
-  "        a_6 = (_e305 * _e306);\n" +
-  "        let _e308 = base_1;\n" +
-  "        let _e310 = a_6;\n" +
-  "        let _e311 = (_e308.xyz * _e310);\n" +
-  "        let _e312 = a_6;\n" +
-  "        return vec4<f32>(_e311.x, _e311.y, _e311.z, _e312);\n" +
+  "    let _e288 = v_params_1[2u];\n" +
+  "    kind_1 = i32((_e288 + 0.5f));\n" +
+  "    let _e291 = kind_1;\n" +
+  "    if (_e291 == 5i) {\n" +
+  "        let _e293 = v_shape_pos;\n" +
+  "        param_216 = _e293;\n" +
+  "        let _e294 = v_radii_1;\n" +
+  "        param_217 = _e294.xy;\n" +
+  "        let _e296 = v_radii_1;\n" +
+  "        param_218 = _e296.zw;\n" +
+  "        let _e298 = sdSegment_u0028_vf2_u003b_vf2_u003b_vf2_u003b((&param_216), (&param_217), (&param_218));\n" +
+  "        let _e300 = v_half_size_1[0u];\n" +
+  "        d_2 = (_e298 - _e300);\n" +
+  "        let _e302 = d_2;\n" +
+  "        let _e305 = clip_cov;\n" +
+  "        cov = (clamp((0.5f - _e302), 0f, 1f) * _e305);\n" +
+  "        let _e307 = v_shape_pos;\n" +
+  "        param_219 = _e307;\n" +
+  "        let _e308 = evalGradient_u0028_vf2_u003b((&param_219));\n" +
+  "        base_1 = _e308;\n" +
+  "        let _e310 = base_1[3u];\n" +
+  "        let _e311 = cov;\n" +
+  "        a_6 = (_e310 * _e311);\n" +
+  "        let _e313 = base_1;\n" +
+  "        let _e315 = a_6;\n" +
+  "        let _e316 = (_e313.xyz * _e315);\n" +
+  "        let _e317 = a_6;\n" +
+  "        return vec4<f32>(_e316.x, _e316.y, _e316.z, _e317);\n" +
   "    }\n" +
-  "    let _e317 = kind_1;\n" +
-  "    if (_e317 == 6i) {\n" +
-  "        let _e319 = s_glyph;\n" +
-  "        ga = _e319;\n" +
-  "        let _e321 = v_fill_1[3u];\n" +
-  "        let _e322 = ga;\n" +
-  "        let _e324 = clip_cov;\n" +
-  "        a_7 = ((_e321 * _e322) * _e324);\n" +
-  "        let _e326 = v_fill_1;\n" +
-  "        let _e328 = a_7;\n" +
-  "        let _e329 = (_e326.xyz * _e328);\n" +
-  "        let _e330 = a_7;\n" +
-  "        return vec4<f32>(_e329.x, _e329.y, _e329.z, _e330);\n" +
+  "    let _e322 = kind_1;\n" +
+  "    if (_e322 == 6i) {\n" +
+  "        let _e324 = s_glyph;\n" +
+  "        ga = _e324;\n" +
+  "        let _e326 = v_fill_1[3u];\n" +
+  "        let _e327 = ga;\n" +
+  "        let _e329 = clip_cov;\n" +
+  "        a_7 = ((_e326 * _e327) * _e329);\n" +
+  "        let _e331 = v_fill_1;\n" +
+  "        let _e333 = a_7;\n" +
+  "        let _e334 = (_e331.xyz * _e333);\n" +
+  "        let _e335 = a_7;\n" +
+  "        return vec4<f32>(_e334.x, _e334.y, _e334.z, _e335);\n" +
   "    }\n" +
-  "    let _e335 = kind_1;\n" +
-  "    if (_e335 == 7i) {\n" +
-  "        let _e337 = v_uv_1;\n" +
-  "        let _e338 = v_uv_rect_1;\n" +
-  "        let _e340 = v_uv_rect_1;\n" +
-  "        let _e343 = textureSampleLevel(u_color_atlas, u_color_atlas_sampler, clamp(_e337, _e338.xy, _e340.zw), 0.0);\n" +
-  "        tex_1 = _e343;\n" +
-  "        let _e345 = v_fill_1[3u];\n" +
-  "        let _e347 = tex_1[3u];\n" +
-  "        let _e349 = clip_cov;\n" +
-  "        a_8 = ((_e345 * _e347) * _e349);\n" +
-  "        let _e351 = v_fill_1;\n" +
-  "        let _e353 = tex_1;\n" +
-  "        let _e356 = a_8;\n" +
-  "        let _e357 = ((_e351.xyz * _e353.xyz) * _e356);\n" +
-  "        let _e358 = a_8;\n" +
-  "        return vec4<f32>(_e357.x, _e357.y, _e357.z, _e358);\n" +
+  "    let _e340 = kind_1;\n" +
+  "    if (_e340 == 7i) {\n" +
+  "        let _e342 = v_uv_1;\n" +
+  "        let _e343 = v_uv_rect_1;\n" +
+  "        let _e345 = v_uv_rect_1;\n" +
+  "        let _e348 = textureSampleLevel(u_color_atlas, u_color_atlas_sampler, clamp(_e342, _e343.xy, _e345.zw), 0.0);\n" +
+  "        tex_1 = _e348;\n" +
+  "        let _e350 = v_fill_1[3u];\n" +
+  "        let _e352 = tex_1[3u];\n" +
+  "        let _e354 = clip_cov;\n" +
+  "        a_8 = ((_e350 * _e352) * _e354);\n" +
+  "        let _e356 = v_fill_1;\n" +
+  "        let _e358 = tex_1;\n" +
+  "        let _e361 = a_8;\n" +
+  "        let _e362 = ((_e356.xyz * _e358.xyz) * _e361);\n" +
+  "        let _e363 = a_8;\n" +
+  "        return vec4<f32>(_e362.x, _e362.y, _e362.z, _e363);\n" +
   "    }\n" +
-  "    let _e363 = kind_1;\n" +
-  "    if (_e363 == 8i) {\n" +
-  "        let _e365 = s_glyph;\n" +
-  "        d_3 = _e365;\n" +
-  "        let _e366 = w_glyph;\n" +
-  "        w = _e366;\n" +
-  "        let _e367 = w;\n" +
-  "        let _e369 = w;\n" +
-  "        let _e371 = d_3;\n" +
-  "        let _e374 = v_fill_1[3u];\n" +
-  "        let _e376 = clip_cov;\n" +
-  "        a_9 = ((smoothstep((0.5f - _e367), (0.5f + _e369), _e371) * _e374) * _e376);\n" +
-  "        let _e378 = v_fill_1;\n" +
-  "        let _e380 = a_9;\n" +
-  "        let _e381 = (_e378.xyz * _e380);\n" +
-  "        let _e382 = a_9;\n" +
-  "        return vec4<f32>(_e381.x, _e381.y, _e381.z, _e382);\n" +
+  "    let _e368 = kind_1;\n" +
+  "    if (_e368 == 8i) {\n" +
+  "        let _e370 = s_glyph;\n" +
+  "        d_3 = _e370;\n" +
+  "        let _e371 = w_glyph;\n" +
+  "        w = _e371;\n" +
+  "        let _e372 = w;\n" +
+  "        let _e374 = w;\n" +
+  "        let _e376 = d_3;\n" +
+  "        let _e379 = v_fill_1[3u];\n" +
+  "        let _e381 = clip_cov;\n" +
+  "        a_9 = ((smoothstep((0.5f - _e372), (0.5f + _e374), _e376) * _e379) * _e381);\n" +
+  "        let _e383 = v_fill_1;\n" +
+  "        let _e385 = a_9;\n" +
+  "        let _e386 = (_e383.xyz * _e385);\n" +
+  "        let _e387 = a_9;\n" +
+  "        return vec4<f32>(_e386.x, _e386.y, _e386.z, _e387);\n" +
   "    }\n" +
-  "    let _e387 = kind_1;\n" +
-  "    if (_e387 == 9i) {\n" +
-  "        let _e389 = d_msdf;\n" +
-  "        d_4 = _e389;\n" +
-  "        let _e390 = w_msdf;\n" +
-  "        w_1 = _e390;\n" +
-  "        let _e391 = w_1;\n" +
-  "        let _e393 = w_1;\n" +
-  "        let _e395 = d_4;\n" +
-  "        let _e398 = v_fill_1[3u];\n" +
-  "        let _e400 = clip_cov;\n" +
-  "        a_10 = ((smoothstep((0.5f - _e391), (0.5f + _e393), _e395) * _e398) * _e400);\n" +
-  "        let _e402 = v_fill_1;\n" +
-  "        let _e404 = a_10;\n" +
-  "        let _e405 = (_e402.xyz * _e404);\n" +
-  "        let _e406 = a_10;\n" +
-  "        return vec4<f32>(_e405.x, _e405.y, _e405.z, _e406);\n" +
+  "    let _e392 = kind_1;\n" +
+  "    if (_e392 == 9i) {\n" +
+  "        let _e394 = d_msdf;\n" +
+  "        d_4 = _e394;\n" +
+  "        let _e395 = w_msdf;\n" +
+  "        w_1 = _e395;\n" +
+  "        let _e396 = w_1;\n" +
+  "        let _e398 = w_1;\n" +
+  "        let _e400 = d_4;\n" +
+  "        let _e403 = v_fill_1[3u];\n" +
+  "        let _e405 = clip_cov;\n" +
+  "        a_10 = ((smoothstep((0.5f - _e396), (0.5f + _e398), _e400) * _e403) * _e405);\n" +
+  "        let _e407 = v_fill_1;\n" +
+  "        let _e409 = a_10;\n" +
+  "        let _e410 = (_e407.xyz * _e409);\n" +
+  "        let _e411 = a_10;\n" +
+  "        return vec4<f32>(_e410.x, _e410.y, _e410.z, _e411);\n" +
   "    }\n" +
-  "    let _e411 = kind_1;\n" +
-  "    if (_e411 == 4i) {\n" +
-  "        let _e413 = v_local_pos_1;\n" +
-  "        let _e416 = v_half_size_1[0u];\n" +
-  "        let _e418 = v_half_size_1[1u];\n" +
-  "        local_25 = (length(_e413) - min(_e416, _e418));\n" +
+  "    let _e416 = kind_1;\n" +
+  "    if (_e416 == 4i) {\n" +
+  "        let _e418 = v_local_pos_1;\n" +
+  "        let _e421 = v_half_size_1[0u];\n" +
+  "        let _e423 = v_half_size_1[1u];\n" +
+  "        local_25 = (length(_e418) - min(_e421, _e423));\n" +
   "    } else {\n" +
-  "        let _e421 = v_local_pos_1;\n" +
-  "        param_220 = _e421;\n" +
-  "        let _e422 = v_half_size_1;\n" +
-  "        param_221 = _e422;\n" +
-  "        let _e423 = v_radii_1;\n" +
-  "        param_222 = _e423;\n" +
-  "        let _e424 = v_radii_y_1;\n" +
-  "        param_223 = _e424;\n" +
-  "        let _e425 = sdRoundBoxElliptic_u0028_vf2_u003b_vf2_u003b_vf4_u003b_vf4_u003b((&param_220), (&param_221), (&param_222), (&param_223));\n" +
-  "        local_25 = _e425;\n" +
+  "        let _e426 = v_local_pos_1;\n" +
+  "        param_220 = _e426;\n" +
+  "        let _e427 = v_half_size_1;\n" +
+  "        param_221 = _e427;\n" +
+  "        let _e428 = v_radii_1;\n" +
+  "        param_222 = _e428;\n" +
+  "        let _e429 = v_radii_y_1;\n" +
+  "        param_223 = _e429;\n" +
+  "        let _e430 = sdRoundBoxElliptic_u0028_vf2_u003b_vf2_u003b_vf4_u003b_vf4_u003b((&param_220), (&param_221), (&param_222), (&param_223));\n" +
+  "        local_25 = _e430;\n" +
   "    }\n" +
-  "    let _e426 = local_25;\n" +
-  "    d_5 = _e426;\n" +
-  "    let _e427 = kind_1;\n" +
-  "    if (_e427 == 1i) {\n" +
-  "        let _e430 = v_params_1[1u];\n" +
-  "        soft = max(_e430, 1f);\n" +
-  "        let _e432 = soft;\n" +
-  "        let _e435 = soft;\n" +
-  "        let _e436 = d_5;\n" +
-  "        let _e440 = v_fill_1[3u];\n" +
-  "        let _e442 = clip_cov;\n" +
-  "        a_11 = (((1f - smoothstep((-(_e432) * 0.35f), _e435, _e436)) * _e440) * _e442);\n" +
-  "        let _e444 = v_fill_1;\n" +
-  "        let _e446 = a_11;\n" +
-  "        let _e447 = (_e444.xyz * _e446);\n" +
-  "        let _e448 = a_11;\n" +
-  "        return vec4<f32>(_e447.x, _e447.y, _e447.z, _e448);\n" +
+  "    let _e431 = local_25;\n" +
+  "    d_5 = _e431;\n" +
+  "    let _e432 = kind_1;\n" +
+  "    if (_e432 == 1i) {\n" +
+  "        let _e435 = v_params_1[1u];\n" +
+  "        soft = max(_e435, 1f);\n" +
+  "        let _e437 = soft;\n" +
+  "        let _e440 = soft;\n" +
+  "        let _e441 = d_5;\n" +
+  "        let _e445 = v_fill_1[3u];\n" +
+  "        let _e447 = clip_cov;\n" +
+  "        a_11 = (((1f - smoothstep((-(_e437) * 0.35f), _e440, _e441)) * _e445) * _e447);\n" +
+  "        let _e449 = v_fill_1;\n" +
+  "        let _e451 = a_11;\n" +
+  "        let _e452 = (_e449.xyz * _e451);\n" +
+  "        let _e453 = a_11;\n" +
+  "        return vec4<f32>(_e452.x, _e452.y, _e452.z, _e453);\n" +
   "    }\n" +
-  "    let _e453 = d_5;\n" +
-  "    let _e456 = clip_cov;\n" +
-  "    cov_1 = (clamp((0.5f - _e453), 0f, 1f) * _e456);\n" +
-  "    let _e458 = kind_1;\n" +
-  "    if (_e458 == 3i) {\n" +
-  "        let _e460 = v_uv_1;\n" +
-  "        let _e461 = v_uv_rect_1;\n" +
-  "        let _e463 = v_uv_rect_1;\n" +
-  "        let _e466 = textureSampleLevel(u_glyph_atlas, u_glyph_atlas_sampler, clamp(_e460, _e461.xy, _e463.zw), 0.0);\n" +
-  "        ga_1 = _e466.x;\n" +
-  "        let _e469 = v_fill_1[3u];\n" +
-  "        let _e470 = ga_1;\n" +
-  "        let _e472 = cov_1;\n" +
-  "        a_12 = ((_e469 * _e470) * _e472);\n" +
-  "        let _e474 = v_fill_1;\n" +
-  "        let _e476 = a_12;\n" +
-  "        let _e477 = (_e474.xyz * _e476);\n" +
-  "        let _e478 = a_12;\n" +
-  "        return vec4<f32>(_e477.x, _e477.y, _e477.z, _e478);\n" +
+  "    let _e458 = d_5;\n" +
+  "    let _e461 = clip_cov;\n" +
+  "    cov_1 = (clamp((0.5f - _e458), 0f, 1f) * _e461);\n" +
+  "    let _e463 = kind_1;\n" +
+  "    if (_e463 == 3i) {\n" +
+  "        let _e465 = v_uv_1;\n" +
+  "        let _e466 = v_uv_rect_1;\n" +
+  "        let _e468 = v_uv_rect_1;\n" +
+  "        let _e471 = textureSampleLevel(u_glyph_atlas, u_glyph_atlas_sampler, clamp(_e465, _e466.xy, _e468.zw), 0.0);\n" +
+  "        ga_1 = _e471.x;\n" +
+  "        let _e474 = v_fill_1[3u];\n" +
+  "        let _e475 = ga_1;\n" +
+  "        let _e477 = cov_1;\n" +
+  "        a_12 = ((_e474 * _e475) * _e477);\n" +
+  "        let _e479 = v_fill_1;\n" +
+  "        let _e481 = a_12;\n" +
+  "        let _e482 = (_e479.xyz * _e481);\n" +
+  "        let _e483 = a_12;\n" +
+  "        return vec4<f32>(_e482.x, _e482.y, _e482.z, _e483);\n" +
   "    }\n" +
-  "    let _e483 = kind_1;\n" +
-  "    if (_e483 == 2i) {\n" +
-  "        let _e485 = v_uv_1;\n" +
-  "        let _e486 = v_uv_rect_1;\n" +
-  "        let _e488 = v_uv_rect_1;\n" +
-  "        let _e491 = textureSampleLevel(u_color_atlas, u_color_atlas_sampler, clamp(_e485, _e486.xy, _e488.zw), 0.0);\n" +
-  "        tex_2 = _e491;\n" +
-  "        let _e493 = v_fill_1[3u];\n" +
-  "        let _e495 = tex_2[3u];\n" +
-  "        let _e497 = cov_1;\n" +
-  "        a_13 = ((_e493 * _e495) * _e497);\n" +
-  "        let _e499 = v_fill_1;\n" +
-  "        let _e501 = tex_2;\n" +
-  "        let _e504 = a_13;\n" +
-  "        let _e505 = ((_e499.xyz * _e501.xyz) * _e504);\n" +
-  "        let _e506 = a_13;\n" +
-  "        return vec4<f32>(_e505.x, _e505.y, _e505.z, _e506);\n" +
+  "    let _e488 = kind_1;\n" +
+  "    if (_e488 == 2i) {\n" +
+  "        let _e490 = v_uv_1;\n" +
+  "        let _e491 = v_uv_rect_1;\n" +
+  "        let _e493 = v_uv_rect_1;\n" +
+  "        let _e496 = textureSampleLevel(u_color_atlas, u_color_atlas_sampler, clamp(_e490, _e491.xy, _e493.zw), 0.0);\n" +
+  "        tex_2 = _e496;\n" +
+  "        let _e498 = v_fill_1[3u];\n" +
+  "        let _e500 = tex_2[3u];\n" +
+  "        let _e502 = cov_1;\n" +
+  "        a_13 = ((_e498 * _e500) * _e502);\n" +
+  "        let _e504 = v_fill_1;\n" +
+  "        let _e506 = tex_2;\n" +
+  "        let _e509 = a_13;\n" +
+  "        let _e510 = ((_e504.xyz * _e506.xyz) * _e509);\n" +
+  "        let _e511 = a_13;\n" +
+  "        return vec4<f32>(_e510.x, _e510.y, _e510.z, _e511);\n" +
   "    }\n" +
-  "    let _e511 = v_shape_pos_1;\n" +
-  "    param_224 = _e511;\n" +
-  "    let _e512 = evalGradient_u0028_vf2_u003b((&param_224));\n" +
-  "    base_2 = _e512;\n" +
-  "    let _e514 = v_grad_meta_1[0u];\n" +
-  "    gtype_check = i32((_e514 + 0.5f));\n" +
-  "    let _e517 = gtype_check;\n" +
-  "    let _e518 = (_e517 != 4i);\n" +
-  "    phi_4145_ = _e518;\n" +
-  "    if _e518 {\n" +
-  "        let _e520 = v_uv_rect_1[2u];\n" +
-  "        let _e522 = v_uv_rect_1[0u];\n" +
-  "        phi_4145_ = (_e520 > _e522);\n" +
+  "    let _e516 = v_shape_pos;\n" +
+  "    param_224 = _e516;\n" +
+  "    let _e517 = evalGradient_u0028_vf2_u003b((&param_224));\n" +
+  "    base_2 = _e517;\n" +
+  "    let _e519 = v_grad_meta_1[0u];\n" +
+  "    gtype_check = i32((_e519 + 0.5f));\n" +
+  "    let _e522 = gtype_check;\n" +
+  "    let _e523 = (_e522 != 4i);\n" +
+  "    phi_4150_ = _e523;\n" +
+  "    if _e523 {\n" +
+  "        let _e525 = v_uv_rect_1[2u];\n" +
+  "        let _e527 = v_uv_rect_1[0u];\n" +
+  "        phi_4150_ = (_e525 > _e527);\n" +
   "    }\n" +
-  "    let _e525 = phi_4145_;\n" +
-  "    if _e525 {\n" +
-  "        let _e526 = v_uv_1;\n" +
-  "        let _e527 = v_uv_rect_1;\n" +
-  "        let _e529 = v_uv_rect_1;\n" +
-  "        let _e532 = textureSampleLevel(u_color_atlas, u_color_atlas_sampler, clamp(_e526, _e527.xy, _e529.zw), 0.0);\n" +
-  "        let _e533 = base_2;\n" +
-  "        base_2 = (_e533 * _e532);\n" +
+  "    let _e530 = phi_4150_;\n" +
+  "    if _e530 {\n" +
+  "        let _e531 = v_uv_1;\n" +
+  "        let _e532 = v_uv_rect_1;\n" +
+  "        let _e534 = v_uv_rect_1;\n" +
+  "        let _e537 = textureSampleLevel(u_color_atlas, u_color_atlas_sampler, clamp(_e531, _e532.xy, _e534.zw), 0.0);\n" +
+  "        let _e538 = base_2;\n" +
+  "        base_2 = (_e538 * _e537);\n" +
   "    }\n" +
-  "    let _e536 = v_params_1[0u];\n" +
-  "    bw = _e536;\n" +
-  "    let _e537 = bw;\n" +
-  "    if (_e537 > 0f) {\n" +
-  "        let _e540 = v_params_1[3u];\n" +
-  "        if (i32((_e540 + 0.5f)) == 1i) {\n" +
-  "            let _e544 = d_5;\n" +
-  "            outer_cov = clamp((0.5f - _e544), 0f, 1f);\n" +
-  "            let _e547 = d_5;\n" +
-  "            let _e548 = bw;\n" +
-  "            inner_cov = clamp((0.5f - (_e547 + _e548)), 0f, 1f);\n" +
-  "            let _e552 = outer_cov;\n" +
-  "            let _e553 = inner_cov;\n" +
-  "            let _e556 = clip_cov;\n" +
-  "            ring = (max((_e552 - _e553), 0f) * _e556);\n" +
-  "            let _e559 = v_border_1[3u];\n" +
-  "            let _e560 = ring;\n" +
-  "            a_14 = (_e559 * _e560);\n" +
-  "            let _e562 = v_border_1;\n" +
-  "            let _e564 = a_14;\n" +
-  "            let _e565 = (_e562.xyz * _e564);\n" +
-  "            let _e566 = a_14;\n" +
-  "            return vec4<f32>(_e565.x, _e565.y, _e565.z, _e566);\n" +
+  "    let _e541 = v_params_1[0u];\n" +
+  "    bw = _e541;\n" +
+  "    let _e542 = bw;\n" +
+  "    if (_e542 > 0f) {\n" +
+  "        let _e545 = v_params_1[3u];\n" +
+  "        if (i32((_e545 + 0.5f)) == 1i) {\n" +
+  "            let _e549 = d_5;\n" +
+  "            outer_cov = clamp((0.5f - _e549), 0f, 1f);\n" +
+  "            let _e552 = d_5;\n" +
+  "            let _e553 = bw;\n" +
+  "            inner_cov = clamp((0.5f - (_e552 + _e553)), 0f, 1f);\n" +
+  "            let _e557 = outer_cov;\n" +
+  "            let _e558 = inner_cov;\n" +
+  "            let _e561 = clip_cov;\n" +
+  "            ring = (max((_e557 - _e558), 0f) * _e561);\n" +
+  "            let _e564 = v_border_1[3u];\n" +
+  "            let _e565 = ring;\n" +
+  "            a_14 = (_e564 * _e565);\n" +
+  "            let _e567 = v_border_1;\n" +
+  "            let _e569 = a_14;\n" +
+  "            let _e570 = (_e567.xyz * _e569);\n" +
+  "            let _e571 = a_14;\n" +
+  "            return vec4<f32>(_e570.x, _e570.y, _e570.z, _e571);\n" +
   "        } else {\n" +
-  "            let _e571 = d_5;\n" +
-  "            let _e572 = bw;\n" +
-  "            inner_cov_1 = clamp((0.5f - (_e571 + _e572)), 0f, 1f);\n" +
-  "            let _e576 = v_border_1;\n" +
-  "            let _e577 = base_2;\n" +
-  "            let _e578 = inner_cov_1;\n" +
-  "            base_2 = mix(_e576, _e577, vec4(_e578));\n" +
+  "            let _e576 = d_5;\n" +
+  "            let _e577 = bw;\n" +
+  "            inner_cov_1 = clamp((0.5f - (_e576 + _e577)), 0f, 1f);\n" +
+  "            let _e581 = v_border_1;\n" +
+  "            let _e582 = base_2;\n" +
+  "            let _e583 = inner_cov_1;\n" +
+  "            base_2 = mix(_e581, _e582, vec4(_e583));\n" +
   "        }\n" +
   "    }\n" +
-  "    let _e582 = base_2[3u];\n" +
-  "    let _e583 = cov_1;\n" +
-  "    a_15 = (_e582 * _e583);\n" +
-  "    let _e585 = base_2;\n" +
-  "    let _e587 = a_15;\n" +
-  "    let _e588 = (_e585.xyz * _e587);\n" +
-  "    let _e589 = a_15;\n" +
-  "    return vec4<f32>(_e588.x, _e588.y, _e588.z, _e589);\n" +
+  "    let _e587 = base_2[3u];\n" +
+  "    let _e588 = cov_1;\n" +
+  "    a_15 = (_e587 * _e588);\n" +
+  "    let _e590 = base_2;\n" +
+  "    let _e592 = a_15;\n" +
+  "    let _e593 = (_e590.xyz * _e592);\n" +
+  "    let _e594 = a_15;\n" +
+  "    return vec4<f32>(_e593.x, _e593.y, _e593.z, _e594);\n" +
   "}\n" +
   "fn main_1() {\n" +
   "    var param_225: vec4<f32>;\n" +
-  "    let _e158 = shade_u0028_();\n" +
-  "    param_225 = _e158;\n" +
-  "    let _e159 = apply_inline_cf_u0028_vf4_u003b((&param_225));\n" +
-  "    out_color = _e159;\n" +
+  "    let _e157 = shade_u0028_();\n" +
+  "    param_225 = _e157;\n" +
+  "    let _e158 = apply_inline_cf_u0028_vf4_u003b((&param_225));\n" +
+  "    out_color = _e158;\n" +
   "    return;\n" +
   "}\n" +
   "@fragment \n" +
-  "fn main(@location(12) @interpolate(flat) v_grad_extra: vec4<f32>, @location(3) @interpolate(flat) v_fill: vec4<f32>, @location(6) @interpolate(flat) v_uv_rect: vec4<f32>, @location(15) @interpolate(flat) v_grad_pts2_: vec4<f32>, @location(16) @interpolate(flat) v_grad_pts3_: vec4<f32>, @location(11) @interpolate(flat) v_grad_meta: vec4<f32>, @location(10) @interpolate(flat) v_grad_pts: vec4<f32>, @location(5) v_uv: vec2<f32>, @location(8) v_screen_pos: vec2<f32>, @location(14) @interpolate(flat) v_clip: vec4<f32>, @location(7) @interpolate(flat) v_params: vec4<f32>, @location(9) v_shape_pos: vec2<f32>, @location(2) @interpolate(flat) v_radii: vec4<f32>, @location(1) @interpolate(flat) v_half_size: vec2<f32>, @location(0) v_local_pos: vec2<f32>, @location(13) @interpolate(flat) v_radii_y: vec4<f32>, @location(4) @interpolate(flat) v_border: vec4<f32>) -> @location(0) vec4<f32> {\n" +
+  "fn main(@location(11) @interpolate(flat) v_grad_extra: vec4<f32>, @location(3) @interpolate(flat) v_fill: vec4<f32>, @location(6) @interpolate(flat) v_uv_rect: vec4<f32>, @location(14) @interpolate(flat) v_grad_pts2_: vec4<f32>, @location(15) @interpolate(flat) v_grad_pts3_: vec4<f32>, @location(10) @interpolate(flat) v_grad_meta: vec4<f32>, @location(9) @interpolate(flat) v_grad_pts: vec4<f32>, @location(8) v_screen_shape: vec4<f32>, @location(5) v_uv: vec2<f32>, @location(13) @interpolate(flat) v_clip: vec4<f32>, @location(7) @interpolate(flat) v_params: vec4<f32>, @location(2) @interpolate(flat) v_radii: vec4<f32>, @location(1) @interpolate(flat) v_half_size: vec2<f32>, @location(0) v_local_pos: vec2<f32>, @location(12) @interpolate(flat) v_radii_y: vec4<f32>, @location(4) @interpolate(flat) v_border: vec4<f32>) -> @location(0) vec4<f32> {\n" +
   "    v_grad_extra_1 = v_grad_extra;\n" +
   "    v_fill_1 = v_fill;\n" +
   "    v_uv_rect_1 = v_uv_rect;\n" +
@@ -6024,19 +6025,18 @@ pub let wgsl_prim2d_frag : String =
   "    v_grad_pts3_1 = v_grad_pts3_;\n" +
   "    v_grad_meta_1 = v_grad_meta;\n" +
   "    v_grad_pts_1 = v_grad_pts;\n" +
+  "    v_screen_shape_1 = v_screen_shape;\n" +
   "    v_uv_1 = v_uv;\n" +
-  "    v_screen_pos_1 = v_screen_pos;\n" +
   "    v_clip_1 = v_clip;\n" +
   "    v_params_1 = v_params;\n" +
-  "    v_shape_pos_1 = v_shape_pos;\n" +
   "    v_radii_1 = v_radii;\n" +
   "    v_half_size_1 = v_half_size;\n" +
   "    v_local_pos_1 = v_local_pos;\n" +
   "    v_radii_y_1 = v_radii_y;\n" +
   "    v_border_1 = v_border;\n" +
   "    main_1();\n" +
-  "    let _e35 = out_color;\n" +
-  "    return _e35;\n" +
+  "    let _e33 = out_color;\n" +
+  "    return _e33;\n" +
   "}\n"
 
 ///|
@@ -6100,15 +6100,14 @@ pub let wgsl_prim2d_bindless_vert : String =
   "    @location(5) member_5: vec2<f32>,\n" +
   "    @location(6) @interpolate(flat) member_6: vec4<f32>,\n" +
   "    @location(7) @interpolate(flat) member_7: vec4<f32>,\n" +
-  "    @location(8) member_8: vec2<f32>,\n" +
-  "    @location(9) member_9: vec2<f32>,\n" +
+  "    @location(8) member_8: vec4<f32>,\n" +
+  "    @location(9) @interpolate(flat) member_9: vec4<f32>,\n" +
   "    @location(10) @interpolate(flat) member_10: vec4<f32>,\n" +
   "    @location(11) @interpolate(flat) member_11: vec4<f32>,\n" +
   "    @location(12) @interpolate(flat) member_12: vec4<f32>,\n" +
   "    @location(13) @interpolate(flat) member_13: vec4<f32>,\n" +
   "    @location(14) @interpolate(flat) member_14: vec4<f32>,\n" +
   "    @location(15) @interpolate(flat) member_15: vec4<f32>,\n" +
-  "    @location(16) @interpolate(flat) member_16: vec4<f32>,\n" +
   "}\n" +
   "@group(0) @binding(0) \n" +
   "var<storage> unnamed: PrimBuf;\n" +
@@ -6125,8 +6124,7 @@ pub let wgsl_prim2d_bindless_vert : String =
   "var<private> v_uv: vec2<f32>;\n" +
   "var<private> v_uv_rect: vec4<f32>;\n" +
   "var<private> v_params: vec4<f32>;\n" +
-  "var<private> v_screen_pos: vec2<f32>;\n" +
-  "var<private> v_shape_pos: vec2<f32>;\n" +
+  "var<private> v_screen_shape: vec4<f32>;\n" +
   "var<private> v_grad_pts: vec4<f32>;\n" +
   "var<private> v_grad_meta: vec4<f32>;\n" +
   "var<private> v_grad_extra: vec4<f32>;\n" +
@@ -6156,142 +6154,141 @@ pub let wgsl_prim2d_bindless_vert : String =
   "    var ndc: vec2<f32>;\n" +
   "    var unit_uv: vec2<f32>;\n" +
   "    var local: vec2<f32>;\n" +
-  "    let _e75 = gl_InstanceIndex_1;\n" +
-  "    let _e78 = unnamed.prims[_e75];\n" +
-  "    q.rect = _e78.rect;\n" +
-  "    q.radii = _e78.radii;\n" +
-  "    q.fill_color = _e78.fill_color;\n" +
-  "    q.border_color = _e78.border_color;\n" +
-  "    q.uv_rect = _e78.uv_rect;\n" +
-  "    q.params = _e78.params;\n" +
-  "    q.xform0_ = _e78.xform0_;\n" +
-  "    q.xform1_ = _e78.xform1_;\n" +
-  "    q.grad_pts = _e78.grad_pts;\n" +
-  "    q.grad_info = _e78.grad_info;\n" +
-  "    q.radii_y = _e78.radii_y;\n" +
-  "    q.clip = _e78.clip;\n" +
-  "    q.grad_pts2_ = _e78.grad_pts2_;\n" +
-  "    q.grad_pts3_ = _e78.grad_pts3_;\n" +
-  "    let _e109 = q.params[2u];\n" +
-  "    kind = i32((_e109 + 0.5f));\n" +
-  "    let _e112 = gl_VertexIndex_1;\n" +
+  "    let _e74 = gl_InstanceIndex_1;\n" +
+  "    let _e77 = unnamed.prims[_e74];\n" +
+  "    q.rect = _e77.rect;\n" +
+  "    q.radii = _e77.radii;\n" +
+  "    q.fill_color = _e77.fill_color;\n" +
+  "    q.border_color = _e77.border_color;\n" +
+  "    q.uv_rect = _e77.uv_rect;\n" +
+  "    q.params = _e77.params;\n" +
+  "    q.xform0_ = _e77.xform0_;\n" +
+  "    q.xform1_ = _e77.xform1_;\n" +
+  "    q.grad_pts = _e77.grad_pts;\n" +
+  "    q.grad_info = _e77.grad_info;\n" +
+  "    q.radii_y = _e77.radii_y;\n" +
+  "    q.clip = _e77.clip;\n" +
+  "    q.grad_pts2_ = _e77.grad_pts2_;\n" +
+  "    q.grad_pts3_ = _e77.grad_pts3_;\n" +
+  "    let _e108 = q.params[2u];\n" +
+  "    kind = i32((_e108 + 0.5f));\n" +
+  "    let _e111 = gl_VertexIndex_1;\n" +
   "    indexable = array<vec2<f32>, 6>(vec2<f32>(-1f, -1f), vec2<f32>(1f, -1f), vec2<f32>(1f, 1f), vec2<f32>(-1f, -1f), vec2<f32>(1f, 1f), vec2<f32>(-1f, 1f));\n" +
-  "    let _e114 = indexable[_e112];\n" +
-  "    c = _e114;\n" +
-  "    let _e115 = kind;\n" +
-  "    if (_e115 == 5i) {\n" +
-  "        let _e118 = q.rect;\n" +
-  "        p0_ = _e118.xy;\n" +
-  "        let _e121 = q.rect;\n" +
-  "        p1_ = _e121.zw;\n" +
-  "        let _e125 = q.params[0u];\n" +
-  "        hw = max(_e125, 0.5f);\n" +
-  "        let _e127 = p0_;\n" +
-  "        let _e128 = p1_;\n" +
-  "        let _e130 = hw;\n" +
-  "        bmin = (min(_e127, _e128) - vec2((_e130 + 2f)));\n" +
-  "        let _e134 = p0_;\n" +
-  "        let _e135 = p1_;\n" +
-  "        let _e137 = hw;\n" +
-  "        bmax = (max(_e134, _e135) + vec2((_e137 + 2f)));\n" +
-  "        let _e141 = bmin;\n" +
-  "        let _e142 = bmax;\n" +
-  "        center = ((_e141 + _e142) * 0.5f);\n" +
-  "        let _e145 = bmax;\n" +
-  "        let _e146 = bmin;\n" +
-  "        half_ext = ((_e145 - _e146) * 0.5f);\n" +
-  "        let _e149 = center;\n" +
-  "        let _e150 = c;\n" +
-  "        let _e151 = half_ext;\n" +
-  "        local_pt = (_e149 + (_e150 * _e151));\n" +
-  "        let _e154 = hw;\n" +
-  "        b = vec2<f32>(_e154, 0f);\n" +
-  "        let _e156 = local_pt;\n" +
-  "        p = _e156;\n" +
+  "    let _e113 = indexable[_e111];\n" +
+  "    c = _e113;\n" +
+  "    let _e114 = kind;\n" +
+  "    if (_e114 == 5i) {\n" +
+  "        let _e117 = q.rect;\n" +
+  "        p0_ = _e117.xy;\n" +
+  "        let _e120 = q.rect;\n" +
+  "        p1_ = _e120.zw;\n" +
+  "        let _e124 = q.params[0u];\n" +
+  "        hw = max(_e124, 0.5f);\n" +
+  "        let _e126 = p0_;\n" +
+  "        let _e127 = p1_;\n" +
+  "        let _e129 = hw;\n" +
+  "        bmin = (min(_e126, _e127) - vec2((_e129 + 2f)));\n" +
+  "        let _e133 = p0_;\n" +
+  "        let _e134 = p1_;\n" +
+  "        let _e136 = hw;\n" +
+  "        bmax = (max(_e133, _e134) + vec2((_e136 + 2f)));\n" +
+  "        let _e140 = bmin;\n" +
+  "        let _e141 = bmax;\n" +
+  "        center = ((_e140 + _e141) * 0.5f);\n" +
+  "        let _e144 = bmax;\n" +
+  "        let _e145 = bmin;\n" +
+  "        half_ext = ((_e144 - _e145) * 0.5f);\n" +
+  "        let _e148 = center;\n" +
+  "        let _e149 = c;\n" +
+  "        let _e150 = half_ext;\n" +
+  "        local_pt = (_e148 + (_e149 * _e150));\n" +
+  "        let _e153 = hw;\n" +
+  "        b = vec2<f32>(_e153, 0f);\n" +
+  "        let _e155 = local_pt;\n" +
+  "        p = _e155;\n" +
   "    } else {\n" +
-  "        let _e158 = q.rect;\n" +
-  "        b = max((_e158.zw * 0.5f), vec2<f32>(0.5f, 0.5f));\n" +
-  "        let _e163 = q.rect;\n" +
-  "        let _e165 = b;\n" +
-  "        center_1 = (_e163.xy + _e165);\n" +
-  "        let _e169 = q.params[1u];\n" +
-  "        pad = (_e169 + 1.5f);\n" +
-  "        let _e171 = b;\n" +
-  "        let _e172 = pad;\n" +
-  "        half_ext_1 = (_e171 + vec2(_e172));\n" +
-  "        let _e175 = c;\n" +
-  "        let _e176 = half_ext_1;\n" +
-  "        p = (_e175 * _e176);\n" +
-  "        let _e178 = center_1;\n" +
-  "        let _e179 = p;\n" +
-  "        local_pt = (_e178 + _e179);\n" +
+  "        let _e157 = q.rect;\n" +
+  "        b = max((_e157.zw * 0.5f), vec2<f32>(0.5f, 0.5f));\n" +
+  "        let _e162 = q.rect;\n" +
+  "        let _e164 = b;\n" +
+  "        center_1 = (_e162.xy + _e164);\n" +
+  "        let _e168 = q.params[1u];\n" +
+  "        pad = (_e168 + 1.5f);\n" +
+  "        let _e170 = b;\n" +
+  "        let _e171 = pad;\n" +
+  "        half_ext_1 = (_e170 + vec2(_e171));\n" +
+  "        let _e174 = c;\n" +
+  "        let _e175 = half_ext_1;\n" +
+  "        p = (_e174 * _e175);\n" +
+  "        let _e177 = center_1;\n" +
+  "        let _e178 = p;\n" +
+  "        local_pt = (_e177 + _e178);\n" +
   "    }\n" +
-  "    let _e183 = q.xform0_[0u];\n" +
-  "    let _e185 = local_pt[0u];\n" +
-  "    let _e189 = q.xform0_[1u];\n" +
-  "    let _e191 = local_pt[1u];\n" +
-  "    let _e196 = q.xform0_[2u];\n" +
-  "    let _e200 = q.xform1_[0u];\n" +
-  "    let _e202 = local_pt[0u];\n" +
-  "    let _e206 = q.xform1_[1u];\n" +
-  "    let _e208 = local_pt[1u];\n" +
-  "    let _e213 = q.xform1_[2u];\n" +
-  "    screen_pos = vec2<f32>((((_e183 * _e185) + (_e189 * _e191)) + _e196), (((_e200 * _e202) + (_e206 * _e208)) + _e213));\n" +
-  "    let _e216 = screen_pos;\n" +
-  "    let _e218 = pc.vp;\n" +
-  "    ndc = (((_e216 * _e218.zw) * 2f) - vec2(1f));\n" +
-  "    let _e224 = ndc;\n" +
-  "    unnamed_1.gl_Position = vec4<f32>(_e224.x, _e224.y, 0f, 1f);\n" +
-  "    let _e229 = p;\n" +
-  "    v_local_pos = _e229;\n" +
-  "    let _e230 = b;\n" +
-  "    v_half_size = _e230;\n" +
-  "    let _e232 = q.radii;\n" +
-  "    v_radii = _e232;\n" +
-  "    let _e234 = q.fill_color;\n" +
-  "    v_fill = _e234;\n" +
-  "    let _e236 = q.border_color;\n" +
-  "    v_border = _e236;\n" +
-  "    let _e237 = kind;\n" +
-  "    if (_e237 == 5i) {\n" +
+  "    let _e182 = q.xform0_[0u];\n" +
+  "    let _e184 = local_pt[0u];\n" +
+  "    let _e188 = q.xform0_[1u];\n" +
+  "    let _e190 = local_pt[1u];\n" +
+  "    let _e195 = q.xform0_[2u];\n" +
+  "    let _e199 = q.xform1_[0u];\n" +
+  "    let _e201 = local_pt[0u];\n" +
+  "    let _e205 = q.xform1_[1u];\n" +
+  "    let _e207 = local_pt[1u];\n" +
+  "    let _e212 = q.xform1_[2u];\n" +
+  "    screen_pos = vec2<f32>((((_e182 * _e184) + (_e188 * _e190)) + _e195), (((_e199 * _e201) + (_e205 * _e207)) + _e212));\n" +
+  "    let _e215 = screen_pos;\n" +
+  "    let _e217 = pc.vp;\n" +
+  "    ndc = (((_e215 * _e217.zw) * 2f) - vec2(1f));\n" +
+  "    let _e223 = ndc;\n" +
+  "    unnamed_1.gl_Position = vec4<f32>(_e223.x, _e223.y, 0f, 1f);\n" +
+  "    let _e228 = p;\n" +
+  "    v_local_pos = _e228;\n" +
+  "    let _e229 = b;\n" +
+  "    v_half_size = _e229;\n" +
+  "    let _e231 = q.radii;\n" +
+  "    v_radii = _e231;\n" +
+  "    let _e233 = q.fill_color;\n" +
+  "    v_fill = _e233;\n" +
+  "    let _e235 = q.border_color;\n" +
+  "    v_border = _e235;\n" +
+  "    let _e236 = kind;\n" +
+  "    if (_e236 == 5i) {\n" +
   "        local = vec2<f32>(0f, 0f);\n" +
   "    } else {\n" +
-  "        let _e239 = p;\n" +
-  "        let _e240 = b;\n" +
-  "        local = ((_e239 / (_e240 * 2f)) + vec2(0.5f));\n" +
+  "        let _e238 = p;\n" +
+  "        let _e239 = b;\n" +
+  "        local = ((_e238 / (_e239 * 2f)) + vec2(0.5f));\n" +
   "    }\n" +
-  "    let _e245 = local;\n" +
-  "    unit_uv = _e245;\n" +
-  "    let _e247 = q.uv_rect;\n" +
-  "    let _e250 = q.uv_rect;\n" +
-  "    let _e252 = unit_uv;\n" +
-  "    v_uv = mix(_e247.xy, _e250.zw, _e252);\n" +
-  "    let _e255 = q.uv_rect;\n" +
-  "    v_uv_rect = _e255;\n" +
-  "    let _e257 = q.params;\n" +
-  "    v_params = _e257;\n" +
-  "    let _e258 = screen_pos;\n" +
-  "    v_screen_pos = _e258;\n" +
-  "    let _e259 = local_pt;\n" +
-  "    v_shape_pos = _e259;\n" +
-  "    let _e261 = q.grad_pts;\n" +
-  "    v_grad_pts = _e261;\n" +
-  "    let _e264 = q.xform0_[3u];\n" +
-  "    let _e267 = q.xform1_[3u];\n" +
-  "    let _e270 = q.grad_info[0u];\n" +
-  "    let _e273 = q.grad_info[1u];\n" +
-  "    v_grad_meta = vec4<f32>(_e264, _e267, _e270, _e273);\n" +
-  "    let _e277 = q.grad_info[2u];\n" +
-  "    let _e280 = q.grad_info[3u];\n" +
-  "    v_grad_extra = vec4<f32>(_e277, _e280, 0f, 0f);\n" +
-  "    let _e283 = q.radii_y;\n" +
-  "    v_radii_y = _e283;\n" +
-  "    let _e285 = q.clip;\n" +
-  "    v_clip = _e285;\n" +
-  "    let _e287 = q.grad_pts2_;\n" +
-  "    v_grad_pts2_ = _e287;\n" +
-  "    let _e289 = q.grad_pts3_;\n" +
-  "    v_grad_pts3_ = _e289;\n" +
+  "    let _e244 = local;\n" +
+  "    unit_uv = _e244;\n" +
+  "    let _e246 = q.uv_rect;\n" +
+  "    let _e249 = q.uv_rect;\n" +
+  "    let _e251 = unit_uv;\n" +
+  "    v_uv = mix(_e246.xy, _e249.zw, _e251);\n" +
+  "    let _e254 = q.uv_rect;\n" +
+  "    v_uv_rect = _e254;\n" +
+  "    let _e256 = q.params;\n" +
+  "    v_params = _e256;\n" +
+  "    let _e257 = screen_pos;\n" +
+  "    let _e258 = local_pt;\n" +
+  "    v_screen_shape = vec4<f32>(_e257.x, _e257.y, _e258.x, _e258.y);\n" +
+  "    let _e265 = q.grad_pts;\n" +
+  "    v_grad_pts = _e265;\n" +
+  "    let _e268 = q.xform0_[3u];\n" +
+  "    let _e271 = q.xform1_[3u];\n" +
+  "    let _e274 = q.grad_info[0u];\n" +
+  "    let _e277 = q.grad_info[1u];\n" +
+  "    v_grad_meta = vec4<f32>(_e268, _e271, _e274, _e277);\n" +
+  "    let _e281 = q.grad_info[2u];\n" +
+  "    let _e284 = q.grad_info[3u];\n" +
+  "    v_grad_extra = vec4<f32>(_e281, _e284, 0f, 0f);\n" +
+  "    let _e287 = q.radii_y;\n" +
+  "    v_radii_y = _e287;\n" +
+  "    let _e289 = q.clip;\n" +
+  "    v_clip = _e289;\n" +
+  "    let _e291 = q.grad_pts2_;\n" +
+  "    v_grad_pts2_ = _e291;\n" +
+  "    let _e293 = q.grad_pts3_;\n" +
+  "    v_grad_pts3_ = _e293;\n" +
   "    return;\n" +
   "}\n" +
   "@vertex \n" +
@@ -6299,27 +6296,26 @@ pub let wgsl_prim2d_bindless_vert : String =
   "    gl_InstanceIndex_1 = i32(gl_InstanceIndex);\n" +
   "    gl_VertexIndex_1 = i32(gl_VertexIndex);\n" +
   "    main_1();\n" +
-  "    let _e26 = unnamed_1.gl_Position.y;\n" +
-  "    unnamed_1.gl_Position.y = -(_e26);\n" +
-  "    let _e28 = unnamed_1.gl_Position;\n" +
-  "    let _e29 = v_local_pos;\n" +
-  "    let _e30 = v_half_size;\n" +
-  "    let _e31 = v_radii;\n" +
-  "    let _e32 = v_fill;\n" +
-  "    let _e33 = v_border;\n" +
-  "    let _e34 = v_uv;\n" +
-  "    let _e35 = v_uv_rect;\n" +
-  "    let _e36 = v_params;\n" +
-  "    let _e37 = v_screen_pos;\n" +
-  "    let _e38 = v_shape_pos;\n" +
-  "    let _e39 = v_grad_pts;\n" +
-  "    let _e40 = v_grad_meta;\n" +
-  "    let _e41 = v_grad_extra;\n" +
-  "    let _e42 = v_radii_y;\n" +
-  "    let _e43 = v_clip;\n" +
-  "    let _e44 = v_grad_pts2_;\n" +
-  "    let _e45 = v_grad_pts3_;\n" +
-  "    return VertexOutput(_e28, _e29, _e30, _e31, _e32, _e33, _e34, _e35, _e36, _e37, _e38, _e39, _e40, _e41, _e42, _e43, _e44, _e45);\n" +
+  "    let _e25 = unnamed_1.gl_Position.y;\n" +
+  "    unnamed_1.gl_Position.y = -(_e25);\n" +
+  "    let _e27 = unnamed_1.gl_Position;\n" +
+  "    let _e28 = v_local_pos;\n" +
+  "    let _e29 = v_half_size;\n" +
+  "    let _e30 = v_radii;\n" +
+  "    let _e31 = v_fill;\n" +
+  "    let _e32 = v_border;\n" +
+  "    let _e33 = v_uv;\n" +
+  "    let _e34 = v_uv_rect;\n" +
+  "    let _e35 = v_params;\n" +
+  "    let _e36 = v_screen_shape;\n" +
+  "    let _e37 = v_grad_pts;\n" +
+  "    let _e38 = v_grad_meta;\n" +
+  "    let _e39 = v_grad_extra;\n" +
+  "    let _e40 = v_radii_y;\n" +
+  "    let _e41 = v_clip;\n" +
+  "    let _e42 = v_grad_pts2_;\n" +
+  "    let _e43 = v_grad_pts3_;\n" +
+  "    return VertexOutput(_e27, _e28, _e29, _e30, _e31, _e32, _e33, _e34, _e35, _e36, _e37, _e38, _e39, _e40, _e41, _e42, _e43);\n" +
   "}\n"
 
 ///|
@@ -6360,6 +6356,7 @@ pub let wgsl_prim2d_bindless_frag : String =
   "var<private> v_grad_pts_1: vec4<f32>;\n" +
   "@group(0) @binding(2) \n" +
   "var<storage> cfmat: CFMatBuf;\n" +
+  "var<private> v_screen_shape_1: vec4<f32>;\n" +
   "var<private> v_uv_1: vec2<f32>;\n" +
   "@group(0) @binding(3) \n" +
   "var u_glyph_atlas: texture_2d<f32>;\n" +
@@ -6369,12 +6366,10 @@ pub let wgsl_prim2d_bindless_frag : String =
   "var u_msdf_atlas: texture_2d<f32>;\n" +
   "@group(0) @binding(8) \n" +
   "var u_msdf_atlas_sampler: sampler;\n" +
-  "var<private> v_screen_pos_1: vec2<f32>;\n" +
   "var<private> v_clip_1: vec4<f32>;\n" +
   "@group(0) @binding(9) \n" +
   "var<uniform> pc: PassPCWgpu;\n" +
   "var<private> v_params_1: vec4<f32>;\n" +
-  "var<private> v_shape_pos_1: vec2<f32>;\n" +
   "var<private> v_radii_1: vec4<f32>;\n" +
   "var<private> v_half_size_1: vec2<f32>;\n" +
   "var<private> v_local_pos_1: vec2<f32>;\n" +
@@ -6395,93 +6390,93 @@ pub let wgsl_prim2d_bindless_frag : String =
   "    var g: f32;\n" +
   "    var b: f32;\n" +
   "    var a: f32;\n" +
-  "    let _e174 = v_grad_extra_1[1u];\n" +
-  "    slot = i32(floor((_e174 + 0.5f)));\n" +
-  "    let _e178 = slot;\n" +
-  "    if (_e178 <= 0i) {\n" +
-  "        let _e180 = (*c);\n" +
-  "        return _e180;\n" +
+  "    let _e173 = v_grad_extra_1[1u];\n" +
+  "    slot = i32(floor((_e173 + 0.5f)));\n" +
+  "    let _e177 = slot;\n" +
+  "    if (_e177 <= 0i) {\n" +
+  "        let _e179 = (*c);\n" +
+  "        return _e179;\n" +
   "    }\n" +
-  "    let _e181 = slot;\n" +
-  "    base = ((_e181 - 1i) * 5i);\n" +
-  "    let _e185 = (*c)[3u];\n" +
-  "    if (_e185 > 0.00001f) {\n" +
-  "        let _e187 = (*c);\n" +
-  "        let _e190 = (*c)[3u];\n" +
-  "        local = (_e187.xyz / vec3(_e190));\n" +
+  "    let _e180 = slot;\n" +
+  "    base = ((_e180 - 1i) * 5i);\n" +
+  "    let _e184 = (*c)[3u];\n" +
+  "    if (_e184 > 0.00001f) {\n" +
+  "        let _e186 = (*c);\n" +
+  "        let _e189 = (*c)[3u];\n" +
+  "        local = (_e186.xyz / vec3(_e189));\n" +
   "    } else {\n" +
   "        local = vec3<f32>(0f, 0f, 0f);\n" +
   "    }\n" +
-  "    let _e193 = local;\n" +
-  "    rgb = _e193;\n" +
-  "    let _e194 = rgb;\n" +
-  "    let _e196 = (*c)[3u];\n" +
-  "    u = vec4<f32>(_e194.x, _e194.y, _e194.z, _e196);\n" +
-  "    let _e201 = base;\n" +
-  "    let _e205 = cfmat.data[(_e201 + 0i)];\n" +
-  "    r0_ = _e205;\n" +
-  "    let _e206 = base;\n" +
-  "    let _e210 = cfmat.data[(_e206 + 1i)];\n" +
-  "    let _e211 = _e210.yzw;\n" +
-  "    let _e212 = base;\n" +
-  "    let _e217 = cfmat.data[(_e212 + 2i)][0u];\n" +
-  "    r1_ = vec4<f32>(_e211.x, _e211.y, _e211.z, _e217);\n" +
-  "    let _e222 = base;\n" +
-  "    let _e226 = cfmat.data[(_e222 + 2i)];\n" +
-  "    let _e227 = _e226.zw;\n" +
-  "    let _e228 = base;\n" +
-  "    let _e232 = cfmat.data[(_e228 + 3i)];\n" +
-  "    let _e233 = _e232.xy;\n" +
-  "    r2_ = vec4<f32>(_e227.x, _e227.y, _e233.x, _e233.y);\n" +
-  "    let _e239 = base;\n" +
-  "    let _e244 = cfmat.data[(_e239 + 3i)][3u];\n" +
-  "    let _e245 = base;\n" +
-  "    let _e249 = cfmat.data[(_e245 + 4i)];\n" +
-  "    let _e250 = _e249.xyz;\n" +
-  "    r3_ = vec4<f32>(_e244, _e250.x, _e250.y, _e250.z);\n" +
-  "    let _e255 = r0_;\n" +
-  "    let _e256 = u;\n" +
-  "    let _e258 = base;\n" +
-  "    let _e263 = cfmat.data[(_e258 + 1i)][0u];\n" +
-  "    r = clamp((dot(_e255, _e256) + _e263), 0f, 1f);\n" +
-  "    let _e266 = r1_;\n" +
-  "    let _e267 = u;\n" +
-  "    let _e269 = base;\n" +
-  "    let _e274 = cfmat.data[(_e269 + 2i)][1u];\n" +
-  "    g = clamp((dot(_e266, _e267) + _e274), 0f, 1f);\n" +
-  "    let _e277 = r2_;\n" +
-  "    let _e278 = u;\n" +
-  "    let _e280 = base;\n" +
-  "    let _e285 = cfmat.data[(_e280 + 3i)][2u];\n" +
-  "    b = clamp((dot(_e277, _e278) + _e285), 0f, 1f);\n" +
-  "    let _e288 = r3_;\n" +
-  "    let _e289 = u;\n" +
-  "    let _e291 = base;\n" +
-  "    let _e296 = cfmat.data[(_e291 + 4i)][3u];\n" +
-  "    a = clamp((dot(_e288, _e289) + _e296), 0f, 1f);\n" +
-  "    let _e299 = r;\n" +
-  "    let _e300 = g;\n" +
-  "    let _e301 = b;\n" +
-  "    let _e303 = a;\n" +
-  "    let _e304 = (vec3<f32>(_e299, _e300, _e301) * _e303);\n" +
-  "    let _e305 = a;\n" +
-  "    return vec4<f32>(_e304.x, _e304.y, _e304.z, _e305);\n" +
+  "    let _e192 = local;\n" +
+  "    rgb = _e192;\n" +
+  "    let _e193 = rgb;\n" +
+  "    let _e195 = (*c)[3u];\n" +
+  "    u = vec4<f32>(_e193.x, _e193.y, _e193.z, _e195);\n" +
+  "    let _e200 = base;\n" +
+  "    let _e204 = cfmat.data[(_e200 + 0i)];\n" +
+  "    r0_ = _e204;\n" +
+  "    let _e205 = base;\n" +
+  "    let _e209 = cfmat.data[(_e205 + 1i)];\n" +
+  "    let _e210 = _e209.yzw;\n" +
+  "    let _e211 = base;\n" +
+  "    let _e216 = cfmat.data[(_e211 + 2i)][0u];\n" +
+  "    r1_ = vec4<f32>(_e210.x, _e210.y, _e210.z, _e216);\n" +
+  "    let _e221 = base;\n" +
+  "    let _e225 = cfmat.data[(_e221 + 2i)];\n" +
+  "    let _e226 = _e225.zw;\n" +
+  "    let _e227 = base;\n" +
+  "    let _e231 = cfmat.data[(_e227 + 3i)];\n" +
+  "    let _e232 = _e231.xy;\n" +
+  "    r2_ = vec4<f32>(_e226.x, _e226.y, _e232.x, _e232.y);\n" +
+  "    let _e238 = base;\n" +
+  "    let _e243 = cfmat.data[(_e238 + 3i)][3u];\n" +
+  "    let _e244 = base;\n" +
+  "    let _e248 = cfmat.data[(_e244 + 4i)];\n" +
+  "    let _e249 = _e248.xyz;\n" +
+  "    r3_ = vec4<f32>(_e243, _e249.x, _e249.y, _e249.z);\n" +
+  "    let _e254 = r0_;\n" +
+  "    let _e255 = u;\n" +
+  "    let _e257 = base;\n" +
+  "    let _e262 = cfmat.data[(_e257 + 1i)][0u];\n" +
+  "    r = clamp((dot(_e254, _e255) + _e262), 0f, 1f);\n" +
+  "    let _e265 = r1_;\n" +
+  "    let _e266 = u;\n" +
+  "    let _e268 = base;\n" +
+  "    let _e273 = cfmat.data[(_e268 + 2i)][1u];\n" +
+  "    g = clamp((dot(_e265, _e266) + _e273), 0f, 1f);\n" +
+  "    let _e276 = r2_;\n" +
+  "    let _e277 = u;\n" +
+  "    let _e279 = base;\n" +
+  "    let _e284 = cfmat.data[(_e279 + 3i)][2u];\n" +
+  "    b = clamp((dot(_e276, _e277) + _e284), 0f, 1f);\n" +
+  "    let _e287 = r3_;\n" +
+  "    let _e288 = u;\n" +
+  "    let _e290 = base;\n" +
+  "    let _e295 = cfmat.data[(_e290 + 4i)][3u];\n" +
+  "    a = clamp((dot(_e287, _e288) + _e295), 0f, 1f);\n" +
+  "    let _e298 = r;\n" +
+  "    let _e299 = g;\n" +
+  "    let _e300 = b;\n" +
+  "    let _e302 = a;\n" +
+  "    let _e303 = (vec3<f32>(_e298, _e299, _e300) * _e302);\n" +
+  "    let _e304 = a;\n" +
+  "    return vec4<f32>(_e303.x, _e303.y, _e303.z, _e304);\n" +
   "}\n" +
   "fn sampleColorTex_u0028_vf2_u003b(uv: ptr<function, vec2<f32>>) -> vec4<f32> {\n" +
   "    var tid: i32;\n" +
-  "    let _e162 = v_grad_extra_1[0u];\n" +
-  "    tid = i32(floor((_e162 + 0.5f)));\n" +
-  "    let _e166 = tid;\n" +
-  "    if (_e166 >= 0i) {\n" +
-  "        let _e168 = tid;\n" +
-  "        let _e170 = tid;\n" +
-  "        let _e172 = (*uv);\n" +
-  "        let _e173 = textureSampleLevel(u_bindless_textures[_e168], u_bindless_textures_sampler[_e170], _e172, 0.0);\n" +
-  "        return _e173;\n" +
+  "    let _e161 = v_grad_extra_1[0u];\n" +
+  "    tid = i32(floor((_e161 + 0.5f)));\n" +
+  "    let _e165 = tid;\n" +
+  "    if (_e165 >= 0i) {\n" +
+  "        let _e167 = tid;\n" +
+  "        let _e169 = tid;\n" +
+  "        let _e171 = (*uv);\n" +
+  "        let _e172 = textureSampleLevel(u_bindless_textures[_e167], u_bindless_textures_sampler[_e169], _e171, 0.0);\n" +
+  "        return _e172;\n" +
   "    }\n" +
-  "    let _e174 = (*uv);\n" +
-  "    let _e175 = textureSampleLevel(u_color_atlas, u_color_atlas_sampler, _e174, 0.0);\n" +
-  "    return _e175;\n" +
+  "    let _e173 = (*uv);\n" +
+  "    let _e174 = textureSampleLevel(u_color_atlas, u_color_atlas_sampler, _e173, 0.0);\n" +
+  "    return _e174;\n" +
   "}\n" +
   "fn sdRoundBoxElliptic_u0028_vf2_u003b_vf2_u003b_vf4_u003b_vf4_u003b(p: ptr<function, vec2<f32>>, b_1: ptr<function, vec2<f32>>, rx: ptr<function, vec4<f32>>, ry: ptr<function, vec4<f32>>) -> f32 {\n" +
   "    var rx2_: vec2<f32>;\n" +
@@ -6500,160 +6495,160 @@ pub let wgsl_prim2d_bindless_frag : String =
   "    var f: f32;\n" +
   "    var g_1: f32;\n" +
   "    var phi_372_: bool;\n" +
-  "    let _e179 = (*p)[0u];\n" +
-  "    if (_e179 > 0f) {\n" +
-  "        let _e182 = (*rx)[1u];\n" +
-  "        let _e184 = (*rx)[2u];\n" +
-  "        local_1 = vec2<f32>(_e182, _e184);\n" +
+  "    let _e178 = (*p)[0u];\n" +
+  "    if (_e178 > 0f) {\n" +
+  "        let _e181 = (*rx)[1u];\n" +
+  "        let _e183 = (*rx)[2u];\n" +
+  "        local_1 = vec2<f32>(_e181, _e183);\n" +
   "    } else {\n" +
-  "        let _e187 = (*rx)[0u];\n" +
-  "        let _e189 = (*rx)[3u];\n" +
-  "        local_1 = vec2<f32>(_e187, _e189);\n" +
+  "        let _e186 = (*rx)[0u];\n" +
+  "        let _e188 = (*rx)[3u];\n" +
+  "        local_1 = vec2<f32>(_e186, _e188);\n" +
   "    }\n" +
-  "    let _e191 = local_1;\n" +
-  "    rx2_ = _e191;\n" +
-  "    let _e193 = (*p)[1u];\n" +
-  "    if (_e193 > 0f) {\n" +
-  "        let _e196 = (*ry)[1u];\n" +
-  "        let _e198 = (*ry)[2u];\n" +
-  "        local_2 = vec2<f32>(_e196, _e198);\n" +
+  "    let _e190 = local_1;\n" +
+  "    rx2_ = _e190;\n" +
+  "    let _e192 = (*p)[1u];\n" +
+  "    if (_e192 > 0f) {\n" +
+  "        let _e195 = (*ry)[1u];\n" +
+  "        let _e197 = (*ry)[2u];\n" +
+  "        local_2 = vec2<f32>(_e195, _e197);\n" +
   "    } else {\n" +
-  "        let _e201 = (*ry)[0u];\n" +
-  "        let _e203 = (*ry)[3u];\n" +
-  "        local_2 = vec2<f32>(_e201, _e203);\n" +
+  "        let _e200 = (*ry)[0u];\n" +
+  "        let _e202 = (*ry)[3u];\n" +
+  "        local_2 = vec2<f32>(_e200, _e202);\n" +
   "    }\n" +
-  "    let _e205 = local_2;\n" +
-  "    ry2_ = _e205;\n" +
-  "    let _e207 = (*p)[1u];\n" +
-  "    if (_e207 > 0f) {\n" +
-  "        let _e210 = rx2_[1u];\n" +
-  "        local_3 = _e210;\n" +
+  "    let _e204 = local_2;\n" +
+  "    ry2_ = _e204;\n" +
+  "    let _e206 = (*p)[1u];\n" +
+  "    if (_e206 > 0f) {\n" +
+  "        let _e209 = rx2_[1u];\n" +
+  "        local_3 = _e209;\n" +
   "    } else {\n" +
-  "        let _e212 = rx2_[0u];\n" +
-  "        local_3 = _e212;\n" +
+  "        let _e211 = rx2_[0u];\n" +
+  "        local_3 = _e211;\n" +
   "    }\n" +
-  "    let _e213 = local_3;\n" +
-  "    rxc = _e213;\n" +
-  "    let _e215 = (*p)[1u];\n" +
-  "    if (_e215 > 0f) {\n" +
-  "        let _e218 = ry2_[1u];\n" +
-  "        local_4 = _e218;\n" +
+  "    let _e212 = local_3;\n" +
+  "    rxc = _e212;\n" +
+  "    let _e214 = (*p)[1u];\n" +
+  "    if (_e214 > 0f) {\n" +
+  "        let _e217 = ry2_[1u];\n" +
+  "        local_4 = _e217;\n" +
   "    } else {\n" +
-  "        let _e220 = ry2_[0u];\n" +
-  "        local_4 = _e220;\n" +
+  "        let _e219 = ry2_[0u];\n" +
+  "        local_4 = _e219;\n" +
   "    }\n" +
-  "    let _e221 = local_4;\n" +
-  "    ryc = _e221;\n" +
-  "    let _e222 = rxc;\n" +
-  "    let _e223 = ryc;\n" +
-  "    let _e225 = (*b_1);\n" +
-  "    r_1 = min(vec2<f32>(_e222, _e223), _e225);\n" +
-  "    let _e227 = (*b_1);\n" +
-  "    let _e228 = r_1;\n" +
-  "    c_1 = (_e227 - _e228);\n" +
-  "    let _e230 = (*p);\n" +
-  "    ap = abs(_e230);\n" +
-  "    let _e232 = ap;\n" +
-  "    let _e233 = c_1;\n" +
-  "    q = (_e232 - _e233);\n" +
-  "    let _e236 = q[0u];\n" +
-  "    let _e237 = (_e236 <= 0f);\n" +
-  "    phi_372_ = _e237;\n" +
-  "    if _e237 {\n" +
-  "        let _e239 = q[1u];\n" +
-  "        phi_372_ = (_e239 <= 0f);\n" +
+  "    let _e220 = local_4;\n" +
+  "    ryc = _e220;\n" +
+  "    let _e221 = rxc;\n" +
+  "    let _e222 = ryc;\n" +
+  "    let _e224 = (*b_1);\n" +
+  "    r_1 = min(vec2<f32>(_e221, _e222), _e224);\n" +
+  "    let _e226 = (*b_1);\n" +
+  "    let _e227 = r_1;\n" +
+  "    c_1 = (_e226 - _e227);\n" +
+  "    let _e229 = (*p);\n" +
+  "    ap = abs(_e229);\n" +
+  "    let _e231 = ap;\n" +
+  "    let _e232 = c_1;\n" +
+  "    q = (_e231 - _e232);\n" +
+  "    let _e235 = q[0u];\n" +
+  "    let _e236 = (_e235 <= 0f);\n" +
+  "    phi_372_ = _e236;\n" +
+  "    if _e236 {\n" +
+  "        let _e238 = q[1u];\n" +
+  "        phi_372_ = (_e238 <= 0f);\n" +
   "    }\n" +
-  "    let _e242 = phi_372_;\n" +
-  "    if _e242 {\n" +
-  "        let _e244 = ap[0u];\n" +
-  "        let _e246 = (*b_1)[0u];\n" +
-  "        let _e249 = ap[1u];\n" +
-  "        let _e251 = (*b_1)[1u];\n" +
-  "        return max((_e244 - _e246), (_e249 - _e251));\n" +
+  "    let _e241 = phi_372_;\n" +
+  "    if _e241 {\n" +
+  "        let _e243 = ap[0u];\n" +
+  "        let _e245 = (*b_1)[0u];\n" +
+  "        let _e248 = ap[1u];\n" +
+  "        let _e250 = (*b_1)[1u];\n" +
+  "        return max((_e243 - _e245), (_e248 - _e250));\n" +
   "    }\n" +
-  "    let _e255 = q[0u];\n" +
-  "    if (_e255 <= 0f) {\n" +
-  "        let _e258 = ap[1u];\n" +
-  "        let _e260 = (*b_1)[1u];\n" +
-  "        return (_e258 - _e260);\n" +
+  "    let _e254 = q[0u];\n" +
+  "    if (_e254 <= 0f) {\n" +
+  "        let _e257 = ap[1u];\n" +
+  "        let _e259 = (*b_1)[1u];\n" +
+  "        return (_e257 - _e259);\n" +
   "    }\n" +
-  "    let _e263 = q[1u];\n" +
-  "    if (_e263 <= 0f) {\n" +
-  "        let _e266 = ap[0u];\n" +
-  "        let _e268 = (*b_1)[0u];\n" +
-  "        return (_e266 - _e268);\n" +
+  "    let _e262 = q[1u];\n" +
+  "    if (_e262 <= 0f) {\n" +
+  "        let _e265 = ap[0u];\n" +
+  "        let _e267 = (*b_1)[0u];\n" +
+  "        return (_e265 - _e267);\n" +
   "    }\n" +
-  "    let _e270 = r_1;\n" +
-  "    rr = max(_e270, vec2<f32>(0.0001f, 0.0001f));\n" +
-  "    let _e272 = q;\n" +
-  "    let _e273 = rr;\n" +
-  "    f = length((_e272 / _e273));\n" +
-  "    let _e276 = q;\n" +
+  "    let _e269 = r_1;\n" +
+  "    rr = max(_e269, vec2<f32>(0.0001f, 0.0001f));\n" +
+  "    let _e271 = q;\n" +
+  "    let _e272 = rr;\n" +
+  "    f = length((_e271 / _e272));\n" +
+  "    let _e275 = q;\n" +
+  "    let _e276 = rr;\n" +
   "    let _e277 = rr;\n" +
-  "    let _e278 = rr;\n" +
-  "    g_1 = length((_e276 / (_e277 * _e278)));\n" +
-  "    let _e282 = f;\n" +
-  "    let _e284 = f;\n" +
-  "    let _e286 = g_1;\n" +
-  "    return (((_e282 - 1f) * _e284) / max(_e286, 0.000001f));\n" +
+  "    g_1 = length((_e275 / (_e276 * _e277)));\n" +
+  "    let _e281 = f;\n" +
+  "    let _e283 = f;\n" +
+  "    let _e285 = g_1;\n" +
+  "    return (((_e281 - 1f) * _e283) / max(_e285, 0.000001f));\n" +
   "}\n" +
   "fn w_lum_u0028_vf3_u003b(c_2: ptr<function, vec3<f32>>) -> f32 {\n" +
-  "    let _e161 = (*c_2)[0u];\n" +
-  "    let _e164 = (*c_2)[1u];\n" +
-  "    let _e168 = (*c_2)[2u];\n" +
-  "    return (((0.3f * _e161) + (0.59f * _e164)) + (0.11f * _e168));\n" +
+  "    let _e160 = (*c_2)[0u];\n" +
+  "    let _e163 = (*c_2)[1u];\n" +
+  "    let _e167 = (*c_2)[2u];\n" +
+  "    return (((0.3f * _e160) + (0.59f * _e163)) + (0.11f * _e167));\n" +
   "}\n" +
   "fn w_clip_u0028_vf3_u003b(c_3: ptr<function, vec3<f32>>) -> vec3<f32> {\n" +
   "    var l: f32;\n" +
   "    var param: vec3<f32>;\n" +
   "    var n: f32;\n" +
   "    var x: f32;\n" +
-  "    let _e164 = (*c_3);\n" +
-  "    param = _e164;\n" +
-  "    let _e165 = w_lum_u0028_vf3_u003b((&param));\n" +
-  "    l = _e165;\n" +
-  "    let _e167 = (*c_3)[0u];\n" +
-  "    let _e169 = (*c_3)[1u];\n" +
-  "    let _e171 = (*c_3)[2u];\n" +
-  "    n = min(_e167, min(_e169, _e171));\n" +
-  "    let _e175 = (*c_3)[0u];\n" +
-  "    let _e177 = (*c_3)[1u];\n" +
-  "    let _e179 = (*c_3)[2u];\n" +
-  "    x = max(_e175, max(_e177, _e179));\n" +
-  "    let _e182 = n;\n" +
-  "    if (_e182 < 0f) {\n" +
-  "        let _e184 = l;\n" +
-  "        let _e185 = (*c_3);\n" +
-  "        let _e186 = l;\n" +
-  "        let _e189 = l;\n" +
-  "        let _e191 = l;\n" +
-  "        let _e192 = n;\n" +
-  "        return (vec3(_e184) + (((_e185 - vec3(_e186)) * _e189) / vec3(max((_e191 - _e192), 0.000001f))));\n" +
+  "    let _e163 = (*c_3);\n" +
+  "    param = _e163;\n" +
+  "    let _e164 = w_lum_u0028_vf3_u003b((&param));\n" +
+  "    l = _e164;\n" +
+  "    let _e166 = (*c_3)[0u];\n" +
+  "    let _e168 = (*c_3)[1u];\n" +
+  "    let _e170 = (*c_3)[2u];\n" +
+  "    n = min(_e166, min(_e168, _e170));\n" +
+  "    let _e174 = (*c_3)[0u];\n" +
+  "    let _e176 = (*c_3)[1u];\n" +
+  "    let _e178 = (*c_3)[2u];\n" +
+  "    x = max(_e174, max(_e176, _e178));\n" +
+  "    let _e181 = n;\n" +
+  "    if (_e181 < 0f) {\n" +
+  "        let _e183 = l;\n" +
+  "        let _e184 = (*c_3);\n" +
+  "        let _e185 = l;\n" +
+  "        let _e188 = l;\n" +
+  "        let _e190 = l;\n" +
+  "        let _e191 = n;\n" +
+  "        return (vec3(_e183) + (((_e184 - vec3(_e185)) * _e188) / vec3(max((_e190 - _e191), 0.000001f))));\n" +
   "    }\n" +
-  "    let _e199 = x;\n" +
-  "    if (_e199 > 1f) {\n" +
-  "        let _e201 = l;\n" +
-  "        let _e202 = (*c_3);\n" +
-  "        let _e203 = l;\n" +
-  "        let _e206 = l;\n" +
-  "        let _e209 = x;\n" +
-  "        let _e210 = l;\n" +
-  "        return (vec3(_e201) + (((_e202 - vec3(_e203)) * (1f - _e206)) / vec3(max((_e209 - _e210), 0.000001f))));\n" +
+  "    let _e198 = x;\n" +
+  "    if (_e198 > 1f) {\n" +
+  "        let _e200 = l;\n" +
+  "        let _e201 = (*c_3);\n" +
+  "        let _e202 = l;\n" +
+  "        let _e205 = l;\n" +
+  "        let _e208 = x;\n" +
+  "        let _e209 = l;\n" +
+  "        return (vec3(_e200) + (((_e201 - vec3(_e202)) * (1f - _e205)) / vec3(max((_e208 - _e209), 0.000001f))));\n" +
   "    }\n" +
-  "    let _e217 = (*c_3);\n" +
-  "    return _e217;\n" +
+  "    let _e216 = (*c_3);\n" +
+  "    return _e216;\n" +
   "}\n" +
   "fn w_set_lum_u0028_vf3_u003b_f1_u003b(c_4: ptr<function, vec3<f32>>, l_1: ptr<function, f32>) -> vec3<f32> {\n" +
   "    var param_1: vec3<f32>;\n" +
   "    var param_2: vec3<f32>;\n" +
-  "    let _e163 = (*c_4);\n" +
-  "    let _e164 = (*l_1);\n" +
-  "    let _e165 = (*c_4);\n" +
-  "    param_1 = _e165;\n" +
-  "    let _e166 = w_lum_u0028_vf3_u003b((&param_1));\n" +
-  "    param_2 = (_e163 + vec3((_e164 - _e166)));\n" +
-  "    let _e170 = w_clip_u0028_vf3_u003b((&param_2));\n" +
-  "    return _e170;\n" +
+  "    let _e162 = (*c_4);\n" +
+  "    let _e163 = (*l_1);\n" +
+  "    let _e164 = (*c_4);\n" +
+  "    param_1 = _e164;\n" +
+  "    let _e165 = w_lum_u0028_vf3_u003b((&param_1));\n" +
+  "    param_2 = (_e162 + vec3((_e163 - _e165)));\n" +
+  "    let _e169 = w_clip_u0028_vf3_u003b((&param_2));\n" +
+  "    return _e169;\n" +
   "}\n" +
   "fn w_set_sat_u0028_vf3_u003b_f1_u003b(c_5: ptr<function, vec3<f32>>, s: ptr<function, f32>) -> vec3<f32> {\n" +
   "    var mn: f32;\n" +
@@ -6665,154 +6660,154 @@ pub let wgsl_prim2d_bindless_frag : String =
   "    var local_5: f32;\n" +
   "    var local_6: f32;\n" +
   "    var local_7: f32;\n" +
-  "    let _e171 = (*c_5)[0u];\n" +
-  "    let _e173 = (*c_5)[1u];\n" +
-  "    let _e175 = (*c_5)[2u];\n" +
-  "    mn = min(_e171, min(_e173, _e175));\n" +
-  "    let _e179 = (*c_5)[0u];\n" +
-  "    let _e181 = (*c_5)[1u];\n" +
-  "    let _e183 = (*c_5)[2u];\n" +
-  "    mx = max(_e179, max(_e181, _e183));\n" +
-  "    let _e187 = (*c_5)[0u];\n" +
-  "    let _e189 = (*c_5)[1u];\n" +
-  "    let _e192 = (*c_5)[2u];\n" +
-  "    let _e194 = mn;\n" +
-  "    let _e196 = mx;\n" +
-  "    mid = ((((_e187 + _e189) + _e192) - _e194) - _e196);\n" +
-  "    let _e198 = mx;\n" +
-  "    let _e199 = mn;\n" +
-  "    if (_e198 <= _e199) {\n" +
+  "    let _e170 = (*c_5)[0u];\n" +
+  "    let _e172 = (*c_5)[1u];\n" +
+  "    let _e174 = (*c_5)[2u];\n" +
+  "    mn = min(_e170, min(_e172, _e174));\n" +
+  "    let _e178 = (*c_5)[0u];\n" +
+  "    let _e180 = (*c_5)[1u];\n" +
+  "    let _e182 = (*c_5)[2u];\n" +
+  "    mx = max(_e178, max(_e180, _e182));\n" +
+  "    let _e186 = (*c_5)[0u];\n" +
+  "    let _e188 = (*c_5)[1u];\n" +
+  "    let _e191 = (*c_5)[2u];\n" +
+  "    let _e193 = mn;\n" +
+  "    let _e195 = mx;\n" +
+  "    mid = ((((_e186 + _e188) + _e191) - _e193) - _e195);\n" +
+  "    let _e197 = mx;\n" +
+  "    let _e198 = mn;\n" +
+  "    if (_e197 <= _e198) {\n" +
   "        return vec3<f32>(0f, 0f, 0f);\n" +
   "    }\n" +
-  "    let _e201 = mid;\n" +
-  "    let _e202 = mn;\n" +
-  "    let _e204 = (*s);\n" +
-  "    let _e206 = mx;\n" +
-  "    let _e207 = mn;\n" +
-  "    mid2_ = (((_e201 - _e202) * _e204) / (_e206 - _e207));\n" +
-  "    let _e210 = (*s);\n" +
-  "    mx2_ = _e210;\n" +
+  "    let _e200 = mid;\n" +
+  "    let _e201 = mn;\n" +
+  "    let _e203 = (*s);\n" +
+  "    let _e205 = mx;\n" +
+  "    let _e206 = mn;\n" +
+  "    mid2_ = (((_e200 - _e201) * _e203) / (_e205 - _e206));\n" +
+  "    let _e209 = (*s);\n" +
+  "    mx2_ = _e209;\n" +
   "    mn2_ = 0f;\n" +
-  "    let _e212 = (*c_5)[0u];\n" +
-  "    let _e213 = mx;\n" +
-  "    if (_e212 == _e213) {\n" +
-  "        let _e215 = mx2_;\n" +
-  "        local_5 = _e215;\n" +
+  "    let _e211 = (*c_5)[0u];\n" +
+  "    let _e212 = mx;\n" +
+  "    if (_e211 == _e212) {\n" +
+  "        let _e214 = mx2_;\n" +
+  "        local_5 = _e214;\n" +
   "    } else {\n" +
-  "        let _e217 = (*c_5)[0u];\n" +
-  "        let _e218 = mn;\n" +
-  "        let _e220 = mn2_;\n" +
-  "        let _e221 = mid2_;\n" +
-  "        local_5 = select(_e221, _e220, (_e217 == _e218));\n" +
+  "        let _e216 = (*c_5)[0u];\n" +
+  "        let _e217 = mn;\n" +
+  "        let _e219 = mn2_;\n" +
+  "        let _e220 = mid2_;\n" +
+  "        local_5 = select(_e220, _e219, (_e216 == _e217));\n" +
   "    }\n" +
-  "    let _e223 = local_5;\n" +
-  "    let _e225 = (*c_5)[1u];\n" +
-  "    let _e226 = mx;\n" +
-  "    if (_e225 == _e226) {\n" +
-  "        let _e228 = mx2_;\n" +
-  "        local_6 = _e228;\n" +
+  "    let _e222 = local_5;\n" +
+  "    let _e224 = (*c_5)[1u];\n" +
+  "    let _e225 = mx;\n" +
+  "    if (_e224 == _e225) {\n" +
+  "        let _e227 = mx2_;\n" +
+  "        local_6 = _e227;\n" +
   "    } else {\n" +
-  "        let _e230 = (*c_5)[1u];\n" +
-  "        let _e231 = mn;\n" +
-  "        let _e233 = mn2_;\n" +
-  "        let _e234 = mid2_;\n" +
-  "        local_6 = select(_e234, _e233, (_e230 == _e231));\n" +
+  "        let _e229 = (*c_5)[1u];\n" +
+  "        let _e230 = mn;\n" +
+  "        let _e232 = mn2_;\n" +
+  "        let _e233 = mid2_;\n" +
+  "        local_6 = select(_e233, _e232, (_e229 == _e230));\n" +
   "    }\n" +
-  "    let _e236 = local_6;\n" +
-  "    let _e238 = (*c_5)[2u];\n" +
-  "    let _e239 = mx;\n" +
-  "    if (_e238 == _e239) {\n" +
-  "        let _e241 = mx2_;\n" +
-  "        local_7 = _e241;\n" +
+  "    let _e235 = local_6;\n" +
+  "    let _e237 = (*c_5)[2u];\n" +
+  "    let _e238 = mx;\n" +
+  "    if (_e237 == _e238) {\n" +
+  "        let _e240 = mx2_;\n" +
+  "        local_7 = _e240;\n" +
   "    } else {\n" +
-  "        let _e243 = (*c_5)[2u];\n" +
-  "        let _e244 = mn;\n" +
-  "        let _e246 = mn2_;\n" +
-  "        let _e247 = mid2_;\n" +
-  "        local_7 = select(_e247, _e246, (_e243 == _e244));\n" +
+  "        let _e242 = (*c_5)[2u];\n" +
+  "        let _e243 = mn;\n" +
+  "        let _e245 = mn2_;\n" +
+  "        let _e246 = mid2_;\n" +
+  "        local_7 = select(_e246, _e245, (_e242 == _e243));\n" +
   "    }\n" +
-  "    let _e249 = local_7;\n" +
-  "    return vec3<f32>(_e223, _e236, _e249);\n" +
+  "    let _e248 = local_7;\n" +
+  "    return vec3<f32>(_e222, _e235, _e248);\n" +
   "}\n" +
   "fn w_sat_u0028_vf3_u003b(c_6: ptr<function, vec3<f32>>) -> f32 {\n" +
-  "    let _e161 = (*c_6)[0u];\n" +
-  "    let _e163 = (*c_6)[1u];\n" +
-  "    let _e165 = (*c_6)[2u];\n" +
-  "    let _e169 = (*c_6)[0u];\n" +
-  "    let _e171 = (*c_6)[1u];\n" +
-  "    let _e173 = (*c_6)[2u];\n" +
-  "    return (max(_e161, max(_e163, _e165)) - min(_e169, min(_e171, _e173)));\n" +
+  "    let _e160 = (*c_6)[0u];\n" +
+  "    let _e162 = (*c_6)[1u];\n" +
+  "    let _e164 = (*c_6)[2u];\n" +
+  "    let _e168 = (*c_6)[0u];\n" +
+  "    let _e170 = (*c_6)[1u];\n" +
+  "    let _e172 = (*c_6)[2u];\n" +
+  "    return (max(_e160, max(_e162, _e164)) - min(_e168, min(_e170, _e172)));\n" +
   "}\n" +
   "fn b_soft_d_u0028_f1_u003b(cb: ptr<function, f32>) -> f32 {\n" +
   "    var local_8: f32;\n" +
-  "    let _e161 = (*cb);\n" +
-  "    if (_e161 <= 0.25f) {\n" +
-  "        let _e163 = (*cb);\n" +
-  "        let _e166 = (*cb);\n" +
-  "        let _e169 = (*cb);\n" +
-  "        local_8 = (((((16f * _e163) - 12f) * _e166) + 4f) * _e169);\n" +
+  "    let _e160 = (*cb);\n" +
+  "    if (_e160 <= 0.25f) {\n" +
+  "        let _e162 = (*cb);\n" +
+  "        let _e165 = (*cb);\n" +
+  "        let _e168 = (*cb);\n" +
+  "        local_8 = (((((16f * _e162) - 12f) * _e165) + 4f) * _e168);\n" +
   "    } else {\n" +
-  "        let _e171 = (*cb);\n" +
-  "        local_8 = sqrt(_e171);\n" +
+  "        let _e170 = (*cb);\n" +
+  "        local_8 = sqrt(_e170);\n" +
   "    }\n" +
-  "    let _e173 = local_8;\n" +
-  "    return _e173;\n" +
+  "    let _e172 = local_8;\n" +
+  "    return _e172;\n" +
   "}\n" +
   "fn b_soft_u0028_f1_u003b_f1_u003b(cb_1: ptr<function, f32>, cs: ptr<function, f32>) -> f32 {\n" +
   "    var param_3: f32;\n" +
-  "    let _e162 = (*cs);\n" +
-  "    if (_e162 <= 0.5f) {\n" +
-  "        let _e164 = (*cb_1);\n" +
-  "        let _e165 = (*cs);\n" +
-  "        let _e168 = (*cb_1);\n" +
-  "        let _e170 = (*cb_1);\n" +
-  "        return (_e164 - (((1f - (2f * _e165)) * _e168) * (1f - _e170)));\n" +
+  "    let _e161 = (*cs);\n" +
+  "    if (_e161 <= 0.5f) {\n" +
+  "        let _e163 = (*cb_1);\n" +
+  "        let _e164 = (*cs);\n" +
+  "        let _e167 = (*cb_1);\n" +
+  "        let _e169 = (*cb_1);\n" +
+  "        return (_e163 - (((1f - (2f * _e164)) * _e167) * (1f - _e169)));\n" +
   "    }\n" +
-  "    let _e174 = (*cb_1);\n" +
-  "    let _e175 = (*cs);\n" +
-  "    let _e178 = (*cb_1);\n" +
-  "    param_3 = _e178;\n" +
-  "    let _e179 = b_soft_d_u0028_f1_u003b((&param_3));\n" +
-  "    let _e180 = (*cb_1);\n" +
-  "    return (_e174 + (((2f * _e175) - 1f) * (_e179 - _e180)));\n" +
+  "    let _e173 = (*cb_1);\n" +
+  "    let _e174 = (*cs);\n" +
+  "    let _e177 = (*cb_1);\n" +
+  "    param_3 = _e177;\n" +
+  "    let _e178 = b_soft_d_u0028_f1_u003b((&param_3));\n" +
+  "    let _e179 = (*cb_1);\n" +
+  "    return (_e173 + (((2f * _e174) - 1f) * (_e178 - _e179)));\n" +
   "}\n" +
   "fn b_burn_u0028_f1_u003b_f1_u003b(cb_2: ptr<function, f32>, cs_1: ptr<function, f32>) -> f32 {\n" +
-  "    let _e161 = (*cb_2);\n" +
-  "    if (_e161 >= 1f) {\n" +
+  "    let _e160 = (*cb_2);\n" +
+  "    if (_e160 >= 1f) {\n" +
   "        return 1f;\n" +
   "    }\n" +
-  "    let _e163 = (*cs_1);\n" +
-  "    if (_e163 <= 0f) {\n" +
+  "    let _e162 = (*cs_1);\n" +
+  "    if (_e162 <= 0f) {\n" +
   "        return 0f;\n" +
   "    }\n" +
-  "    let _e165 = (*cb_2);\n" +
-  "    let _e167 = (*cs_1);\n" +
-  "    return (1f - min(1f, ((1f - _e165) / _e167)));\n" +
+  "    let _e164 = (*cb_2);\n" +
+  "    let _e166 = (*cs_1);\n" +
+  "    return (1f - min(1f, ((1f - _e164) / _e166)));\n" +
   "}\n" +
   "fn b_dodge_u0028_f1_u003b_f1_u003b(cb_3: ptr<function, f32>, cs_2: ptr<function, f32>) -> f32 {\n" +
-  "    let _e161 = (*cb_3);\n" +
-  "    if (_e161 <= 0f) {\n" +
+  "    let _e160 = (*cb_3);\n" +
+  "    if (_e160 <= 0f) {\n" +
   "        return 0f;\n" +
   "    }\n" +
-  "    let _e163 = (*cs_2);\n" +
-  "    if (_e163 >= 1f) {\n" +
+  "    let _e162 = (*cs_2);\n" +
+  "    if (_e162 >= 1f) {\n" +
   "        return 1f;\n" +
   "    }\n" +
-  "    let _e165 = (*cb_3);\n" +
-  "    let _e166 = (*cs_2);\n" +
-  "    return min(1f, (_e165 / (1f - _e166)));\n" +
+  "    let _e164 = (*cb_3);\n" +
+  "    let _e165 = (*cs_2);\n" +
+  "    return min(1f, (_e164 / (1f - _e165)));\n" +
   "}\n" +
   "fn b_scr_u0028_f1_u003b_f1_u003b(cb_4: ptr<function, f32>, cs_3: ptr<function, f32>) -> f32 {\n" +
-  "    let _e161 = (*cs_3);\n" +
-  "    let _e162 = (*cb_4);\n" +
-  "    let _e164 = (*cs_3);\n" +
-  "    let _e165 = (*cb_4);\n" +
-  "    return ((_e161 + _e162) - (_e164 * _e165));\n" +
+  "    let _e160 = (*cs_3);\n" +
+  "    let _e161 = (*cb_4);\n" +
+  "    let _e163 = (*cs_3);\n" +
+  "    let _e164 = (*cb_4);\n" +
+  "    return ((_e160 + _e161) - (_e163 * _e164));\n" +
   "}\n" +
   "fn b_mul_u0028_f1_u003b_f1_u003b(cb_5: ptr<function, f32>, cs_4: ptr<function, f32>) -> f32 {\n" +
-  "    let _e161 = (*cs_4);\n" +
-  "    let _e162 = (*cb_5);\n" +
-  "    return (_e161 * _e162);\n" +
+  "    let _e160 = (*cs_4);\n" +
+  "    let _e161 = (*cb_5);\n" +
+  "    return (_e160 * _e161);\n" +
   "}\n" +
   "fn b_hard_u0028_f1_u003b_f1_u003b(cb_6: ptr<function, f32>, cs_5: ptr<function, f32>) -> f32 {\n" +
   "    var local_9: f32;\n" +
@@ -6820,24 +6815,24 @@ pub let wgsl_prim2d_bindless_frag : String =
   "    var param_5: f32;\n" +
   "    var param_6: f32;\n" +
   "    var param_7: f32;\n" +
-  "    let _e166 = (*cs_5);\n" +
-  "    if (_e166 <= 0.5f) {\n" +
-  "        let _e168 = (*cs_5);\n" +
-  "        let _e170 = (*cb_6);\n" +
-  "        param_4 = _e170;\n" +
-  "        param_5 = (_e168 * 2f);\n" +
-  "        let _e171 = b_mul_u0028_f1_u003b_f1_u003b((&param_4), (&param_5));\n" +
-  "        local_9 = _e171;\n" +
+  "    let _e165 = (*cs_5);\n" +
+  "    if (_e165 <= 0.5f) {\n" +
+  "        let _e167 = (*cs_5);\n" +
+  "        let _e169 = (*cb_6);\n" +
+  "        param_4 = _e169;\n" +
+  "        param_5 = (_e167 * 2f);\n" +
+  "        let _e170 = b_mul_u0028_f1_u003b_f1_u003b((&param_4), (&param_5));\n" +
+  "        local_9 = _e170;\n" +
   "    } else {\n" +
-  "        let _e172 = (*cs_5);\n" +
-  "        let _e175 = (*cb_6);\n" +
-  "        param_6 = _e175;\n" +
-  "        param_7 = ((_e172 * 2f) - 1f);\n" +
-  "        let _e176 = b_scr_u0028_f1_u003b_f1_u003b((&param_6), (&param_7));\n" +
-  "        local_9 = _e176;\n" +
+  "        let _e171 = (*cs_5);\n" +
+  "        let _e174 = (*cb_6);\n" +
+  "        param_6 = _e174;\n" +
+  "        param_7 = ((_e171 * 2f) - 1f);\n" +
+  "        let _e175 = b_scr_u0028_f1_u003b_f1_u003b((&param_6), (&param_7));\n" +
+  "        local_9 = _e175;\n" +
   "    }\n" +
-  "    let _e177 = local_9;\n" +
-  "    return _e177;\n" +
+  "    let _e176 = local_9;\n" +
+  "    return _e176;\n" +
   "}\n" +
   "fn blend_color_u0028_i1_u003b_vf3_u003b_vf3_u003b(mode: ptr<function, i32>, cb_7: ptr<function, vec3<f32>>, cs_6: ptr<function, vec3<f32>>) -> vec3<f32> {\n" +
   "    var param_8: f32;\n" +
@@ -6888,205 +6883,205 @@ pub let wgsl_prim2d_bindless_frag : String =
   "    var param_53: vec3<f32>;\n" +
   "    var param_54: vec3<f32>;\n" +
   "    var param_55: f32;\n" +
-  "    let _e210 = (*mode);\n" +
-  "    if (_e210 == 12i) {\n" +
-  "        let _e212 = (*cs_6);\n" +
-  "        let _e213 = (*cb_7);\n" +
-  "        return (_e212 * _e213);\n" +
+  "    let _e209 = (*mode);\n" +
+  "    if (_e209 == 12i) {\n" +
+  "        let _e211 = (*cs_6);\n" +
+  "        let _e212 = (*cb_7);\n" +
+  "        return (_e211 * _e212);\n" +
   "    }\n" +
-  "    let _e215 = (*mode);\n" +
-  "    if (_e215 == 13i) {\n" +
-  "        let _e217 = (*cs_6);\n" +
-  "        let _e218 = (*cb_7);\n" +
-  "        let _e220 = (*cs_6);\n" +
-  "        let _e221 = (*cb_7);\n" +
-  "        return ((_e217 + _e218) - (_e220 * _e221));\n" +
+  "    let _e214 = (*mode);\n" +
+  "    if (_e214 == 13i) {\n" +
+  "        let _e216 = (*cs_6);\n" +
+  "        let _e217 = (*cb_7);\n" +
+  "        let _e219 = (*cs_6);\n" +
+  "        let _e220 = (*cb_7);\n" +
+  "        return ((_e216 + _e217) - (_e219 * _e220));\n" +
   "    }\n" +
-  "    let _e224 = (*mode);\n" +
-  "    if (_e224 == 14i) {\n" +
-  "        let _e226 = (*cs_6);\n" +
-  "        let _e227 = (*cb_7);\n" +
-  "        return min(_e226, _e227);\n" +
+  "    let _e223 = (*mode);\n" +
+  "    if (_e223 == 14i) {\n" +
+  "        let _e225 = (*cs_6);\n" +
+  "        let _e226 = (*cb_7);\n" +
+  "        return min(_e225, _e226);\n" +
   "    }\n" +
-  "    let _e229 = (*mode);\n" +
-  "    if (_e229 == 15i) {\n" +
-  "        let _e231 = (*cs_6);\n" +
-  "        let _e232 = (*cb_7);\n" +
-  "        return max(_e231, _e232);\n" +
+  "    let _e228 = (*mode);\n" +
+  "    if (_e228 == 15i) {\n" +
+  "        let _e230 = (*cs_6);\n" +
+  "        let _e231 = (*cb_7);\n" +
+  "        return max(_e230, _e231);\n" +
   "    }\n" +
-  "    let _e234 = (*mode);\n" +
-  "    if (_e234 == 17i) {\n" +
-  "        let _e237 = (*cs_6)[0u];\n" +
-  "        param_8 = _e237;\n" +
-  "        let _e239 = (*cb_7)[0u];\n" +
-  "        param_9 = _e239;\n" +
-  "        let _e240 = b_hard_u0028_f1_u003b_f1_u003b((&param_8), (&param_9));\n" +
-  "        let _e242 = (*cs_6)[1u];\n" +
-  "        param_10 = _e242;\n" +
-  "        let _e244 = (*cb_7)[1u];\n" +
-  "        param_11 = _e244;\n" +
-  "        let _e245 = b_hard_u0028_f1_u003b_f1_u003b((&param_10), (&param_11));\n" +
-  "        let _e247 = (*cs_6)[2u];\n" +
-  "        param_12 = _e247;\n" +
-  "        let _e249 = (*cb_7)[2u];\n" +
-  "        param_13 = _e249;\n" +
-  "        let _e250 = b_hard_u0028_f1_u003b_f1_u003b((&param_12), (&param_13));\n" +
-  "        return vec3<f32>(_e240, _e245, _e250);\n" +
+  "    let _e233 = (*mode);\n" +
+  "    if (_e233 == 17i) {\n" +
+  "        let _e236 = (*cs_6)[0u];\n" +
+  "        param_8 = _e236;\n" +
+  "        let _e238 = (*cb_7)[0u];\n" +
+  "        param_9 = _e238;\n" +
+  "        let _e239 = b_hard_u0028_f1_u003b_f1_u003b((&param_8), (&param_9));\n" +
+  "        let _e241 = (*cs_6)[1u];\n" +
+  "        param_10 = _e241;\n" +
+  "        let _e243 = (*cb_7)[1u];\n" +
+  "        param_11 = _e243;\n" +
+  "        let _e244 = b_hard_u0028_f1_u003b_f1_u003b((&param_10), (&param_11));\n" +
+  "        let _e246 = (*cs_6)[2u];\n" +
+  "        param_12 = _e246;\n" +
+  "        let _e248 = (*cb_7)[2u];\n" +
+  "        param_13 = _e248;\n" +
+  "        let _e249 = b_hard_u0028_f1_u003b_f1_u003b((&param_12), (&param_13));\n" +
+  "        return vec3<f32>(_e239, _e244, _e249);\n" +
   "    }\n" +
-  "    let _e252 = (*mode);\n" +
-  "    if (_e252 == 18i) {\n" +
-  "        let _e255 = (*cb_7)[0u];\n" +
-  "        param_14 = _e255;\n" +
-  "        let _e257 = (*cs_6)[0u];\n" +
-  "        param_15 = _e257;\n" +
-  "        let _e258 = b_dodge_u0028_f1_u003b_f1_u003b((&param_14), (&param_15));\n" +
-  "        let _e260 = (*cb_7)[1u];\n" +
-  "        param_16 = _e260;\n" +
-  "        let _e262 = (*cs_6)[1u];\n" +
-  "        param_17 = _e262;\n" +
-  "        let _e263 = b_dodge_u0028_f1_u003b_f1_u003b((&param_16), (&param_17));\n" +
-  "        let _e265 = (*cb_7)[2u];\n" +
-  "        param_18 = _e265;\n" +
-  "        let _e267 = (*cs_6)[2u];\n" +
-  "        param_19 = _e267;\n" +
-  "        let _e268 = b_dodge_u0028_f1_u003b_f1_u003b((&param_18), (&param_19));\n" +
-  "        return vec3<f32>(_e258, _e263, _e268);\n" +
+  "    let _e251 = (*mode);\n" +
+  "    if (_e251 == 18i) {\n" +
+  "        let _e254 = (*cb_7)[0u];\n" +
+  "        param_14 = _e254;\n" +
+  "        let _e256 = (*cs_6)[0u];\n" +
+  "        param_15 = _e256;\n" +
+  "        let _e257 = b_dodge_u0028_f1_u003b_f1_u003b((&param_14), (&param_15));\n" +
+  "        let _e259 = (*cb_7)[1u];\n" +
+  "        param_16 = _e259;\n" +
+  "        let _e261 = (*cs_6)[1u];\n" +
+  "        param_17 = _e261;\n" +
+  "        let _e262 = b_dodge_u0028_f1_u003b_f1_u003b((&param_16), (&param_17));\n" +
+  "        let _e264 = (*cb_7)[2u];\n" +
+  "        param_18 = _e264;\n" +
+  "        let _e266 = (*cs_6)[2u];\n" +
+  "        param_19 = _e266;\n" +
+  "        let _e267 = b_dodge_u0028_f1_u003b_f1_u003b((&param_18), (&param_19));\n" +
+  "        return vec3<f32>(_e257, _e262, _e267);\n" +
   "    }\n" +
-  "    let _e270 = (*mode);\n" +
-  "    if (_e270 == 19i) {\n" +
-  "        let _e273 = (*cb_7)[0u];\n" +
-  "        param_20 = _e273;\n" +
-  "        let _e275 = (*cs_6)[0u];\n" +
-  "        param_21 = _e275;\n" +
-  "        let _e276 = b_burn_u0028_f1_u003b_f1_u003b((&param_20), (&param_21));\n" +
-  "        let _e278 = (*cb_7)[1u];\n" +
-  "        param_22 = _e278;\n" +
-  "        let _e280 = (*cs_6)[1u];\n" +
-  "        param_23 = _e280;\n" +
-  "        let _e281 = b_burn_u0028_f1_u003b_f1_u003b((&param_22), (&param_23));\n" +
-  "        let _e283 = (*cb_7)[2u];\n" +
-  "        param_24 = _e283;\n" +
-  "        let _e285 = (*cs_6)[2u];\n" +
-  "        param_25 = _e285;\n" +
-  "        let _e286 = b_burn_u0028_f1_u003b_f1_u003b((&param_24), (&param_25));\n" +
-  "        return vec3<f32>(_e276, _e281, _e286);\n" +
+  "    let _e269 = (*mode);\n" +
+  "    if (_e269 == 19i) {\n" +
+  "        let _e272 = (*cb_7)[0u];\n" +
+  "        param_20 = _e272;\n" +
+  "        let _e274 = (*cs_6)[0u];\n" +
+  "        param_21 = _e274;\n" +
+  "        let _e275 = b_burn_u0028_f1_u003b_f1_u003b((&param_20), (&param_21));\n" +
+  "        let _e277 = (*cb_7)[1u];\n" +
+  "        param_22 = _e277;\n" +
+  "        let _e279 = (*cs_6)[1u];\n" +
+  "        param_23 = _e279;\n" +
+  "        let _e280 = b_burn_u0028_f1_u003b_f1_u003b((&param_22), (&param_23));\n" +
+  "        let _e282 = (*cb_7)[2u];\n" +
+  "        param_24 = _e282;\n" +
+  "        let _e284 = (*cs_6)[2u];\n" +
+  "        param_25 = _e284;\n" +
+  "        let _e285 = b_burn_u0028_f1_u003b_f1_u003b((&param_24), (&param_25));\n" +
+  "        return vec3<f32>(_e275, _e280, _e285);\n" +
   "    }\n" +
-  "    let _e288 = (*mode);\n" +
-  "    if (_e288 == 20i) {\n" +
-  "        let _e291 = (*cb_7)[0u];\n" +
-  "        param_26 = _e291;\n" +
-  "        let _e293 = (*cs_6)[0u];\n" +
-  "        param_27 = _e293;\n" +
-  "        let _e294 = b_hard_u0028_f1_u003b_f1_u003b((&param_26), (&param_27));\n" +
-  "        let _e296 = (*cb_7)[1u];\n" +
-  "        param_28 = _e296;\n" +
-  "        let _e298 = (*cs_6)[1u];\n" +
-  "        param_29 = _e298;\n" +
-  "        let _e299 = b_hard_u0028_f1_u003b_f1_u003b((&param_28), (&param_29));\n" +
-  "        let _e301 = (*cb_7)[2u];\n" +
-  "        param_30 = _e301;\n" +
-  "        let _e303 = (*cs_6)[2u];\n" +
-  "        param_31 = _e303;\n" +
-  "        let _e304 = b_hard_u0028_f1_u003b_f1_u003b((&param_30), (&param_31));\n" +
-  "        return vec3<f32>(_e294, _e299, _e304);\n" +
+  "    let _e287 = (*mode);\n" +
+  "    if (_e287 == 20i) {\n" +
+  "        let _e290 = (*cb_7)[0u];\n" +
+  "        param_26 = _e290;\n" +
+  "        let _e292 = (*cs_6)[0u];\n" +
+  "        param_27 = _e292;\n" +
+  "        let _e293 = b_hard_u0028_f1_u003b_f1_u003b((&param_26), (&param_27));\n" +
+  "        let _e295 = (*cb_7)[1u];\n" +
+  "        param_28 = _e295;\n" +
+  "        let _e297 = (*cs_6)[1u];\n" +
+  "        param_29 = _e297;\n" +
+  "        let _e298 = b_hard_u0028_f1_u003b_f1_u003b((&param_28), (&param_29));\n" +
+  "        let _e300 = (*cb_7)[2u];\n" +
+  "        param_30 = _e300;\n" +
+  "        let _e302 = (*cs_6)[2u];\n" +
+  "        param_31 = _e302;\n" +
+  "        let _e303 = b_hard_u0028_f1_u003b_f1_u003b((&param_30), (&param_31));\n" +
+  "        return vec3<f32>(_e293, _e298, _e303);\n" +
   "    }\n" +
-  "    let _e306 = (*mode);\n" +
-  "    if (_e306 == 21i) {\n" +
-  "        let _e309 = (*cb_7)[0u];\n" +
-  "        param_32 = _e309;\n" +
-  "        let _e311 = (*cs_6)[0u];\n" +
-  "        param_33 = _e311;\n" +
-  "        let _e312 = b_soft_u0028_f1_u003b_f1_u003b((&param_32), (&param_33));\n" +
-  "        let _e314 = (*cb_7)[1u];\n" +
-  "        param_34 = _e314;\n" +
-  "        let _e316 = (*cs_6)[1u];\n" +
-  "        param_35 = _e316;\n" +
-  "        let _e317 = b_soft_u0028_f1_u003b_f1_u003b((&param_34), (&param_35));\n" +
-  "        let _e319 = (*cb_7)[2u];\n" +
-  "        param_36 = _e319;\n" +
-  "        let _e321 = (*cs_6)[2u];\n" +
-  "        param_37 = _e321;\n" +
-  "        let _e322 = b_soft_u0028_f1_u003b_f1_u003b((&param_36), (&param_37));\n" +
-  "        return vec3<f32>(_e312, _e317, _e322);\n" +
+  "    let _e305 = (*mode);\n" +
+  "    if (_e305 == 21i) {\n" +
+  "        let _e308 = (*cb_7)[0u];\n" +
+  "        param_32 = _e308;\n" +
+  "        let _e310 = (*cs_6)[0u];\n" +
+  "        param_33 = _e310;\n" +
+  "        let _e311 = b_soft_u0028_f1_u003b_f1_u003b((&param_32), (&param_33));\n" +
+  "        let _e313 = (*cb_7)[1u];\n" +
+  "        param_34 = _e313;\n" +
+  "        let _e315 = (*cs_6)[1u];\n" +
+  "        param_35 = _e315;\n" +
+  "        let _e316 = b_soft_u0028_f1_u003b_f1_u003b((&param_34), (&param_35));\n" +
+  "        let _e318 = (*cb_7)[2u];\n" +
+  "        param_36 = _e318;\n" +
+  "        let _e320 = (*cs_6)[2u];\n" +
+  "        param_37 = _e320;\n" +
+  "        let _e321 = b_soft_u0028_f1_u003b_f1_u003b((&param_36), (&param_37));\n" +
+  "        return vec3<f32>(_e311, _e316, _e321);\n" +
   "    }\n" +
-  "    let _e324 = (*mode);\n" +
-  "    if (_e324 == 22i) {\n" +
-  "        let _e326 = (*cb_7);\n" +
-  "        let _e327 = (*cs_6);\n" +
-  "        return abs((_e326 - _e327));\n" +
+  "    let _e323 = (*mode);\n" +
+  "    if (_e323 == 22i) {\n" +
+  "        let _e325 = (*cb_7);\n" +
+  "        let _e326 = (*cs_6);\n" +
+  "        return abs((_e325 - _e326));\n" +
   "    }\n" +
-  "    let _e330 = (*mode);\n" +
-  "    if (_e330 == 23i) {\n" +
-  "        let _e332 = (*cb_7);\n" +
-  "        let _e333 = (*cs_6);\n" +
-  "        let _e335 = (*cb_7);\n" +
-  "        let _e337 = (*cs_6);\n" +
-  "        return ((_e332 + _e333) - ((_e335 * 2f) * _e337));\n" +
+  "    let _e329 = (*mode);\n" +
+  "    if (_e329 == 23i) {\n" +
+  "        let _e331 = (*cb_7);\n" +
+  "        let _e332 = (*cs_6);\n" +
+  "        let _e334 = (*cb_7);\n" +
+  "        let _e336 = (*cs_6);\n" +
+  "        return ((_e331 + _e332) - ((_e334 * 2f) * _e336));\n" +
   "    }\n" +
-  "    let _e340 = (*mode);\n" +
-  "    if (_e340 == 24i) {\n" +
-  "        let _e342 = (*cb_7);\n" +
-  "        let _e343 = (*cs_6);\n" +
-  "        return (_e342 * _e343);\n" +
+  "    let _e339 = (*mode);\n" +
+  "    if (_e339 == 24i) {\n" +
+  "        let _e341 = (*cb_7);\n" +
+  "        let _e342 = (*cs_6);\n" +
+  "        return (_e341 * _e342);\n" +
   "    }\n" +
-  "    let _e345 = (*mode);\n" +
-  "    if (_e345 == 25i) {\n" +
-  "        let _e347 = (*cb_7);\n" +
-  "        param_38 = _e347;\n" +
-  "        let _e348 = w_sat_u0028_vf3_u003b((&param_38));\n" +
-  "        let _e349 = (*cs_6);\n" +
-  "        param_39 = _e349;\n" +
-  "        param_40 = _e348;\n" +
-  "        let _e350 = w_set_sat_u0028_vf3_u003b_f1_u003b((&param_39), (&param_40));\n" +
-  "        let _e351 = (*cb_7);\n" +
-  "        param_41 = _e351;\n" +
-  "        let _e352 = w_lum_u0028_vf3_u003b((&param_41));\n" +
-  "        param_42 = _e350;\n" +
-  "        param_43 = _e352;\n" +
-  "        let _e353 = w_set_lum_u0028_vf3_u003b_f1_u003b((&param_42), (&param_43));\n" +
-  "        return _e353;\n" +
+  "    let _e344 = (*mode);\n" +
+  "    if (_e344 == 25i) {\n" +
+  "        let _e346 = (*cb_7);\n" +
+  "        param_38 = _e346;\n" +
+  "        let _e347 = w_sat_u0028_vf3_u003b((&param_38));\n" +
+  "        let _e348 = (*cs_6);\n" +
+  "        param_39 = _e348;\n" +
+  "        param_40 = _e347;\n" +
+  "        let _e349 = w_set_sat_u0028_vf3_u003b_f1_u003b((&param_39), (&param_40));\n" +
+  "        let _e350 = (*cb_7);\n" +
+  "        param_41 = _e350;\n" +
+  "        let _e351 = w_lum_u0028_vf3_u003b((&param_41));\n" +
+  "        param_42 = _e349;\n" +
+  "        param_43 = _e351;\n" +
+  "        let _e352 = w_set_lum_u0028_vf3_u003b_f1_u003b((&param_42), (&param_43));\n" +
+  "        return _e352;\n" +
   "    }\n" +
-  "    let _e354 = (*mode);\n" +
-  "    if (_e354 == 26i) {\n" +
-  "        let _e356 = (*cs_6);\n" +
-  "        param_44 = _e356;\n" +
-  "        let _e357 = w_sat_u0028_vf3_u003b((&param_44));\n" +
-  "        let _e358 = (*cb_7);\n" +
-  "        param_45 = _e358;\n" +
-  "        param_46 = _e357;\n" +
-  "        let _e359 = w_set_sat_u0028_vf3_u003b_f1_u003b((&param_45), (&param_46));\n" +
-  "        let _e360 = (*cb_7);\n" +
-  "        param_47 = _e360;\n" +
-  "        let _e361 = w_lum_u0028_vf3_u003b((&param_47));\n" +
-  "        param_48 = _e359;\n" +
-  "        param_49 = _e361;\n" +
-  "        let _e362 = w_set_lum_u0028_vf3_u003b_f1_u003b((&param_48), (&param_49));\n" +
-  "        return _e362;\n" +
+  "    let _e353 = (*mode);\n" +
+  "    if (_e353 == 26i) {\n" +
+  "        let _e355 = (*cs_6);\n" +
+  "        param_44 = _e355;\n" +
+  "        let _e356 = w_sat_u0028_vf3_u003b((&param_44));\n" +
+  "        let _e357 = (*cb_7);\n" +
+  "        param_45 = _e357;\n" +
+  "        param_46 = _e356;\n" +
+  "        let _e358 = w_set_sat_u0028_vf3_u003b_f1_u003b((&param_45), (&param_46));\n" +
+  "        let _e359 = (*cb_7);\n" +
+  "        param_47 = _e359;\n" +
+  "        let _e360 = w_lum_u0028_vf3_u003b((&param_47));\n" +
+  "        param_48 = _e358;\n" +
+  "        param_49 = _e360;\n" +
+  "        let _e361 = w_set_lum_u0028_vf3_u003b_f1_u003b((&param_48), (&param_49));\n" +
+  "        return _e361;\n" +
   "    }\n" +
-  "    let _e363 = (*mode);\n" +
-  "    if (_e363 == 27i) {\n" +
-  "        let _e365 = (*cb_7);\n" +
-  "        param_50 = _e365;\n" +
-  "        let _e366 = w_lum_u0028_vf3_u003b((&param_50));\n" +
-  "        let _e367 = (*cs_6);\n" +
-  "        param_51 = _e367;\n" +
-  "        param_52 = _e366;\n" +
-  "        let _e368 = w_set_lum_u0028_vf3_u003b_f1_u003b((&param_51), (&param_52));\n" +
-  "        return _e368;\n" +
+  "    let _e362 = (*mode);\n" +
+  "    if (_e362 == 27i) {\n" +
+  "        let _e364 = (*cb_7);\n" +
+  "        param_50 = _e364;\n" +
+  "        let _e365 = w_lum_u0028_vf3_u003b((&param_50));\n" +
+  "        let _e366 = (*cs_6);\n" +
+  "        param_51 = _e366;\n" +
+  "        param_52 = _e365;\n" +
+  "        let _e367 = w_set_lum_u0028_vf3_u003b_f1_u003b((&param_51), (&param_52));\n" +
+  "        return _e367;\n" +
   "    }\n" +
-  "    let _e369 = (*mode);\n" +
-  "    if (_e369 == 28i) {\n" +
-  "        let _e371 = (*cs_6);\n" +
-  "        param_53 = _e371;\n" +
-  "        let _e372 = w_lum_u0028_vf3_u003b((&param_53));\n" +
-  "        let _e373 = (*cb_7);\n" +
-  "        param_54 = _e373;\n" +
-  "        param_55 = _e372;\n" +
-  "        let _e374 = w_set_lum_u0028_vf3_u003b_f1_u003b((&param_54), (&param_55));\n" +
-  "        return _e374;\n" +
+  "    let _e368 = (*mode);\n" +
+  "    if (_e368 == 28i) {\n" +
+  "        let _e370 = (*cs_6);\n" +
+  "        param_53 = _e370;\n" +
+  "        let _e371 = w_lum_u0028_vf3_u003b((&param_53));\n" +
+  "        let _e372 = (*cb_7);\n" +
+  "        param_54 = _e372;\n" +
+  "        param_55 = _e371;\n" +
+  "        let _e373 = w_set_lum_u0028_vf3_u003b_f1_u003b((&param_54), (&param_55));\n" +
+  "        return _e373;\n" +
   "    }\n" +
-  "    let _e375 = (*cs_6);\n" +
-  "    return _e375;\n" +
+  "    let _e374 = (*cs_6);\n" +
+  "    return _e374;\n" +
   "}\n" +
   "fn blend_premul_sh_u0028_i1_u003b_vf4_u003b_vf4_u003b(mode_1: ptr<function, i32>, src: ptr<function, vec4<f32>>, dst: ptr<function, vec4<f32>>) -> vec4<f32> {\n" +
   "    var sa: f32;\n" +
@@ -7101,303 +7096,303 @@ pub let wgsl_prim2d_bindless_frag : String =
   "    var param_58: vec3<f32>;\n" +
   "    var ao: f32;\n" +
   "    var co: vec3<f32>;\n" +
-  "    let _e175 = (*src)[3u];\n" +
-  "    sa = _e175;\n" +
-  "    let _e177 = (*dst)[3u];\n" +
-  "    da = _e177;\n" +
-  "    let _e178 = (*mode_1);\n" +
-  "    if (_e178 == 0i) {\n" +
-  "        let _e180 = (*src);\n" +
-  "        let _e182 = (*dst);\n" +
-  "        let _e184 = sa;\n" +
-  "        let _e187 = (_e180.xyz + (_e182.xyz * (1f - _e184)));\n" +
-  "        let _e188 = sa;\n" +
-  "        let _e189 = da;\n" +
-  "        let _e190 = sa;\n" +
-  "        return vec4<f32>(_e187.x, _e187.y, _e187.z, (_e188 + (_e189 * (1f - _e190))));\n" +
+  "    let _e174 = (*src)[3u];\n" +
+  "    sa = _e174;\n" +
+  "    let _e176 = (*dst)[3u];\n" +
+  "    da = _e176;\n" +
+  "    let _e177 = (*mode_1);\n" +
+  "    if (_e177 == 0i) {\n" +
+  "        let _e179 = (*src);\n" +
+  "        let _e181 = (*dst);\n" +
+  "        let _e183 = sa;\n" +
+  "        let _e186 = (_e179.xyz + (_e181.xyz * (1f - _e183)));\n" +
+  "        let _e187 = sa;\n" +
+  "        let _e188 = da;\n" +
+  "        let _e189 = sa;\n" +
+  "        return vec4<f32>(_e186.x, _e186.y, _e186.z, (_e187 + (_e188 * (1f - _e189))));\n" +
   "    }\n" +
-  "    let _e198 = (*mode_1);\n" +
-  "    if (_e198 == 1i) {\n" +
-  "        let _e200 = (*src);\n" +
-  "        let _e201 = _e200.xyz;\n" +
-  "        let _e202 = sa;\n" +
-  "        return vec4<f32>(_e201.x, _e201.y, _e201.z, _e202);\n" +
+  "    let _e197 = (*mode_1);\n" +
+  "    if (_e197 == 1i) {\n" +
+  "        let _e199 = (*src);\n" +
+  "        let _e200 = _e199.xyz;\n" +
+  "        let _e201 = sa;\n" +
+  "        return vec4<f32>(_e200.x, _e200.y, _e200.z, _e201);\n" +
   "    }\n" +
-  "    let _e207 = (*mode_1);\n" +
-  "    if (_e207 == 2i) {\n" +
-  "        let _e209 = (*dst);\n" +
-  "        let _e210 = _e209.xyz;\n" +
-  "        let _e211 = da;\n" +
-  "        return vec4<f32>(_e210.x, _e210.y, _e210.z, _e211);\n" +
+  "    let _e206 = (*mode_1);\n" +
+  "    if (_e206 == 2i) {\n" +
+  "        let _e208 = (*dst);\n" +
+  "        let _e209 = _e208.xyz;\n" +
+  "        let _e210 = da;\n" +
+  "        return vec4<f32>(_e209.x, _e209.y, _e209.z, _e210);\n" +
   "    }\n" +
-  "    let _e216 = (*mode_1);\n" +
-  "    if (_e216 == 3i) {\n" +
-  "        let _e218 = (*dst);\n" +
-  "        let _e220 = (*src);\n" +
-  "        let _e222 = da;\n" +
-  "        let _e225 = (_e218.xyz + (_e220.xyz * (1f - _e222)));\n" +
-  "        let _e226 = da;\n" +
-  "        let _e227 = sa;\n" +
-  "        let _e228 = da;\n" +
-  "        return vec4<f32>(_e225.x, _e225.y, _e225.z, (_e226 + (_e227 * (1f - _e228))));\n" +
+  "    let _e215 = (*mode_1);\n" +
+  "    if (_e215 == 3i) {\n" +
+  "        let _e217 = (*dst);\n" +
+  "        let _e219 = (*src);\n" +
+  "        let _e221 = da;\n" +
+  "        let _e224 = (_e217.xyz + (_e219.xyz * (1f - _e221)));\n" +
+  "        let _e225 = da;\n" +
+  "        let _e226 = sa;\n" +
+  "        let _e227 = da;\n" +
+  "        return vec4<f32>(_e224.x, _e224.y, _e224.z, (_e225 + (_e226 * (1f - _e227))));\n" +
   "    }\n" +
-  "    let _e236 = (*mode_1);\n" +
-  "    if (_e236 == 4i) {\n" +
-  "        let _e238 = (*src);\n" +
-  "        let _e240 = da;\n" +
-  "        let _e241 = (_e238.xyz * _e240);\n" +
-  "        let _e242 = sa;\n" +
-  "        let _e243 = da;\n" +
-  "        return vec4<f32>(_e241.x, _e241.y, _e241.z, (_e242 * _e243));\n" +
+  "    let _e235 = (*mode_1);\n" +
+  "    if (_e235 == 4i) {\n" +
+  "        let _e237 = (*src);\n" +
+  "        let _e239 = da;\n" +
+  "        let _e240 = (_e237.xyz * _e239);\n" +
+  "        let _e241 = sa;\n" +
+  "        let _e242 = da;\n" +
+  "        return vec4<f32>(_e240.x, _e240.y, _e240.z, (_e241 * _e242));\n" +
   "    }\n" +
-  "    let _e249 = (*mode_1);\n" +
-  "    if (_e249 == 5i) {\n" +
-  "        let _e251 = (*dst);\n" +
-  "        let _e253 = sa;\n" +
-  "        let _e254 = (_e251.xyz * _e253);\n" +
-  "        let _e255 = sa;\n" +
-  "        let _e256 = da;\n" +
-  "        return vec4<f32>(_e254.x, _e254.y, _e254.z, (_e255 * _e256));\n" +
+  "    let _e248 = (*mode_1);\n" +
+  "    if (_e248 == 5i) {\n" +
+  "        let _e250 = (*dst);\n" +
+  "        let _e252 = sa;\n" +
+  "        let _e253 = (_e250.xyz * _e252);\n" +
+  "        let _e254 = sa;\n" +
+  "        let _e255 = da;\n" +
+  "        return vec4<f32>(_e253.x, _e253.y, _e253.z, (_e254 * _e255));\n" +
   "    }\n" +
-  "    let _e262 = (*mode_1);\n" +
-  "    if (_e262 == 6i) {\n" +
-  "        let _e264 = (*src);\n" +
-  "        let _e266 = da;\n" +
-  "        let _e268 = (_e264.xyz * (1f - _e266));\n" +
-  "        let _e269 = sa;\n" +
-  "        let _e270 = da;\n" +
-  "        return vec4<f32>(_e268.x, _e268.y, _e268.z, (_e269 * (1f - _e270)));\n" +
+  "    let _e261 = (*mode_1);\n" +
+  "    if (_e261 == 6i) {\n" +
+  "        let _e263 = (*src);\n" +
+  "        let _e265 = da;\n" +
+  "        let _e267 = (_e263.xyz * (1f - _e265));\n" +
+  "        let _e268 = sa;\n" +
+  "        let _e269 = da;\n" +
+  "        return vec4<f32>(_e267.x, _e267.y, _e267.z, (_e268 * (1f - _e269)));\n" +
   "    }\n" +
-  "    let _e277 = (*mode_1);\n" +
-  "    if (_e277 == 7i) {\n" +
-  "        let _e279 = (*dst);\n" +
-  "        let _e281 = sa;\n" +
-  "        let _e283 = (_e279.xyz * (1f - _e281));\n" +
-  "        let _e284 = da;\n" +
-  "        let _e285 = sa;\n" +
-  "        return vec4<f32>(_e283.x, _e283.y, _e283.z, (_e284 * (1f - _e285)));\n" +
+  "    let _e276 = (*mode_1);\n" +
+  "    if (_e276 == 7i) {\n" +
+  "        let _e278 = (*dst);\n" +
+  "        let _e280 = sa;\n" +
+  "        let _e282 = (_e278.xyz * (1f - _e280));\n" +
+  "        let _e283 = da;\n" +
+  "        let _e284 = sa;\n" +
+  "        return vec4<f32>(_e282.x, _e282.y, _e282.z, (_e283 * (1f - _e284)));\n" +
   "    }\n" +
-  "    let _e292 = (*mode_1);\n" +
-  "    if (_e292 == 8i) {\n" +
-  "        let _e294 = (*src);\n" +
-  "        let _e296 = da;\n" +
-  "        let _e298 = (*dst);\n" +
-  "        let _e300 = sa;\n" +
-  "        let _e303 = ((_e294.xyz * _e296) + (_e298.xyz * (1f - _e300)));\n" +
-  "        let _e304 = da;\n" +
-  "        return vec4<f32>(_e303.x, _e303.y, _e303.z, _e304);\n" +
+  "    let _e291 = (*mode_1);\n" +
+  "    if (_e291 == 8i) {\n" +
+  "        let _e293 = (*src);\n" +
+  "        let _e295 = da;\n" +
+  "        let _e297 = (*dst);\n" +
+  "        let _e299 = sa;\n" +
+  "        let _e302 = ((_e293.xyz * _e295) + (_e297.xyz * (1f - _e299)));\n" +
+  "        let _e303 = da;\n" +
+  "        return vec4<f32>(_e302.x, _e302.y, _e302.z, _e303);\n" +
   "    }\n" +
-  "    let _e309 = (*mode_1);\n" +
-  "    if (_e309 == 9i) {\n" +
-  "        let _e311 = (*dst);\n" +
-  "        let _e313 = sa;\n" +
-  "        let _e315 = (*src);\n" +
-  "        let _e317 = da;\n" +
-  "        let _e320 = ((_e311.xyz * _e313) + (_e315.xyz * (1f - _e317)));\n" +
-  "        let _e321 = sa;\n" +
-  "        return vec4<f32>(_e320.x, _e320.y, _e320.z, _e321);\n" +
+  "    let _e308 = (*mode_1);\n" +
+  "    if (_e308 == 9i) {\n" +
+  "        let _e310 = (*dst);\n" +
+  "        let _e312 = sa;\n" +
+  "        let _e314 = (*src);\n" +
+  "        let _e316 = da;\n" +
+  "        let _e319 = ((_e310.xyz * _e312) + (_e314.xyz * (1f - _e316)));\n" +
+  "        let _e320 = sa;\n" +
+  "        return vec4<f32>(_e319.x, _e319.y, _e319.z, _e320);\n" +
   "    }\n" +
-  "    let _e326 = (*mode_1);\n" +
-  "    if (_e326 == 10i) {\n" +
-  "        let _e328 = (*src);\n" +
-  "        let _e330 = da;\n" +
-  "        let _e333 = (*dst);\n" +
-  "        let _e335 = sa;\n" +
-  "        let _e338 = ((_e328.xyz * (1f - _e330)) + (_e333.xyz * (1f - _e335)));\n" +
-  "        let _e339 = sa;\n" +
-  "        let _e340 = da;\n" +
-  "        let _e343 = da;\n" +
-  "        let _e344 = sa;\n" +
-  "        return vec4<f32>(_e338.x, _e338.y, _e338.z, ((_e339 * (1f - _e340)) + (_e343 * (1f - _e344))));\n" +
+  "    let _e325 = (*mode_1);\n" +
+  "    if (_e325 == 10i) {\n" +
+  "        let _e327 = (*src);\n" +
+  "        let _e329 = da;\n" +
+  "        let _e332 = (*dst);\n" +
+  "        let _e334 = sa;\n" +
+  "        let _e337 = ((_e327.xyz * (1f - _e329)) + (_e332.xyz * (1f - _e334)));\n" +
+  "        let _e338 = sa;\n" +
+  "        let _e339 = da;\n" +
+  "        let _e342 = da;\n" +
+  "        let _e343 = sa;\n" +
+  "        return vec4<f32>(_e337.x, _e337.y, _e337.z, ((_e338 * (1f - _e339)) + (_e342 * (1f - _e343))));\n" +
   "    }\n" +
-  "    let _e352 = (*mode_1);\n" +
-  "    if (_e352 == 11i) {\n" +
-  "        let _e354 = (*src);\n" +
-  "        let _e356 = (*dst);\n" +
-  "        let _e359 = min((_e354.xyz + _e356.xyz), vec3<f32>(1f, 1f, 1f));\n" +
-  "        let _e360 = sa;\n" +
-  "        let _e361 = da;\n" +
-  "        return vec4<f32>(_e359.x, _e359.y, _e359.z, min((_e360 + _e361), 1f));\n" +
+  "    let _e351 = (*mode_1);\n" +
+  "    if (_e351 == 11i) {\n" +
+  "        let _e353 = (*src);\n" +
+  "        let _e355 = (*dst);\n" +
+  "        let _e358 = min((_e353.xyz + _e355.xyz), vec3<f32>(1f, 1f, 1f));\n" +
+  "        let _e359 = sa;\n" +
+  "        let _e360 = da;\n" +
+  "        return vec4<f32>(_e358.x, _e358.y, _e358.z, min((_e359 + _e360), 1f));\n" +
   "    }\n" +
-  "    let _e368 = (*mode_1);\n" +
-  "    if (_e368 == 24i) {\n" +
-  "        let _e370 = (*src);\n" +
-  "        let _e372 = (*dst);\n" +
-  "        let _e374 = (_e370.xyz * _e372.xyz);\n" +
-  "        let _e375 = sa;\n" +
-  "        let _e376 = da;\n" +
-  "        return vec4<f32>(_e374.x, _e374.y, _e374.z, (_e375 * _e376));\n" +
+  "    let _e367 = (*mode_1);\n" +
+  "    if (_e367 == 24i) {\n" +
+  "        let _e369 = (*src);\n" +
+  "        let _e371 = (*dst);\n" +
+  "        let _e373 = (_e369.xyz * _e371.xyz);\n" +
+  "        let _e374 = sa;\n" +
+  "        let _e375 = da;\n" +
+  "        return vec4<f32>(_e373.x, _e373.y, _e373.z, (_e374 * _e375));\n" +
   "    }\n" +
-  "    let _e382 = sa;\n" +
-  "    if (_e382 > 0.00001f) {\n" +
-  "        let _e384 = (*src);\n" +
-  "        let _e386 = sa;\n" +
-  "        local_10 = (_e384.xyz / vec3(_e386));\n" +
+  "    let _e381 = sa;\n" +
+  "    if (_e381 > 0.00001f) {\n" +
+  "        let _e383 = (*src);\n" +
+  "        let _e385 = sa;\n" +
+  "        local_10 = (_e383.xyz / vec3(_e385));\n" +
   "    } else {\n" +
   "        local_10 = vec3<f32>(0f, 0f, 0f);\n" +
   "    }\n" +
-  "    let _e389 = local_10;\n" +
-  "    cs_7 = _e389;\n" +
-  "    let _e390 = da;\n" +
-  "    if (_e390 > 0.00001f) {\n" +
-  "        let _e392 = (*dst);\n" +
-  "        let _e394 = da;\n" +
-  "        local_11 = (_e392.xyz / vec3(_e394));\n" +
+  "    let _e388 = local_10;\n" +
+  "    cs_7 = _e388;\n" +
+  "    let _e389 = da;\n" +
+  "    if (_e389 > 0.00001f) {\n" +
+  "        let _e391 = (*dst);\n" +
+  "        let _e393 = da;\n" +
+  "        local_11 = (_e391.xyz / vec3(_e393));\n" +
   "    } else {\n" +
   "        local_11 = vec3<f32>(0f, 0f, 0f);\n" +
   "    }\n" +
-  "    let _e397 = local_11;\n" +
-  "    cb_8 = _e397;\n" +
-  "    let _e398 = (*mode_1);\n" +
-  "    param_56 = _e398;\n" +
-  "    let _e399 = cb_8;\n" +
-  "    param_57 = _e399;\n" +
-  "    let _e400 = cs_7;\n" +
-  "    param_58 = _e400;\n" +
-  "    let _e401 = blend_color_u0028_i1_u003b_vf3_u003b_vf3_u003b((&param_56), (&param_57), (&param_58));\n" +
-  "    b_2 = _e401;\n" +
-  "    let _e402 = sa;\n" +
-  "    let _e403 = da;\n" +
-  "    let _e404 = sa;\n" +
-  "    ao = (_e402 + (_e403 * (1f - _e404)));\n" +
-  "    let _e408 = sa;\n" +
-  "    let _e409 = da;\n" +
-  "    let _e411 = b_2;\n" +
-  "    let _e413 = sa;\n" +
-  "    let _e414 = da;\n" +
-  "    let _e417 = cs_7;\n" +
-  "    let _e420 = sa;\n" +
-  "    let _e422 = da;\n" +
-  "    let _e424 = cb_8;\n" +
-  "    co = (((_e411 * (_e408 * _e409)) + (_e417 * (_e413 * (1f - _e414)))) + (_e424 * ((1f - _e420) * _e422)));\n" +
-  "    let _e427 = co;\n" +
-  "    let _e428 = ao;\n" +
-  "    return vec4<f32>(_e427.x, _e427.y, _e427.z, _e428);\n" +
+  "    let _e396 = local_11;\n" +
+  "    cb_8 = _e396;\n" +
+  "    let _e397 = (*mode_1);\n" +
+  "    param_56 = _e397;\n" +
+  "    let _e398 = cb_8;\n" +
+  "    param_57 = _e398;\n" +
+  "    let _e399 = cs_7;\n" +
+  "    param_58 = _e399;\n" +
+  "    let _e400 = blend_color_u0028_i1_u003b_vf3_u003b_vf3_u003b((&param_56), (&param_57), (&param_58));\n" +
+  "    b_2 = _e400;\n" +
+  "    let _e401 = sa;\n" +
+  "    let _e402 = da;\n" +
+  "    let _e403 = sa;\n" +
+  "    ao = (_e401 + (_e402 * (1f - _e403)));\n" +
+  "    let _e407 = sa;\n" +
+  "    let _e408 = da;\n" +
+  "    let _e410 = b_2;\n" +
+  "    let _e412 = sa;\n" +
+  "    let _e413 = da;\n" +
+  "    let _e416 = cs_7;\n" +
+  "    let _e419 = sa;\n" +
+  "    let _e421 = da;\n" +
+  "    let _e423 = cb_8;\n" +
+  "    co = (((_e410 * (_e407 * _e408)) + (_e416 * (_e412 * (1f - _e413)))) + (_e423 * ((1f - _e419) * _e421)));\n" +
+  "    let _e426 = co;\n" +
+  "    let _e427 = ao;\n" +
+  "    return vec4<f32>(_e426.x, _e426.y, _e426.z, _e427);\n" +
   "}\n" +
   "fn to_premul_u0028_vf4_u003b(c_7: ptr<function, vec4<f32>>) -> vec4<f32> {\n" +
-  "    let _e160 = (*c_7);\n" +
-  "    let _e163 = (*c_7)[3u];\n" +
-  "    let _e164 = (_e160.xyz * _e163);\n" +
-  "    let _e166 = (*c_7)[3u];\n" +
-  "    return vec4<f32>(_e164.x, _e164.y, _e164.z, _e166);\n" +
+  "    let _e159 = (*c_7);\n" +
+  "    let _e162 = (*c_7)[3u];\n" +
+  "    let _e163 = (_e159.xyz * _e162);\n" +
+  "    let _e165 = (*c_7)[3u];\n" +
+  "    return vec4<f32>(_e163.x, _e163.y, _e163.z, _e165);\n" +
   "}\n" +
   "fn oklab_to_linear_srgb_u0028_vf3_u003b(lab: ptr<function, vec3<f32>>) -> vec3<f32> {\n" +
   "    var lmsp: vec3<f32>;\n" +
   "    var lms: vec3<f32>;\n" +
-  "    let _e163 = (*lab)[0u];\n" +
-  "    let _e165 = (*lab)[1u];\n" +
-  "    let _e169 = (*lab)[2u];\n" +
-  "    let _e173 = (*lab)[0u];\n" +
-  "    let _e175 = (*lab)[1u];\n" +
-  "    let _e179 = (*lab)[2u];\n" +
-  "    let _e183 = (*lab)[0u];\n" +
-  "    let _e185 = (*lab)[1u];\n" +
-  "    let _e189 = (*lab)[2u];\n" +
-  "    lmsp = vec3<f32>(((_e163 + (0.39633778f * _e165)) + (0.21580376f * _e169)), ((_e173 - (0.105561346f * _e175)) - (0.06385417f * _e179)), ((_e183 - (0.08948418f * _e185)) - (1.2914855f * _e189)));\n" +
+  "    let _e162 = (*lab)[0u];\n" +
+  "    let _e164 = (*lab)[1u];\n" +
+  "    let _e168 = (*lab)[2u];\n" +
+  "    let _e172 = (*lab)[0u];\n" +
+  "    let _e174 = (*lab)[1u];\n" +
+  "    let _e178 = (*lab)[2u];\n" +
+  "    let _e182 = (*lab)[0u];\n" +
+  "    let _e184 = (*lab)[1u];\n" +
+  "    let _e188 = (*lab)[2u];\n" +
+  "    lmsp = vec3<f32>(((_e162 + (0.39633778f * _e164)) + (0.21580376f * _e168)), ((_e172 - (0.105561346f * _e174)) - (0.06385417f * _e178)), ((_e182 - (0.08948418f * _e184)) - (1.2914855f * _e188)));\n" +
+  "    let _e192 = lmsp;\n" +
   "    let _e193 = lmsp;\n" +
-  "    let _e194 = lmsp;\n" +
-  "    let _e196 = lmsp;\n" +
-  "    lms = ((_e193 * _e194) * _e196);\n" +
-  "    let _e199 = lms[0u];\n" +
-  "    let _e202 = lms[1u];\n" +
-  "    let _e206 = lms[2u];\n" +
-  "    let _e210 = lms[0u];\n" +
-  "    let _e213 = lms[1u];\n" +
-  "    let _e217 = lms[2u];\n" +
-  "    let _e221 = lms[0u];\n" +
-  "    let _e224 = lms[1u];\n" +
-  "    let _e228 = lms[2u];\n" +
-  "    return vec3<f32>((((4.0767417f * _e199) - (3.3077116f * _e202)) + (0.23096994f * _e206)), (((-1.268438f * _e210) + (2.6097574f * _e213)) - (0.34131938f * _e217)), (((-0.0041960864f * _e221) - (0.7034186f * _e224)) + (1.7076147f * _e228)));\n" +
+  "    let _e195 = lmsp;\n" +
+  "    lms = ((_e192 * _e193) * _e195);\n" +
+  "    let _e198 = lms[0u];\n" +
+  "    let _e201 = lms[1u];\n" +
+  "    let _e205 = lms[2u];\n" +
+  "    let _e209 = lms[0u];\n" +
+  "    let _e212 = lms[1u];\n" +
+  "    let _e216 = lms[2u];\n" +
+  "    let _e220 = lms[0u];\n" +
+  "    let _e223 = lms[1u];\n" +
+  "    let _e227 = lms[2u];\n" +
+  "    return vec3<f32>((((4.0767417f * _e198) - (3.3077116f * _e201)) + (0.23096994f * _e205)), (((-1.268438f * _e209) + (2.6097574f * _e212)) - (0.34131938f * _e216)), (((-0.0041960864f * _e220) - (0.7034186f * _e223)) + (1.7076147f * _e227)));\n" +
   "}\n" +
   "fn ok_cbrt_u0028_vf3_u003b(x_1: ptr<function, vec3<f32>>) -> vec3<f32> {\n" +
-  "    let _e160 = (*x_1);\n" +
-  "    let _e162 = (*x_1);\n" +
-  "    return (sign(_e160) * pow(abs(_e162), vec3<f32>(0.33333334f, 0.33333334f, 0.33333334f)));\n" +
+  "    let _e159 = (*x_1);\n" +
+  "    let _e161 = (*x_1);\n" +
+  "    return (sign(_e159) * pow(abs(_e161), vec3<f32>(0.33333334f, 0.33333334f, 0.33333334f)));\n" +
   "}\n" +
   "fn linear_srgb_to_oklab_u0028_vf3_u003b(rgb_1: ptr<function, vec3<f32>>) -> vec3<f32> {\n" +
   "    var lms_1: vec3<f32>;\n" +
   "    var lmsp_1: vec3<f32>;\n" +
   "    var param_59: vec3<f32>;\n" +
-  "    let _e164 = (*rgb_1)[0u];\n" +
-  "    let _e167 = (*rgb_1)[1u];\n" +
-  "    let _e171 = (*rgb_1)[2u];\n" +
-  "    let _e175 = (*rgb_1)[0u];\n" +
-  "    let _e178 = (*rgb_1)[1u];\n" +
-  "    let _e182 = (*rgb_1)[2u];\n" +
-  "    let _e186 = (*rgb_1)[0u];\n" +
-  "    let _e189 = (*rgb_1)[1u];\n" +
-  "    let _e193 = (*rgb_1)[2u];\n" +
-  "    lms_1 = vec3<f32>((((0.41222146f * _e164) + (0.53633255f * _e167)) + (0.051445995f * _e171)), (((0.2119035f * _e175) + (0.6806995f * _e178)) + (0.10739696f * _e182)), (((0.08830246f * _e186) + (0.28171885f * _e189)) + (0.6299787f * _e193)));\n" +
-  "    let _e197 = lms_1;\n" +
-  "    param_59 = _e197;\n" +
-  "    let _e198 = ok_cbrt_u0028_vf3_u003b((&param_59));\n" +
-  "    lmsp_1 = _e198;\n" +
-  "    let _e200 = lmsp_1[0u];\n" +
-  "    let _e203 = lmsp_1[1u];\n" +
-  "    let _e207 = lmsp_1[2u];\n" +
-  "    let _e211 = lmsp_1[0u];\n" +
-  "    let _e214 = lmsp_1[1u];\n" +
-  "    let _e218 = lmsp_1[2u];\n" +
-  "    let _e222 = lmsp_1[0u];\n" +
-  "    let _e225 = lmsp_1[1u];\n" +
-  "    let _e229 = lmsp_1[2u];\n" +
-  "    return vec3<f32>((((0.21045426f * _e200) + (0.7936178f * _e203)) - (0.004072047f * _e207)), (((1.9779985f * _e211) - (2.4285922f * _e214)) + (0.4505937f * _e218)), (((0.025904037f * _e222) + (0.78277177f * _e225)) - (0.80867577f * _e229)));\n" +
+  "    let _e163 = (*rgb_1)[0u];\n" +
+  "    let _e166 = (*rgb_1)[1u];\n" +
+  "    let _e170 = (*rgb_1)[2u];\n" +
+  "    let _e174 = (*rgb_1)[0u];\n" +
+  "    let _e177 = (*rgb_1)[1u];\n" +
+  "    let _e181 = (*rgb_1)[2u];\n" +
+  "    let _e185 = (*rgb_1)[0u];\n" +
+  "    let _e188 = (*rgb_1)[1u];\n" +
+  "    let _e192 = (*rgb_1)[2u];\n" +
+  "    lms_1 = vec3<f32>((((0.41222146f * _e163) + (0.53633255f * _e166)) + (0.051445995f * _e170)), (((0.2119035f * _e174) + (0.6806995f * _e177)) + (0.10739696f * _e181)), (((0.08830246f * _e185) + (0.28171885f * _e188)) + (0.6299787f * _e192)));\n" +
+  "    let _e196 = lms_1;\n" +
+  "    param_59 = _e196;\n" +
+  "    let _e197 = ok_cbrt_u0028_vf3_u003b((&param_59));\n" +
+  "    lmsp_1 = _e197;\n" +
+  "    let _e199 = lmsp_1[0u];\n" +
+  "    let _e202 = lmsp_1[1u];\n" +
+  "    let _e206 = lmsp_1[2u];\n" +
+  "    let _e210 = lmsp_1[0u];\n" +
+  "    let _e213 = lmsp_1[1u];\n" +
+  "    let _e217 = lmsp_1[2u];\n" +
+  "    let _e221 = lmsp_1[0u];\n" +
+  "    let _e224 = lmsp_1[1u];\n" +
+  "    let _e228 = lmsp_1[2u];\n" +
+  "    return vec3<f32>((((0.21045426f * _e199) + (0.7936178f * _e202)) - (0.004072047f * _e206)), (((1.9779985f * _e210) - (2.4285922f * _e213)) + (0.4505937f * _e217)), (((0.025904037f * _e221) + (0.78277177f * _e224)) - (0.80867577f * _e228)));\n" +
   "}\n" +
   "fn srgb_enc_u0028_f1_u003b(x_2: ptr<function, f32>) -> f32 {\n" +
   "    var local_12: f32;\n" +
-  "    let _e161 = (*x_2);\n" +
-  "    if (_e161 <= 0.0031308f) {\n" +
-  "        let _e163 = (*x_2);\n" +
-  "        local_12 = (_e163 * 12.92f);\n" +
+  "    let _e160 = (*x_2);\n" +
+  "    if (_e160 <= 0.0031308f) {\n" +
+  "        let _e162 = (*x_2);\n" +
+  "        local_12 = (_e162 * 12.92f);\n" +
   "    } else {\n" +
-  "        let _e165 = (*x_2);\n" +
-  "        local_12 = ((1.055f * pow(_e165, 0.41666666f)) - 0.055f);\n" +
+  "        let _e164 = (*x_2);\n" +
+  "        local_12 = ((1.055f * pow(_e164, 0.41666666f)) - 0.055f);\n" +
   "    }\n" +
-  "    let _e169 = local_12;\n" +
-  "    return _e169;\n" +
+  "    let _e168 = local_12;\n" +
+  "    return _e168;\n" +
   "}\n" +
   "fn encode_srgb_u0028_vf3_u003b(c_8: ptr<function, vec3<f32>>) -> vec3<f32> {\n" +
   "    var param_60: f32;\n" +
   "    var param_61: f32;\n" +
   "    var param_62: f32;\n" +
-  "    let _e164 = (*c_8)[0u];\n" +
-  "    param_60 = _e164;\n" +
-  "    let _e165 = srgb_enc_u0028_f1_u003b((&param_60));\n" +
-  "    let _e167 = (*c_8)[1u];\n" +
-  "    param_61 = _e167;\n" +
-  "    let _e168 = srgb_enc_u0028_f1_u003b((&param_61));\n" +
-  "    let _e170 = (*c_8)[2u];\n" +
-  "    param_62 = _e170;\n" +
-  "    let _e171 = srgb_enc_u0028_f1_u003b((&param_62));\n" +
-  "    return vec3<f32>(_e165, _e168, _e171);\n" +
+  "    let _e163 = (*c_8)[0u];\n" +
+  "    param_60 = _e163;\n" +
+  "    let _e164 = srgb_enc_u0028_f1_u003b((&param_60));\n" +
+  "    let _e166 = (*c_8)[1u];\n" +
+  "    param_61 = _e166;\n" +
+  "    let _e167 = srgb_enc_u0028_f1_u003b((&param_61));\n" +
+  "    let _e169 = (*c_8)[2u];\n" +
+  "    param_62 = _e169;\n" +
+  "    let _e170 = srgb_enc_u0028_f1_u003b((&param_62));\n" +
+  "    return vec3<f32>(_e164, _e167, _e170);\n" +
   "}\n" +
   "fn srgb_dec_u0028_f1_u003b(x_3: ptr<function, f32>) -> f32 {\n" +
   "    var local_13: f32;\n" +
-  "    let _e161 = (*x_3);\n" +
-  "    if (_e161 <= 0.04045f) {\n" +
-  "        let _e163 = (*x_3);\n" +
-  "        local_13 = (_e163 / 12.92f);\n" +
+  "    let _e160 = (*x_3);\n" +
+  "    if (_e160 <= 0.04045f) {\n" +
+  "        let _e162 = (*x_3);\n" +
+  "        local_13 = (_e162 / 12.92f);\n" +
   "    } else {\n" +
-  "        let _e165 = (*x_3);\n" +
-  "        local_13 = pow(((_e165 + 0.055f) / 1.055f), 2.4f);\n" +
+  "        let _e164 = (*x_3);\n" +
+  "        local_13 = pow(((_e164 + 0.055f) / 1.055f), 2.4f);\n" +
   "    }\n" +
-  "    let _e169 = local_13;\n" +
-  "    return _e169;\n" +
+  "    let _e168 = local_13;\n" +
+  "    return _e168;\n" +
   "}\n" +
   "fn decode_srgb_u0028_vf3_u003b(c_9: ptr<function, vec3<f32>>) -> vec3<f32> {\n" +
   "    var param_63: f32;\n" +
   "    var param_64: f32;\n" +
   "    var param_65: f32;\n" +
-  "    let _e164 = (*c_9)[0u];\n" +
-  "    param_63 = _e164;\n" +
-  "    let _e165 = srgb_dec_u0028_f1_u003b((&param_63));\n" +
-  "    let _e167 = (*c_9)[1u];\n" +
-  "    param_64 = _e167;\n" +
-  "    let _e168 = srgb_dec_u0028_f1_u003b((&param_64));\n" +
-  "    let _e170 = (*c_9)[2u];\n" +
-  "    param_65 = _e170;\n" +
-  "    let _e171 = srgb_dec_u0028_f1_u003b((&param_65));\n" +
-  "    return vec3<f32>(_e165, _e168, _e171);\n" +
+  "    let _e163 = (*c_9)[0u];\n" +
+  "    param_63 = _e163;\n" +
+  "    let _e164 = srgb_dec_u0028_f1_u003b((&param_63));\n" +
+  "    let _e166 = (*c_9)[1u];\n" +
+  "    param_64 = _e166;\n" +
+  "    let _e167 = srgb_dec_u0028_f1_u003b((&param_64));\n" +
+  "    let _e169 = (*c_9)[2u];\n" +
+  "    param_65 = _e169;\n" +
+  "    let _e170 = srgb_dec_u0028_f1_u003b((&param_65));\n" +
+  "    return vec3<f32>(_e164, _e167, _e170);\n" +
   "}\n" +
   "fn grad_mix_u0028_vf4_u003b_vf4_u003b_f1_u003b(c0_: ptr<function, vec4<f32>>, c1_: ptr<function, vec4<f32>>, f_1: ptr<function, f32>) -> vec4<f32> {\n" +
   "    var space: i32;\n" +
@@ -7429,152 +7424,152 @@ pub let wgsl_prim2d_bindless_frag : String =
   "    var lin_1: vec3<f32>;\n" +
   "    var param_73: vec3<f32>;\n" +
   "    var param_74: vec3<f32>;\n" +
-  "    let _e192 = v_grad_extra_1[0u];\n" +
-  "    space = i32((_e192 + 0.5f));\n" +
-  "    let _e195 = space;\n" +
-  "    if (_e195 <= 1i) {\n" +
-  "        let _e197 = (*c0_);\n" +
-  "        let _e198 = (*c1_);\n" +
-  "        let _e199 = (*f_1);\n" +
-  "        return mix(_e197, _e198, vec4(_e199));\n" +
+  "    let _e191 = v_grad_extra_1[0u];\n" +
+  "    space = i32((_e191 + 0.5f));\n" +
+  "    let _e194 = space;\n" +
+  "    if (_e194 <= 1i) {\n" +
+  "        let _e196 = (*c0_);\n" +
+  "        let _e197 = (*c1_);\n" +
+  "        let _e198 = (*f_1);\n" +
+  "        return mix(_e196, _e197, vec4(_e198));\n" +
   "    }\n" +
-  "    let _e203 = (*c0_)[3u];\n" +
-  "    let _e205 = (*c1_)[3u];\n" +
-  "    let _e206 = (*f_1);\n" +
-  "    a_1 = mix(_e203, _e205, _e206);\n" +
-  "    let _e208 = (*c0_);\n" +
-  "    param_66 = _e208.xyz;\n" +
-  "    let _e210 = decode_srgb_u0028_vf3_u003b((&param_66));\n" +
-  "    l0_ = _e210;\n" +
-  "    let _e211 = (*c1_);\n" +
-  "    param_67 = _e211.xyz;\n" +
-  "    let _e213 = decode_srgb_u0028_vf3_u003b((&param_67));\n" +
-  "    l1_ = _e213;\n" +
-  "    let _e214 = space;\n" +
-  "    if (_e214 == 2i) {\n" +
-  "        let _e216 = l0_;\n" +
-  "        let _e217 = l1_;\n" +
-  "        let _e218 = (*f_1);\n" +
-  "        param_68 = mix(_e216, _e217, vec3(_e218));\n" +
-  "        let _e221 = encode_srgb_u0028_vf3_u003b((&param_68));\n" +
-  "        let _e222 = a_1;\n" +
-  "        return vec4<f32>(_e221.x, _e221.y, _e221.z, _e222);\n" +
+  "    let _e202 = (*c0_)[3u];\n" +
+  "    let _e204 = (*c1_)[3u];\n" +
+  "    let _e205 = (*f_1);\n" +
+  "    a_1 = mix(_e202, _e204, _e205);\n" +
+  "    let _e207 = (*c0_);\n" +
+  "    param_66 = _e207.xyz;\n" +
+  "    let _e209 = decode_srgb_u0028_vf3_u003b((&param_66));\n" +
+  "    l0_ = _e209;\n" +
+  "    let _e210 = (*c1_);\n" +
+  "    param_67 = _e210.xyz;\n" +
+  "    let _e212 = decode_srgb_u0028_vf3_u003b((&param_67));\n" +
+  "    l1_ = _e212;\n" +
+  "    let _e213 = space;\n" +
+  "    if (_e213 == 2i) {\n" +
+  "        let _e215 = l0_;\n" +
+  "        let _e216 = l1_;\n" +
+  "        let _e217 = (*f_1);\n" +
+  "        param_68 = mix(_e215, _e216, vec3(_e217));\n" +
+  "        let _e220 = encode_srgb_u0028_vf3_u003b((&param_68));\n" +
+  "        let _e221 = a_1;\n" +
+  "        return vec4<f32>(_e220.x, _e220.y, _e220.z, _e221);\n" +
   "    }\n" +
-  "    let _e227 = l0_;\n" +
-  "    param_69 = _e227;\n" +
-  "    let _e228 = linear_srgb_to_oklab_u0028_vf3_u003b((&param_69));\n" +
-  "    lab0_ = _e228;\n" +
-  "    let _e229 = l1_;\n" +
-  "    param_70 = _e229;\n" +
-  "    let _e230 = linear_srgb_to_oklab_u0028_vf3_u003b((&param_70));\n" +
-  "    lab1_ = _e230;\n" +
-  "    let _e231 = space;\n" +
-  "    if (_e231 == 3i) {\n" +
-  "        let _e233 = lab0_;\n" +
-  "        let _e234 = lab1_;\n" +
-  "        let _e235 = (*f_1);\n" +
-  "        param_71 = mix(_e233, _e234, vec3(_e235));\n" +
-  "        let _e238 = oklab_to_linear_srgb_u0028_vf3_u003b((&param_71));\n" +
-  "        lin = _e238;\n" +
-  "        let _e239 = lin;\n" +
-  "        param_72 = _e239;\n" +
-  "        let _e240 = encode_srgb_u0028_vf3_u003b((&param_72));\n" +
-  "        let _e243 = clamp(_e240, vec3(0f), vec3(1f));\n" +
-  "        let _e244 = a_1;\n" +
-  "        return vec4<f32>(_e243.x, _e243.y, _e243.z, _e244);\n" +
+  "    let _e226 = l0_;\n" +
+  "    param_69 = _e226;\n" +
+  "    let _e227 = linear_srgb_to_oklab_u0028_vf3_u003b((&param_69));\n" +
+  "    lab0_ = _e227;\n" +
+  "    let _e228 = l1_;\n" +
+  "    param_70 = _e228;\n" +
+  "    let _e229 = linear_srgb_to_oklab_u0028_vf3_u003b((&param_70));\n" +
+  "    lab1_ = _e229;\n" +
+  "    let _e230 = space;\n" +
+  "    if (_e230 == 3i) {\n" +
+  "        let _e232 = lab0_;\n" +
+  "        let _e233 = lab1_;\n" +
+  "        let _e234 = (*f_1);\n" +
+  "        param_71 = mix(_e232, _e233, vec3(_e234));\n" +
+  "        let _e237 = oklab_to_linear_srgb_u0028_vf3_u003b((&param_71));\n" +
+  "        lin = _e237;\n" +
+  "        let _e238 = lin;\n" +
+  "        param_72 = _e238;\n" +
+  "        let _e239 = encode_srgb_u0028_vf3_u003b((&param_72));\n" +
+  "        let _e242 = clamp(_e239, vec3(0f), vec3(1f));\n" +
+  "        let _e243 = a_1;\n" +
+  "        return vec4<f32>(_e242.x, _e242.y, _e242.z, _e243);\n" +
   "    }\n" +
-  "    let _e250 = lab0_[2u];\n" +
-  "    b0_ = _e250;\n" +
-  "    let _e252 = lab1_[2u];\n" +
-  "    b1_ = _e252;\n" +
-  "    let _e254 = lab0_[1u];\n" +
-  "    let _e256 = lab0_[1u];\n" +
+  "    let _e249 = lab0_[2u];\n" +
+  "    b0_ = _e249;\n" +
+  "    let _e251 = lab1_[2u];\n" +
+  "    b1_ = _e251;\n" +
+  "    let _e253 = lab0_[1u];\n" +
+  "    let _e255 = lab0_[1u];\n" +
+  "    let _e257 = b0_;\n" +
   "    let _e258 = b0_;\n" +
-  "    let _e259 = b0_;\n" +
-  "    ch0_ = sqrt(((_e254 * _e256) + (_e258 * _e259)));\n" +
-  "    let _e264 = lab1_[1u];\n" +
-  "    let _e266 = lab1_[1u];\n" +
+  "    ch0_ = sqrt(((_e253 * _e255) + (_e257 * _e258)));\n" +
+  "    let _e263 = lab1_[1u];\n" +
+  "    let _e265 = lab1_[1u];\n" +
+  "    let _e267 = b1_;\n" +
   "    let _e268 = b1_;\n" +
-  "    let _e269 = b1_;\n" +
-  "    ch1_ = sqrt(((_e264 * _e266) + (_e268 * _e269)));\n" +
-  "    let _e273 = b0_;\n" +
-  "    let _e275 = lab0_[1u];\n" +
-  "    h0_ = atan2(_e273, _e275);\n" +
-  "    let _e277 = b1_;\n" +
-  "    let _e279 = lab1_[1u];\n" +
-  "    h1_ = atan2(_e277, _e279);\n" +
-  "    let _e281 = h0_;\n" +
-  "    if (_e281 < 0f) {\n" +
-  "        let _e283 = h0_;\n" +
-  "        h0_ = (_e283 + 6.2831855f);\n" +
+  "    ch1_ = sqrt(((_e263 * _e265) + (_e267 * _e268)));\n" +
+  "    let _e272 = b0_;\n" +
+  "    let _e274 = lab0_[1u];\n" +
+  "    h0_ = atan2(_e272, _e274);\n" +
+  "    let _e276 = b1_;\n" +
+  "    let _e278 = lab1_[1u];\n" +
+  "    h1_ = atan2(_e276, _e278);\n" +
+  "    let _e280 = h0_;\n" +
+  "    if (_e280 < 0f) {\n" +
+  "        let _e282 = h0_;\n" +
+  "        h0_ = (_e282 + 6.2831855f);\n" +
   "    }\n" +
-  "    let _e285 = h1_;\n" +
-  "    if (_e285 < 0f) {\n" +
-  "        let _e287 = h1_;\n" +
-  "        h1_ = (_e287 + 6.2831855f);\n" +
+  "    let _e284 = h1_;\n" +
+  "    if (_e284 < 0f) {\n" +
+  "        let _e286 = h1_;\n" +
+  "        h1_ = (_e286 + 6.2831855f);\n" +
   "    }\n" +
   "    eps = 0.00001f;\n" +
-  "    let _e289 = ch0_;\n" +
-  "    let _e290 = eps;\n" +
-  "    if (_e289 < _e290) {\n" +
-  "        let _e292 = h1_;\n" +
-  "        hf = _e292;\n" +
-  "        let _e293 = ch1_;\n" +
-  "        let _e294 = (*f_1);\n" +
-  "        cf = (_e293 * _e294);\n" +
+  "    let _e288 = ch0_;\n" +
+  "    let _e289 = eps;\n" +
+  "    if (_e288 < _e289) {\n" +
+  "        let _e291 = h1_;\n" +
+  "        hf = _e291;\n" +
+  "        let _e292 = ch1_;\n" +
+  "        let _e293 = (*f_1);\n" +
+  "        cf = (_e292 * _e293);\n" +
   "    } else {\n" +
-  "        let _e296 = ch1_;\n" +
-  "        let _e297 = eps;\n" +
-  "        if (_e296 < _e297) {\n" +
-  "            let _e299 = h0_;\n" +
-  "            hf = _e299;\n" +
-  "            let _e300 = ch0_;\n" +
-  "            let _e301 = (*f_1);\n" +
-  "            cf = (_e300 * (1f - _e301));\n" +
+  "        let _e295 = ch1_;\n" +
+  "        let _e296 = eps;\n" +
+  "        if (_e295 < _e296) {\n" +
+  "            let _e298 = h0_;\n" +
+  "            hf = _e298;\n" +
+  "            let _e299 = ch0_;\n" +
+  "            let _e300 = (*f_1);\n" +
+  "            cf = (_e299 * (1f - _e300));\n" +
   "        } else {\n" +
-  "            let _e304 = h1_;\n" +
-  "            let _e305 = h0_;\n" +
-  "            dh = (_e304 - _e305);\n" +
-  "            let _e307 = dh;\n" +
-  "            if (_e307 > 3.1415927f) {\n" +
-  "                let _e309 = dh;\n" +
-  "                dh = (_e309 - 6.2831855f);\n" +
+  "            let _e303 = h1_;\n" +
+  "            let _e304 = h0_;\n" +
+  "            dh = (_e303 - _e304);\n" +
+  "            let _e306 = dh;\n" +
+  "            if (_e306 > 3.1415927f) {\n" +
+  "                let _e308 = dh;\n" +
+  "                dh = (_e308 - 6.2831855f);\n" +
   "            }\n" +
-  "            let _e311 = dh;\n" +
-  "            if (_e311 < -3.1415927f) {\n" +
-  "                let _e313 = dh;\n" +
-  "                dh = (_e313 + 6.2831855f);\n" +
+  "            let _e310 = dh;\n" +
+  "            if (_e310 < -3.1415927f) {\n" +
+  "                let _e312 = dh;\n" +
+  "                dh = (_e312 + 6.2831855f);\n" +
   "            }\n" +
-  "            let _e315 = h0_;\n" +
-  "            let _e316 = dh;\n" +
-  "            let _e317 = (*f_1);\n" +
-  "            hf = (_e315 + (_e316 * _e317));\n" +
-  "            let _e320 = ch0_;\n" +
-  "            let _e321 = ch1_;\n" +
-  "            let _e322 = (*f_1);\n" +
-  "            cf = mix(_e320, _e321, _e322);\n" +
+  "            let _e314 = h0_;\n" +
+  "            let _e315 = dh;\n" +
+  "            let _e316 = (*f_1);\n" +
+  "            hf = (_e314 + (_e315 * _e316));\n" +
+  "            let _e319 = ch0_;\n" +
+  "            let _e320 = ch1_;\n" +
+  "            let _e321 = (*f_1);\n" +
+  "            cf = mix(_e319, _e320, _e321);\n" +
   "        }\n" +
   "    }\n" +
-  "    let _e325 = lab0_[0u];\n" +
-  "    let _e327 = lab1_[0u];\n" +
-  "    let _e328 = (*f_1);\n" +
-  "    lf = mix(_e325, _e327, _e328);\n" +
-  "    let _e330 = lf;\n" +
-  "    let _e331 = cf;\n" +
-  "    let _e332 = hf;\n" +
-  "    let _e335 = cf;\n" +
-  "    let _e336 = hf;\n" +
-  "    lab_1 = vec3<f32>(_e330, (_e331 * cos(_e332)), (_e335 * sin(_e336)));\n" +
-  "    let _e340 = lab_1;\n" +
-  "    param_73 = _e340;\n" +
-  "    let _e341 = oklab_to_linear_srgb_u0028_vf3_u003b((&param_73));\n" +
-  "    lin_1 = _e341;\n" +
-  "    let _e342 = lin_1;\n" +
-  "    param_74 = _e342;\n" +
-  "    let _e343 = encode_srgb_u0028_vf3_u003b((&param_74));\n" +
-  "    let _e346 = clamp(_e343, vec3(0f), vec3(1f));\n" +
-  "    let _e347 = a_1;\n" +
-  "    return vec4<f32>(_e346.x, _e346.y, _e346.z, _e347);\n" +
+  "    let _e324 = lab0_[0u];\n" +
+  "    let _e326 = lab1_[0u];\n" +
+  "    let _e327 = (*f_1);\n" +
+  "    lf = mix(_e324, _e326, _e327);\n" +
+  "    let _e329 = lf;\n" +
+  "    let _e330 = cf;\n" +
+  "    let _e331 = hf;\n" +
+  "    let _e334 = cf;\n" +
+  "    let _e335 = hf;\n" +
+  "    lab_1 = vec3<f32>(_e329, (_e330 * cos(_e331)), (_e334 * sin(_e335)));\n" +
+  "    let _e339 = lab_1;\n" +
+  "    param_73 = _e339;\n" +
+  "    let _e340 = oklab_to_linear_srgb_u0028_vf3_u003b((&param_73));\n" +
+  "    lin_1 = _e340;\n" +
+  "    let _e341 = lin_1;\n" +
+  "    param_74 = _e341;\n" +
+  "    let _e342 = encode_srgb_u0028_vf3_u003b((&param_74));\n" +
+  "    let _e345 = clamp(_e342, vec3(0f), vec3(1f));\n" +
+  "    let _e346 = a_1;\n" +
+  "    return vec4<f32>(_e345.x, _e345.y, _e345.z, _e346);\n" +
   "}\n" +
   "fn ramp_lookup_u0028_f1_u003b_i1_u003b_i1_u003b(t: ptr<function, f32>, off: ptr<function, i32>, cnt: ptr<function, i32>) -> vec4<f32> {\n" +
   "    var local_14: vec4<f32>;\n" +
@@ -7585,124 +7580,124 @@ pub let wgsl_prim2d_bindless_frag : String =
   "    var param_75: vec4<f32>;\n" +
   "    var param_76: vec4<f32>;\n" +
   "    var param_77: f32;\n" +
-  "    let _e170 = (*cnt);\n" +
-  "    if (_e170 <= 1i) {\n" +
-  "        let _e172 = (*cnt);\n" +
-  "        if (_e172 == 1i) {\n" +
-  "            let _e174 = (*off);\n" +
-  "            let _e178 = unnamed.stops[_e174].color;\n" +
-  "            local_14 = _e178;\n" +
+  "    let _e169 = (*cnt);\n" +
+  "    if (_e169 <= 1i) {\n" +
+  "        let _e171 = (*cnt);\n" +
+  "        if (_e171 == 1i) {\n" +
+  "            let _e173 = (*off);\n" +
+  "            let _e177 = unnamed.stops[_e173].color;\n" +
+  "            local_14 = _e177;\n" +
   "        } else {\n" +
-  "            let _e179 = v_fill_1;\n" +
-  "            local_14 = _e179;\n" +
+  "            let _e178 = v_fill_1;\n" +
+  "            local_14 = _e178;\n" +
   "        }\n" +
-  "        let _e180 = local_14;\n" +
-  "        return _e180;\n" +
+  "        let _e179 = local_14;\n" +
+  "        return _e179;\n" +
   "    }\n" +
-  "    let _e181 = (*t);\n" +
-  "    let _e182 = (*off);\n" +
-  "    let _e187 = unnamed.stops[_e182].pos[0u];\n" +
-  "    if (_e181 <= _e187) {\n" +
-  "        let _e189 = (*off);\n" +
-  "        let _e193 = unnamed.stops[_e189].color;\n" +
-  "        return _e193;\n" +
+  "    let _e180 = (*t);\n" +
+  "    let _e181 = (*off);\n" +
+  "    let _e186 = unnamed.stops[_e181].pos[0u];\n" +
+  "    if (_e180 <= _e186) {\n" +
+  "        let _e188 = (*off);\n" +
+  "        let _e192 = unnamed.stops[_e188].color;\n" +
+  "        return _e192;\n" +
   "    }\n" +
   "    i = 0i;\n" +
   "    loop {\n" +
-  "        let _e194 = i;\n" +
-  "        let _e195 = (*cnt);\n" +
-  "        if (_e194 < (_e195 - 1i)) {\n" +
-  "            let _e198 = (*off);\n" +
-  "            let _e199 = i;\n" +
-  "            let _e203 = unnamed.stops[(_e198 + _e199)];\n" +
-  "            s0_.color = _e203.color;\n" +
-  "            s0_.pos = _e203.pos;\n" +
-  "            let _e208 = (*off);\n" +
-  "            let _e209 = i;\n" +
-  "            let _e214 = unnamed.stops[((_e208 + _e209) + 1i)];\n" +
-  "            s1_.color = _e214.color;\n" +
-  "            s1_.pos = _e214.pos;\n" +
-  "            let _e219 = (*t);\n" +
-  "            let _e222 = s1_.pos[0u];\n" +
-  "            if (_e219 <= _e222) {\n" +
-  "                let _e224 = (*t);\n" +
-  "                let _e227 = s0_.pos[0u];\n" +
-  "                let _e231 = s1_.pos[0u];\n" +
-  "                let _e234 = s0_.pos[0u];\n" +
-  "                f_2 = ((_e224 - _e227) / max((_e231 - _e234), 0.00001f));\n" +
-  "                let _e238 = f_2;\n" +
-  "                let _e241 = s0_.color;\n" +
-  "                param_75 = _e241;\n" +
-  "                let _e243 = s1_.color;\n" +
-  "                param_76 = _e243;\n" +
-  "                param_77 = clamp(_e238, 0f, 1f);\n" +
-  "                let _e244 = grad_mix_u0028_vf4_u003b_vf4_u003b_f1_u003b((&param_75), (&param_76), (&param_77));\n" +
-  "                return _e244;\n" +
+  "        let _e193 = i;\n" +
+  "        let _e194 = (*cnt);\n" +
+  "        if (_e193 < (_e194 - 1i)) {\n" +
+  "            let _e197 = (*off);\n" +
+  "            let _e198 = i;\n" +
+  "            let _e202 = unnamed.stops[(_e197 + _e198)];\n" +
+  "            s0_.color = _e202.color;\n" +
+  "            s0_.pos = _e202.pos;\n" +
+  "            let _e207 = (*off);\n" +
+  "            let _e208 = i;\n" +
+  "            let _e213 = unnamed.stops[((_e207 + _e208) + 1i)];\n" +
+  "            s1_.color = _e213.color;\n" +
+  "            s1_.pos = _e213.pos;\n" +
+  "            let _e218 = (*t);\n" +
+  "            let _e221 = s1_.pos[0u];\n" +
+  "            if (_e218 <= _e221) {\n" +
+  "                let _e223 = (*t);\n" +
+  "                let _e226 = s0_.pos[0u];\n" +
+  "                let _e230 = s1_.pos[0u];\n" +
+  "                let _e233 = s0_.pos[0u];\n" +
+  "                f_2 = ((_e223 - _e226) / max((_e230 - _e233), 0.00001f));\n" +
+  "                let _e237 = f_2;\n" +
+  "                let _e240 = s0_.color;\n" +
+  "                param_75 = _e240;\n" +
+  "                let _e242 = s1_.color;\n" +
+  "                param_76 = _e242;\n" +
+  "                param_77 = clamp(_e237, 0f, 1f);\n" +
+  "                let _e243 = grad_mix_u0028_vf4_u003b_vf4_u003b_f1_u003b((&param_75), (&param_76), (&param_77));\n" +
+  "                return _e243;\n" +
   "            }\n" +
   "            continue;\n" +
   "        } else {\n" +
   "            break;\n" +
   "        }\n" +
   "        continuing {\n" +
-  "            let _e245 = i;\n" +
-  "            i = (_e245 + 1i);\n" +
+  "            let _e244 = i;\n" +
+  "            i = (_e244 + 1i);\n" +
   "        }\n" +
   "    }\n" +
-  "    let _e247 = (*off);\n" +
-  "    let _e248 = (*cnt);\n" +
-  "    let _e254 = unnamed.stops[((_e247 + _e248) - 1i)].color;\n" +
-  "    return _e254;\n" +
+  "    let _e246 = (*off);\n" +
+  "    let _e247 = (*cnt);\n" +
+  "    let _e253 = unnamed.stops[((_e246 + _e247) - 1i)].color;\n" +
+  "    return _e253;\n" +
   "}\n" +
   "fn tileParam_u0028_f1_u003b_i1_u003b(t_1: ptr<function, f32>, mode_2: ptr<function, i32>) -> f32 {\n" +
   "    var p_1: f32;\n" +
   "    var local_15: f32;\n" +
-  "    let _e163 = (*mode_2);\n" +
-  "    if (_e163 == 1i) {\n" +
-  "        let _e165 = (*t_1);\n" +
-  "        return fract(_e165);\n" +
+  "    let _e162 = (*mode_2);\n" +
+  "    if (_e162 == 1i) {\n" +
+  "        let _e164 = (*t_1);\n" +
+  "        return fract(_e164);\n" +
   "    } else {\n" +
-  "        let _e167 = (*mode_2);\n" +
-  "        if (_e167 == 2i) {\n" +
-  "            let _e169 = (*t_1);\n" +
-  "            p_1 = (_e169 - (floor((_e169 / 2f)) * 2f));\n" +
-  "            let _e174 = p_1;\n" +
-  "            if (_e174 <= 1f) {\n" +
-  "                let _e176 = p_1;\n" +
-  "                local_15 = _e176;\n" +
+  "        let _e166 = (*mode_2);\n" +
+  "        if (_e166 == 2i) {\n" +
+  "            let _e168 = (*t_1);\n" +
+  "            p_1 = (_e168 - (floor((_e168 / 2f)) * 2f));\n" +
+  "            let _e173 = p_1;\n" +
+  "            if (_e173 <= 1f) {\n" +
+  "                let _e175 = p_1;\n" +
+  "                local_15 = _e175;\n" +
   "            } else {\n" +
-  "                let _e177 = p_1;\n" +
-  "                local_15 = (2f - _e177);\n" +
+  "                let _e176 = p_1;\n" +
+  "                local_15 = (2f - _e176);\n" +
   "            }\n" +
-  "            let _e179 = local_15;\n" +
-  "            return _e179;\n" +
+  "            let _e178 = local_15;\n" +
+  "            return _e178;\n" +
   "        }\n" +
   "    }\n" +
-  "    let _e180 = (*t_1);\n" +
-  "    return clamp(_e180, 0f, 1f);\n" +
+  "    let _e179 = (*t_1);\n" +
+  "    return clamp(_e179, 0f, 1f);\n" +
   "}\n" +
   "fn tycho_grad_dir_u0028_u1_u003b(h: ptr<function, u32>) -> vec2<f32> {\n" +
   "    var q_1: i32;\n" +
   "    var ang: f32;\n" +
-  "    let _e162 = (*h);\n" +
-  "    q_1 = (bitcast<i32>((_e162 >> bitcast<u32>(27u))) & 15i);\n" +
-  "    let _e167 = q_1;\n" +
-  "    ang = (f32(_e167) * 0.3926991f);\n" +
-  "    let _e170 = ang;\n" +
-  "    let _e172 = ang;\n" +
-  "    return vec2<f32>(cos(_e170), sin(_e172));\n" +
+  "    let _e161 = (*h);\n" +
+  "    q_1 = (bitcast<i32>((_e161 >> bitcast<u32>(27u))) & 15i);\n" +
+  "    let _e166 = q_1;\n" +
+  "    ang = (f32(_e166) * 0.3926991f);\n" +
+  "    let _e169 = ang;\n" +
+  "    let _e171 = ang;\n" +
+  "    return vec2<f32>(cos(_e169), sin(_e171));\n" +
   "}\n" +
   "fn tycho_hash_u0028_u1_u003b_u1_u003b_u1_u003b(a_2: ptr<function, u32>, b_3: ptr<function, u32>, seed: ptr<function, u32>) -> u32 {\n" +
   "    var h_1: u32;\n" +
-  "    let _e163 = (*a_2);\n" +
-  "    let _e165 = (*b_3);\n" +
-  "    let _e168 = (*seed);\n" +
-  "    h_1 = (((_e163 * 374761393u) + (_e165 * 668265263u)) + (_e168 * 1013904223u));\n" +
+  "    let _e162 = (*a_2);\n" +
+  "    let _e164 = (*b_3);\n" +
+  "    let _e167 = (*seed);\n" +
+  "    h_1 = (((_e162 * 374761393u) + (_e164 * 668265263u)) + (_e167 * 1013904223u));\n" +
+  "    let _e170 = h_1;\n" +
   "    let _e171 = h_1;\n" +
-  "    let _e172 = h_1;\n" +
-  "    h_1 = ((_e171 ^ (_e172 >> bitcast<u32>(13u))) * 1274126177u);\n" +
+  "    h_1 = ((_e170 ^ (_e171 >> bitcast<u32>(13u))) * 1274126177u);\n" +
+  "    let _e176 = h_1;\n" +
   "    let _e177 = h_1;\n" +
-  "    let _e178 = h_1;\n" +
-  "    return (_e177 ^ (_e178 >> bitcast<u32>(16u)));\n" +
+  "    return (_e176 ^ (_e177 >> bitcast<u32>(16u)));\n" +
   "}\n" +
   "fn tycho_noise2_u0028_vf2_u003b_u1_u003b(p_2: ptr<function, vec2<f32>>, seed_1: ptr<function, u32>) -> f32 {\n" +
   "    var xi: i32;\n" +
@@ -7729,72 +7724,72 @@ pub let wgsl_prim2d_bindless_frag : String =
   "    var param_91: u32;\n" +
   "    var param_92: u32;\n" +
   "    var param_93: u32;\n" +
-  "    let _e186 = (*p_2)[0u];\n" +
-  "    xi = i32(floor(_e186));\n" +
-  "    let _e190 = (*p_2)[1u];\n" +
-  "    yi = i32(floor(_e190));\n" +
-  "    let _e193 = (*p_2);\n" +
-  "    let _e194 = xi;\n" +
-  "    let _e196 = yi;\n" +
-  "    f_3 = (_e193 - vec2<f32>(f32(_e194), f32(_e196)));\n" +
+  "    let _e185 = (*p_2)[0u];\n" +
+  "    xi = i32(floor(_e185));\n" +
+  "    let _e189 = (*p_2)[1u];\n" +
+  "    yi = i32(floor(_e189));\n" +
+  "    let _e192 = (*p_2);\n" +
+  "    let _e193 = xi;\n" +
+  "    let _e195 = yi;\n" +
+  "    f_3 = (_e192 - vec2<f32>(f32(_e193), f32(_e195)));\n" +
+  "    let _e199 = f_3;\n" +
   "    let _e200 = f_3;\n" +
-  "    let _e201 = f_3;\n" +
-  "    let _e203 = f_3;\n" +
+  "    let _e202 = f_3;\n" +
+  "    let _e204 = f_3;\n" +
   "    let _e205 = f_3;\n" +
-  "    let _e206 = f_3;\n" +
-  "    u_1 = (((_e200 * _e201) * _e203) * ((_e205 * ((_e206 * 6f) - vec2(15f))) + vec2(10f)));\n" +
-  "    let _e214 = xi;\n" +
-  "    let _e216 = yi;\n" +
-  "    param_78 = bitcast<u32>(_e214);\n" +
-  "    param_79 = bitcast<u32>(_e216);\n" +
-  "    let _e218 = (*seed_1);\n" +
-  "    param_80 = _e218;\n" +
-  "    let _e219 = tycho_hash_u0028_u1_u003b_u1_u003b_u1_u003b((&param_78), (&param_79), (&param_80));\n" +
-  "    param_81 = _e219;\n" +
-  "    let _e220 = tycho_grad_dir_u0028_u1_u003b((&param_81));\n" +
-  "    let _e221 = f_3;\n" +
-  "    n00_ = dot(_e220, _e221);\n" +
-  "    let _e223 = xi;\n" +
-  "    let _e226 = yi;\n" +
-  "    param_82 = bitcast<u32>((_e223 + 1i));\n" +
-  "    param_83 = bitcast<u32>(_e226);\n" +
-  "    let _e228 = (*seed_1);\n" +
-  "    param_84 = _e228;\n" +
-  "    let _e229 = tycho_hash_u0028_u1_u003b_u1_u003b_u1_u003b((&param_82), (&param_83), (&param_84));\n" +
-  "    param_85 = _e229;\n" +
-  "    let _e230 = tycho_grad_dir_u0028_u1_u003b((&param_85));\n" +
-  "    let _e231 = f_3;\n" +
-  "    n10_ = dot(_e230, (_e231 - vec2<f32>(1f, 0f)));\n" +
-  "    let _e234 = xi;\n" +
-  "    let _e236 = yi;\n" +
-  "    param_86 = bitcast<u32>(_e234);\n" +
-  "    param_87 = bitcast<u32>((_e236 + 1i));\n" +
-  "    let _e239 = (*seed_1);\n" +
-  "    param_88 = _e239;\n" +
-  "    let _e240 = tycho_hash_u0028_u1_u003b_u1_u003b_u1_u003b((&param_86), (&param_87), (&param_88));\n" +
-  "    param_89 = _e240;\n" +
-  "    let _e241 = tycho_grad_dir_u0028_u1_u003b((&param_89));\n" +
-  "    let _e242 = f_3;\n" +
-  "    n01_ = dot(_e241, (_e242 - vec2<f32>(0f, 1f)));\n" +
-  "    let _e245 = xi;\n" +
-  "    let _e248 = yi;\n" +
-  "    param_90 = bitcast<u32>((_e245 + 1i));\n" +
-  "    param_91 = bitcast<u32>((_e248 + 1i));\n" +
-  "    let _e251 = (*seed_1);\n" +
-  "    param_92 = _e251;\n" +
-  "    let _e252 = tycho_hash_u0028_u1_u003b_u1_u003b_u1_u003b((&param_90), (&param_91), (&param_92));\n" +
-  "    param_93 = _e252;\n" +
-  "    let _e253 = tycho_grad_dir_u0028_u1_u003b((&param_93));\n" +
-  "    let _e254 = f_3;\n" +
-  "    n11_ = dot(_e253, (_e254 - vec2<f32>(1f, 1f)));\n" +
-  "    let _e257 = n00_;\n" +
-  "    let _e258 = n10_;\n" +
-  "    let _e260 = u_1[0u];\n" +
-  "    let _e262 = n01_;\n" +
-  "    let _e263 = n11_;\n" +
-  "    let _e265 = u_1[0u];\n" +
-  "    let _e268 = u_1[1u];\n" +
-  "    return mix(mix(_e257, _e258, _e260), mix(_e262, _e263, _e265), _e268);\n" +
+  "    u_1 = (((_e199 * _e200) * _e202) * ((_e204 * ((_e205 * 6f) - vec2(15f))) + vec2(10f)));\n" +
+  "    let _e213 = xi;\n" +
+  "    let _e215 = yi;\n" +
+  "    param_78 = bitcast<u32>(_e213);\n" +
+  "    param_79 = bitcast<u32>(_e215);\n" +
+  "    let _e217 = (*seed_1);\n" +
+  "    param_80 = _e217;\n" +
+  "    let _e218 = tycho_hash_u0028_u1_u003b_u1_u003b_u1_u003b((&param_78), (&param_79), (&param_80));\n" +
+  "    param_81 = _e218;\n" +
+  "    let _e219 = tycho_grad_dir_u0028_u1_u003b((&param_81));\n" +
+  "    let _e220 = f_3;\n" +
+  "    n00_ = dot(_e219, _e220);\n" +
+  "    let _e222 = xi;\n" +
+  "    let _e225 = yi;\n" +
+  "    param_82 = bitcast<u32>((_e222 + 1i));\n" +
+  "    param_83 = bitcast<u32>(_e225);\n" +
+  "    let _e227 = (*seed_1);\n" +
+  "    param_84 = _e227;\n" +
+  "    let _e228 = tycho_hash_u0028_u1_u003b_u1_u003b_u1_u003b((&param_82), (&param_83), (&param_84));\n" +
+  "    param_85 = _e228;\n" +
+  "    let _e229 = tycho_grad_dir_u0028_u1_u003b((&param_85));\n" +
+  "    let _e230 = f_3;\n" +
+  "    n10_ = dot(_e229, (_e230 - vec2<f32>(1f, 0f)));\n" +
+  "    let _e233 = xi;\n" +
+  "    let _e235 = yi;\n" +
+  "    param_86 = bitcast<u32>(_e233);\n" +
+  "    param_87 = bitcast<u32>((_e235 + 1i));\n" +
+  "    let _e238 = (*seed_1);\n" +
+  "    param_88 = _e238;\n" +
+  "    let _e239 = tycho_hash_u0028_u1_u003b_u1_u003b_u1_u003b((&param_86), (&param_87), (&param_88));\n" +
+  "    param_89 = _e239;\n" +
+  "    let _e240 = tycho_grad_dir_u0028_u1_u003b((&param_89));\n" +
+  "    let _e241 = f_3;\n" +
+  "    n01_ = dot(_e240, (_e241 - vec2<f32>(0f, 1f)));\n" +
+  "    let _e244 = xi;\n" +
+  "    let _e247 = yi;\n" +
+  "    param_90 = bitcast<u32>((_e244 + 1i));\n" +
+  "    param_91 = bitcast<u32>((_e247 + 1i));\n" +
+  "    let _e250 = (*seed_1);\n" +
+  "    param_92 = _e250;\n" +
+  "    let _e251 = tycho_hash_u0028_u1_u003b_u1_u003b_u1_u003b((&param_90), (&param_91), (&param_92));\n" +
+  "    param_93 = _e251;\n" +
+  "    let _e252 = tycho_grad_dir_u0028_u1_u003b((&param_93));\n" +
+  "    let _e253 = f_3;\n" +
+  "    n11_ = dot(_e252, (_e253 - vec2<f32>(1f, 1f)));\n" +
+  "    let _e256 = n00_;\n" +
+  "    let _e257 = n10_;\n" +
+  "    let _e259 = u_1[0u];\n" +
+  "    let _e261 = n01_;\n" +
+  "    let _e262 = n11_;\n" +
+  "    let _e264 = u_1[0u];\n" +
+  "    let _e267 = u_1[1u];\n" +
+  "    return mix(mix(_e256, _e257, _e259), mix(_e261, _e262, _e264), _e267);\n" +
   "}\n" +
   "fn perlin_field_u0028_vf2_u003b_vf4_u003b_f1_u003b_i1_u003b(pt: ptr<function, vec2<f32>>, gp: ptr<function, vec4<f32>>, kind_code: ptr<function, f32>, ch: ptr<function, i32>) -> f32 {\n" +
   "    var oct: i32;\n" +
@@ -7814,80 +7809,80 @@ pub let wgsl_prim2d_bindless_frag : String =
   "    var local_16: f32;\n" +
   "    var raw: f32;\n" +
   "    var local_17: f32;\n" +
-  "    let _e181 = (*gp)[2u];\n" +
-  "    oct = i32((_e181 + 0.5f));\n" +
-  "    let _e185 = (*gp)[3u];\n" +
-  "    sd = (i32(_e185) & 65535i);\n" +
-  "    let _e188 = sd;\n" +
-  "    let _e190 = (*ch);\n" +
-  "    su0_ = (bitcast<u32>(((_e188 * 3129871i) + (_e190 * 11618478i))) & 2147483647u);\n" +
-  "    let _e195 = (*pt);\n" +
-  "    let _e196 = (*gp);\n" +
-  "    let _e199 = (*ch);\n" +
-  "    let _e203 = (*ch);\n" +
-  "    p_3 = ((_e195 * _e196.xy) + vec2<f32>(((f32(_e199) * 211f) * 0.0137f), ((f32(_e203) * 137f) * 0.0129f)));\n" +
-  "    let _e209 = (*kind_code);\n" +
-  "    kind = i32((_e209 + 0.5f));\n" +
+  "    let _e180 = (*gp)[2u];\n" +
+  "    oct = i32((_e180 + 0.5f));\n" +
+  "    let _e184 = (*gp)[3u];\n" +
+  "    sd = (i32(_e184) & 65535i);\n" +
+  "    let _e187 = sd;\n" +
+  "    let _e189 = (*ch);\n" +
+  "    su0_ = (bitcast<u32>(((_e187 * 3129871i) + (_e189 * 11618478i))) & 2147483647u);\n" +
+  "    let _e194 = (*pt);\n" +
+  "    let _e195 = (*gp);\n" +
+  "    let _e198 = (*ch);\n" +
+  "    let _e202 = (*ch);\n" +
+  "    p_3 = ((_e194 * _e195.xy) + vec2<f32>(((f32(_e198) * 211f) * 0.0137f), ((f32(_e202) * 137f) * 0.0129f)));\n" +
+  "    let _e208 = (*kind_code);\n" +
+  "    kind = i32((_e208 + 0.5f));\n" +
   "    sum = 0f;\n" +
   "    norm = 0f;\n" +
   "    amp = 1f;\n" +
   "    i_1 = 0i;\n" +
   "    loop {\n" +
-  "        let _e212 = i_1;\n" +
-  "        let _e213 = oct;\n" +
-  "        if (_e212 < _e213) {\n" +
-  "            let _e215 = su0_;\n" +
-  "            let _e216 = i_1;\n" +
-  "            seed_2 = (_e215 | (bitcast<u32>(_e216) << bitcast<u32>(24u)));\n" +
-  "            let _e221 = p_3;\n" +
-  "            param_94 = _e221;\n" +
-  "            let _e222 = seed_2;\n" +
-  "            param_95 = _e222;\n" +
-  "            let _e223 = tycho_noise2_u0028_vf2_u003b_u1_u003b((&param_94), (&param_95));\n" +
-  "            n_1 = _e223;\n" +
-  "            let _e224 = kind;\n" +
-  "            if (_e224 == 1i) {\n" +
-  "                let _e226 = n_1;\n" +
-  "                local_16 = abs(_e226);\n" +
+  "        let _e211 = i_1;\n" +
+  "        let _e212 = oct;\n" +
+  "        if (_e211 < _e212) {\n" +
+  "            let _e214 = su0_;\n" +
+  "            let _e215 = i_1;\n" +
+  "            seed_2 = (_e214 | (bitcast<u32>(_e215) << bitcast<u32>(24u)));\n" +
+  "            let _e220 = p_3;\n" +
+  "            param_94 = _e220;\n" +
+  "            let _e221 = seed_2;\n" +
+  "            param_95 = _e221;\n" +
+  "            let _e222 = tycho_noise2_u0028_vf2_u003b_u1_u003b((&param_94), (&param_95));\n" +
+  "            n_1 = _e222;\n" +
+  "            let _e223 = kind;\n" +
+  "            if (_e223 == 1i) {\n" +
+  "                let _e225 = n_1;\n" +
+  "                local_16 = abs(_e225);\n" +
   "            } else {\n" +
-  "                let _e228 = n_1;\n" +
-  "                local_16 = _e228;\n" +
+  "                let _e227 = n_1;\n" +
+  "                local_16 = _e227;\n" +
   "            }\n" +
-  "            let _e229 = local_16;\n" +
-  "            v = _e229;\n" +
-  "            let _e230 = v;\n" +
-  "            let _e231 = amp;\n" +
-  "            let _e233 = sum;\n" +
-  "            sum = (_e233 + (_e230 * _e231));\n" +
-  "            let _e235 = amp;\n" +
-  "            let _e236 = norm;\n" +
-  "            norm = (_e236 + _e235);\n" +
-  "            let _e238 = amp;\n" +
-  "            amp = (_e238 * 0.5f);\n" +
-  "            let _e240 = p_3;\n" +
-  "            p_3 = (_e240 * 2f);\n" +
+  "            let _e228 = local_16;\n" +
+  "            v = _e228;\n" +
+  "            let _e229 = v;\n" +
+  "            let _e230 = amp;\n" +
+  "            let _e232 = sum;\n" +
+  "            sum = (_e232 + (_e229 * _e230));\n" +
+  "            let _e234 = amp;\n" +
+  "            let _e235 = norm;\n" +
+  "            norm = (_e235 + _e234);\n" +
+  "            let _e237 = amp;\n" +
+  "            amp = (_e237 * 0.5f);\n" +
+  "            let _e239 = p_3;\n" +
+  "            p_3 = (_e239 * 2f);\n" +
   "            continue;\n" +
   "        } else {\n" +
   "            break;\n" +
   "        }\n" +
   "        continuing {\n" +
-  "            let _e242 = i_1;\n" +
-  "            i_1 = (_e242 + 1i);\n" +
+  "            let _e241 = i_1;\n" +
+  "            i_1 = (_e241 + 1i);\n" +
   "        }\n" +
   "    }\n" +
-  "    let _e244 = sum;\n" +
-  "    let _e245 = norm;\n" +
-  "    raw = (_e244 / max(_e245, 0.000001f));\n" +
-  "    let _e248 = kind;\n" +
-  "    if (_e248 == 1i) {\n" +
-  "        let _e250 = raw;\n" +
-  "        local_17 = _e250;\n" +
+  "    let _e243 = sum;\n" +
+  "    let _e244 = norm;\n" +
+  "    raw = (_e243 / max(_e244, 0.000001f));\n" +
+  "    let _e247 = kind;\n" +
+  "    if (_e247 == 1i) {\n" +
+  "        let _e249 = raw;\n" +
+  "        local_17 = _e249;\n" +
   "    } else {\n" +
-  "        let _e251 = raw;\n" +
-  "        local_17 = ((_e251 * 0.5f) + 0.5f);\n" +
+  "        let _e250 = raw;\n" +
+  "        local_17 = ((_e250 * 0.5f) + 0.5f);\n" +
   "    }\n" +
-  "    let _e254 = local_17;\n" +
-  "    return _e254;\n" +
+  "    let _e253 = local_17;\n" +
+  "    return _e253;\n" +
   "}\n" +
   "fn perlin_color_u0028_vf2_u003b_vf4_u003b_f1_u003b(pt_1: ptr<function, vec2<f32>>, gp_1: ptr<function, vec4<f32>>, kind_code_1: ptr<function, f32>) -> vec4<f32> {\n" +
   "    var n_2: vec3<f32>;\n" +
@@ -7903,36 +7898,36 @@ pub let wgsl_prim2d_bindless_frag : String =
   "    var param_105: vec4<f32>;\n" +
   "    var param_106: f32;\n" +
   "    var param_107: i32;\n" +
-  "    let _e175 = (*pt_1);\n" +
-  "    param_96 = _e175;\n" +
-  "    let _e176 = (*gp_1);\n" +
-  "    param_97 = _e176;\n" +
-  "    let _e177 = (*kind_code_1);\n" +
-  "    param_98 = _e177;\n" +
+  "    let _e174 = (*pt_1);\n" +
+  "    param_96 = _e174;\n" +
+  "    let _e175 = (*gp_1);\n" +
+  "    param_97 = _e175;\n" +
+  "    let _e176 = (*kind_code_1);\n" +
+  "    param_98 = _e176;\n" +
   "    param_99 = 0i;\n" +
-  "    let _e178 = perlin_field_u0028_vf2_u003b_vf4_u003b_f1_u003b_i1_u003b((&param_96), (&param_97), (&param_98), (&param_99));\n" +
-  "    let _e179 = (*pt_1);\n" +
-  "    param_100 = _e179;\n" +
-  "    let _e180 = (*gp_1);\n" +
-  "    param_101 = _e180;\n" +
-  "    let _e181 = (*kind_code_1);\n" +
-  "    param_102 = _e181;\n" +
+  "    let _e177 = perlin_field_u0028_vf2_u003b_vf4_u003b_f1_u003b_i1_u003b((&param_96), (&param_97), (&param_98), (&param_99));\n" +
+  "    let _e178 = (*pt_1);\n" +
+  "    param_100 = _e178;\n" +
+  "    let _e179 = (*gp_1);\n" +
+  "    param_101 = _e179;\n" +
+  "    let _e180 = (*kind_code_1);\n" +
+  "    param_102 = _e180;\n" +
   "    param_103 = 1i;\n" +
-  "    let _e182 = perlin_field_u0028_vf2_u003b_vf4_u003b_f1_u003b_i1_u003b((&param_100), (&param_101), (&param_102), (&param_103));\n" +
-  "    let _e183 = (*pt_1);\n" +
-  "    param_104 = _e183;\n" +
-  "    let _e184 = (*gp_1);\n" +
-  "    param_105 = _e184;\n" +
-  "    let _e185 = (*kind_code_1);\n" +
-  "    param_106 = _e185;\n" +
+  "    let _e181 = perlin_field_u0028_vf2_u003b_vf4_u003b_f1_u003b_i1_u003b((&param_100), (&param_101), (&param_102), (&param_103));\n" +
+  "    let _e182 = (*pt_1);\n" +
+  "    param_104 = _e182;\n" +
+  "    let _e183 = (*gp_1);\n" +
+  "    param_105 = _e183;\n" +
+  "    let _e184 = (*kind_code_1);\n" +
+  "    param_106 = _e184;\n" +
   "    param_107 = 2i;\n" +
-  "    let _e186 = perlin_field_u0028_vf2_u003b_vf4_u003b_f1_u003b_i1_u003b((&param_104), (&param_105), (&param_106), (&param_107));\n" +
-  "    n_2 = vec3<f32>(_e178, _e182, _e186);\n" +
-  "    let _e188 = n_2;\n" +
-  "    let _e189 = v_fill_1;\n" +
-  "    let _e191 = (_e188 * _e189.xyz);\n" +
-  "    let _e193 = v_fill_1[3u];\n" +
-  "    return vec4<f32>(_e191.x, _e191.y, _e191.z, _e193);\n" +
+  "    let _e185 = perlin_field_u0028_vf2_u003b_vf4_u003b_f1_u003b_i1_u003b((&param_104), (&param_105), (&param_106), (&param_107));\n" +
+  "    n_2 = vec3<f32>(_e177, _e181, _e185);\n" +
+  "    let _e187 = n_2;\n" +
+  "    let _e188 = v_fill_1;\n" +
+  "    let _e190 = (_e187 * _e188.xyz);\n" +
+  "    let _e192 = v_fill_1[3u];\n" +
+  "    return vec4<f32>(_e190.x, _e190.y, _e190.z, _e192);\n" +
   "}\n" +
   "fn child_eval_u0028_i1_u003b_vf2_u003b_vf4_u003b_f1_u003b_i1_u003b_i1_u003b_i1_u003b(gtype: ptr<function, i32>, pt_2: ptr<function, vec2<f32>>, gp_2: ptr<function, vec4<f32>>, extra: ptr<function, f32>, tile: ptr<function, i32>, off_1: ptr<function, i32>, cnt_1: ptr<function, i32>) -> vec4<f32> {\n" +
   "    var param_108: vec2<f32>;\n" +
@@ -7951,142 +7946,142 @@ pub let wgsl_prim2d_bindless_frag : String =
   "    var param_113: f32;\n" +
   "    var param_114: i32;\n" +
   "    var param_115: i32;\n" +
-  "    let _e182 = (*gtype);\n" +
-  "    if (_e182 == 0i) {\n" +
-  "        let _e184 = (*gp_2);\n" +
-  "        let _e185 = _e184.xyz;\n" +
-  "        let _e187 = (*gp_2)[3u];\n" +
-  "        return vec4<f32>(_e185.x, _e185.y, _e185.z, _e187);\n" +
+  "    let _e181 = (*gtype);\n" +
+  "    if (_e181 == 0i) {\n" +
+  "        let _e183 = (*gp_2);\n" +
+  "        let _e184 = _e183.xyz;\n" +
+  "        let _e186 = (*gp_2)[3u];\n" +
+  "        return vec4<f32>(_e184.x, _e184.y, _e184.z, _e186);\n" +
   "    }\n" +
-  "    let _e192 = (*gtype);\n" +
-  "    if (_e192 == 6i) {\n" +
-  "        let _e194 = (*pt_2);\n" +
-  "        param_108 = _e194;\n" +
-  "        let _e195 = (*gp_2);\n" +
-  "        param_109 = _e195;\n" +
-  "        let _e196 = (*extra);\n" +
-  "        param_110 = _e196;\n" +
-  "        let _e197 = perlin_color_u0028_vf2_u003b_vf4_u003b_f1_u003b((&param_108), (&param_109), (&param_110));\n" +
-  "        return _e197;\n" +
+  "    let _e191 = (*gtype);\n" +
+  "    if (_e191 == 6i) {\n" +
+  "        let _e193 = (*pt_2);\n" +
+  "        param_108 = _e193;\n" +
+  "        let _e194 = (*gp_2);\n" +
+  "        param_109 = _e194;\n" +
+  "        let _e195 = (*extra);\n" +
+  "        param_110 = _e195;\n" +
+  "        let _e196 = perlin_color_u0028_vf2_u003b_vf4_u003b_f1_u003b((&param_108), (&param_109), (&param_110));\n" +
+  "        return _e196;\n" +
   "    }\n" +
   "    t_2 = 0f;\n" +
-  "    let _e198 = (*gtype);\n" +
-  "    if (_e198 == 1i) {\n" +
-  "        let _e200 = (*gp_2);\n" +
-  "        a_3 = _e200.xy;\n" +
-  "        let _e202 = (*gp_2);\n" +
-  "        let _e204 = a_3;\n" +
-  "        ab = (_e202.zw - _e204);\n" +
-  "        let _e206 = (*pt_2);\n" +
-  "        let _e207 = a_3;\n" +
-  "        let _e209 = ab;\n" +
+  "    let _e197 = (*gtype);\n" +
+  "    if (_e197 == 1i) {\n" +
+  "        let _e199 = (*gp_2);\n" +
+  "        a_3 = _e199.xy;\n" +
+  "        let _e201 = (*gp_2);\n" +
+  "        let _e203 = a_3;\n" +
+  "        ab = (_e201.zw - _e203);\n" +
+  "        let _e205 = (*pt_2);\n" +
+  "        let _e206 = a_3;\n" +
+  "        let _e208 = ab;\n" +
+  "        let _e210 = ab;\n" +
   "        let _e211 = ab;\n" +
-  "        let _e212 = ab;\n" +
-  "        t_2 = (dot((_e206 - _e207), _e209) / max(dot(_e211, _e212), 0.000001f));\n" +
+  "        t_2 = (dot((_e205 - _e206), _e208) / max(dot(_e210, _e211), 0.000001f));\n" +
   "    } else {\n" +
-  "        let _e216 = (*gtype);\n" +
-  "        if (_e216 == 2i) {\n" +
-  "            let _e219 = (*gp_2)[2u];\n" +
-  "            r_2 = max(_e219, 0.0001f);\n" +
-  "            let _e221 = (*pt_2);\n" +
-  "            let _e222 = (*gp_2);\n" +
-  "            let _e226 = r_2;\n" +
-  "            t_2 = (length((_e221 - _e222.xy)) / _e226);\n" +
+  "        let _e215 = (*gtype);\n" +
+  "        if (_e215 == 2i) {\n" +
+  "            let _e218 = (*gp_2)[2u];\n" +
+  "            r_2 = max(_e218, 0.0001f);\n" +
+  "            let _e220 = (*pt_2);\n" +
+  "            let _e221 = (*gp_2);\n" +
+  "            let _e225 = r_2;\n" +
+  "            t_2 = (length((_e220 - _e221.xy)) / _e225);\n" +
   "        } else {\n" +
-  "            let _e228 = (*pt_2);\n" +
-  "            let _e229 = (*gp_2);\n" +
-  "            d = (_e228 - _e229.xy);\n" +
-  "            let _e233 = d[1u];\n" +
-  "            let _e235 = d[0u];\n" +
-  "            ang_1 = atan2(_e233, _e235);\n" +
-  "            let _e237 = ang_1;\n" +
-  "            if (_e237 < 0f) {\n" +
-  "                let _e239 = ang_1;\n" +
-  "                ang_1 = (_e239 + 6.2831855f);\n" +
+  "            let _e227 = (*pt_2);\n" +
+  "            let _e228 = (*gp_2);\n" +
+  "            d = (_e227 - _e228.xy);\n" +
+  "            let _e232 = d[1u];\n" +
+  "            let _e234 = d[0u];\n" +
+  "            ang_1 = atan2(_e232, _e234);\n" +
+  "            let _e236 = ang_1;\n" +
+  "            if (_e236 < 0f) {\n" +
+  "                let _e238 = ang_1;\n" +
+  "                ang_1 = (_e238 + 6.2831855f);\n" +
   "            }\n" +
-  "            let _e242 = (*gp_2)[2u];\n" +
-  "            a0_ = _e242;\n" +
-  "            let _e244 = (*gp_2)[3u];\n" +
-  "            a1_ = _e244;\n" +
-  "            let _e245 = ang_1;\n" +
-  "            let _e246 = a0_;\n" +
-  "            let _e248 = a1_;\n" +
-  "            let _e249 = a0_;\n" +
-  "            t_2 = ((_e245 - _e246) / max((_e248 - _e249), 0.0001f));\n" +
+  "            let _e241 = (*gp_2)[2u];\n" +
+  "            a0_ = _e241;\n" +
+  "            let _e243 = (*gp_2)[3u];\n" +
+  "            a1_ = _e243;\n" +
+  "            let _e244 = ang_1;\n" +
+  "            let _e245 = a0_;\n" +
+  "            let _e247 = a1_;\n" +
+  "            let _e248 = a0_;\n" +
+  "            t_2 = ((_e244 - _e245) / max((_e247 - _e248), 0.0001f));\n" +
   "        }\n" +
   "    }\n" +
-  "    let _e253 = t_2;\n" +
-  "    param_111 = _e253;\n" +
-  "    let _e254 = (*tile);\n" +
-  "    param_112 = _e254;\n" +
-  "    let _e255 = tileParam_u0028_f1_u003b_i1_u003b((&param_111), (&param_112));\n" +
-  "    t_2 = _e255;\n" +
-  "    let _e256 = t_2;\n" +
-  "    param_113 = _e256;\n" +
-  "    let _e257 = (*off_1);\n" +
-  "    param_114 = _e257;\n" +
-  "    let _e258 = (*cnt_1);\n" +
-  "    param_115 = _e258;\n" +
-  "    let _e259 = ramp_lookup_u0028_f1_u003b_i1_u003b_i1_u003b((&param_113), (&param_114), (&param_115));\n" +
-  "    return _e259;\n" +
+  "    let _e252 = t_2;\n" +
+  "    param_111 = _e252;\n" +
+  "    let _e253 = (*tile);\n" +
+  "    param_112 = _e253;\n" +
+  "    let _e254 = tileParam_u0028_f1_u003b_i1_u003b((&param_111), (&param_112));\n" +
+  "    t_2 = _e254;\n" +
+  "    let _e255 = t_2;\n" +
+  "    param_113 = _e255;\n" +
+  "    let _e256 = (*off_1);\n" +
+  "    param_114 = _e256;\n" +
+  "    let _e257 = (*cnt_1);\n" +
+  "    param_115 = _e257;\n" +
+  "    let _e258 = ramp_lookup_u0028_f1_u003b_i1_u003b_i1_u003b((&param_113), (&param_114), (&param_115));\n" +
+  "    return _e258;\n" +
   "}\n" +
   "fn image_atlas_sample_u0028_vf2_u003b(q_2: ptr<function, vec2<f32>>) -> vec4<f32> {\n" +
   "    var auv: vec2<f32>;\n" +
   "    var tid_1: f32;\n" +
-  "    let _e162 = v_uv_rect_1;\n" +
-  "    let _e164 = v_uv_rect_1;\n" +
-  "    let _e166 = (*q_2);\n" +
-  "    auv = mix(_e162.xy, _e164.zw, _e166);\n" +
-  "    let _e169 = v_grad_pts3_1[1u];\n" +
-  "    tid_1 = _e169;\n" +
-  "    let _e170 = tid_1;\n" +
-  "    if (_e170 >= 0f) {\n" +
-  "        let _e172 = tid_1;\n" +
-  "        let _e176 = tid_1;\n" +
-  "        let _e180 = auv;\n" +
-  "        let _e181 = textureSampleLevel(u_bindless_textures[i32((_e172 + 0.5f))], u_bindless_textures_sampler[i32((_e176 + 0.5f))], _e180, 0.0);\n" +
-  "        return _e181;\n" +
+  "    let _e161 = v_uv_rect_1;\n" +
+  "    let _e163 = v_uv_rect_1;\n" +
+  "    let _e165 = (*q_2);\n" +
+  "    auv = mix(_e161.xy, _e163.zw, _e165);\n" +
+  "    let _e168 = v_grad_pts3_1[1u];\n" +
+  "    tid_1 = _e168;\n" +
+  "    let _e169 = tid_1;\n" +
+  "    if (_e169 >= 0f) {\n" +
+  "        let _e171 = tid_1;\n" +
+  "        let _e175 = tid_1;\n" +
+  "        let _e179 = auv;\n" +
+  "        let _e180 = textureSampleLevel(u_bindless_textures[i32((_e171 + 0.5f))], u_bindless_textures_sampler[i32((_e175 + 0.5f))], _e179, 0.0);\n" +
+  "        return _e180;\n" +
   "    }\n" +
-  "    let _e182 = auv;\n" +
-  "    let _e183 = v_uv_rect_1;\n" +
-  "    let _e185 = v_uv_rect_1;\n" +
-  "    let _e188 = textureSampleLevel(u_color_atlas, u_color_atlas_sampler, clamp(_e182, _e183.xy, _e185.zw), 0.0);\n" +
-  "    return _e188;\n" +
+  "    let _e181 = auv;\n" +
+  "    let _e182 = v_uv_rect_1;\n" +
+  "    let _e184 = v_uv_rect_1;\n" +
+  "    let _e187 = textureSampleLevel(u_color_atlas, u_color_atlas_sampler, clamp(_e181, _e182.xy, _e184.zw), 0.0);\n" +
+  "    return _e187;\n" +
   "}\n" +
   "fn cubic_w_u0028_f1_u003b_f1_u003b_f1_u003b(x_4: ptr<function, f32>, B: ptr<function, f32>, C: ptr<function, f32>) -> f32 {\n" +
-  "    let _e162 = (*x_4);\n" +
-  "    (*x_4) = abs(_e162);\n" +
-  "    let _e164 = (*x_4);\n" +
-  "    if (_e164 < 1f) {\n" +
-  "        let _e166 = (*B);\n" +
-  "        let _e169 = (*C);\n" +
-  "        let _e172 = (*x_4);\n" +
-  "        let _e174 = (*x_4);\n" +
-  "        let _e176 = (*x_4);\n" +
-  "        let _e178 = (*B);\n" +
-  "        let _e181 = (*C);\n" +
-  "        let _e184 = (*x_4);\n" +
-  "        let _e186 = (*x_4);\n" +
-  "        let _e189 = (*B);\n" +
-  "        return ((((((((12f - (9f * _e166)) - (6f * _e169)) * _e172) * _e174) * _e176) + ((((-18f + (12f * _e178)) + (6f * _e181)) * _e184) * _e186)) + (6f - (2f * _e189))) / 6f);\n" +
+  "    let _e161 = (*x_4);\n" +
+  "    (*x_4) = abs(_e161);\n" +
+  "    let _e163 = (*x_4);\n" +
+  "    if (_e163 < 1f) {\n" +
+  "        let _e165 = (*B);\n" +
+  "        let _e168 = (*C);\n" +
+  "        let _e171 = (*x_4);\n" +
+  "        let _e173 = (*x_4);\n" +
+  "        let _e175 = (*x_4);\n" +
+  "        let _e177 = (*B);\n" +
+  "        let _e180 = (*C);\n" +
+  "        let _e183 = (*x_4);\n" +
+  "        let _e185 = (*x_4);\n" +
+  "        let _e188 = (*B);\n" +
+  "        return ((((((((12f - (9f * _e165)) - (6f * _e168)) * _e171) * _e173) * _e175) + ((((-18f + (12f * _e177)) + (6f * _e180)) * _e183) * _e185)) + (6f - (2f * _e188))) / 6f);\n" +
   "    }\n" +
-  "    let _e194 = (*x_4);\n" +
-  "    if (_e194 < 2f) {\n" +
-  "        let _e196 = (*B);\n" +
-  "        let _e198 = (*C);\n" +
-  "        let _e201 = (*x_4);\n" +
-  "        let _e203 = (*x_4);\n" +
-  "        let _e205 = (*x_4);\n" +
-  "        let _e207 = (*B);\n" +
-  "        let _e209 = (*C);\n" +
-  "        let _e212 = (*x_4);\n" +
-  "        let _e214 = (*x_4);\n" +
-  "        let _e217 = (*B);\n" +
-  "        let _e219 = (*C);\n" +
-  "        let _e222 = (*x_4);\n" +
-  "        let _e225 = (*B);\n" +
-  "        let _e227 = (*C);\n" +
-  "        return ((((((((-(_e196) - (6f * _e198)) * _e201) * _e203) * _e205) + ((((6f * _e207) + (30f * _e209)) * _e212) * _e214)) + (((-12f * _e217) - (48f * _e219)) * _e222)) + ((8f * _e225) + (24f * _e227))) / 6f);\n" +
+  "    let _e193 = (*x_4);\n" +
+  "    if (_e193 < 2f) {\n" +
+  "        let _e195 = (*B);\n" +
+  "        let _e197 = (*C);\n" +
+  "        let _e200 = (*x_4);\n" +
+  "        let _e202 = (*x_4);\n" +
+  "        let _e204 = (*x_4);\n" +
+  "        let _e206 = (*B);\n" +
+  "        let _e208 = (*C);\n" +
+  "        let _e211 = (*x_4);\n" +
+  "        let _e213 = (*x_4);\n" +
+  "        let _e216 = (*B);\n" +
+  "        let _e218 = (*C);\n" +
+  "        let _e221 = (*x_4);\n" +
+  "        let _e224 = (*B);\n" +
+  "        let _e226 = (*C);\n" +
+  "        return ((((((((-(_e195) - (6f * _e197)) * _e200) * _e202) * _e204) + ((((6f * _e206) + (30f * _e208)) * _e211) * _e213)) + (((-12f * _e216) - (48f * _e218)) * _e221)) + ((8f * _e224) + (24f * _e226))) / 6f);\n" +
   "    }\n" +
   "    return 0f;\n" +
   "}\n" +
@@ -8144,159 +8139,159 @@ pub let wgsl_prim2d_bindless_frag : String =
   "    var param_143: vec2<f32>;\n" +
   "    var wsum: f32;\n" +
   "    var acc: vec4<f32>;\n" +
-  "    let _e216 = (*tuv);\n" +
-  "    let _e217 = (*size);\n" +
-  "    t_3 = ((_e216 * _e217) - vec2<f32>(0.5f, 0.5f));\n" +
-  "    let _e220 = t_3;\n" +
-  "    fl = floor(_e220);\n" +
-  "    let _e222 = t_3;\n" +
-  "    let _e223 = fl;\n" +
-  "    fr = (_e222 - _e223);\n" +
-  "    let _e226 = fr[0u];\n" +
-  "    param_116 = (_e226 + 1f);\n" +
-  "    let _e228 = (*B_1);\n" +
-  "    param_117 = _e228;\n" +
-  "    let _e229 = (*C_1);\n" +
-  "    param_118 = _e229;\n" +
-  "    let _e230 = cubic_w_u0028_f1_u003b_f1_u003b_f1_u003b((&param_116), (&param_117), (&param_118));\n" +
-  "    wx0_ = _e230;\n" +
-  "    let _e232 = fr[0u];\n" +
-  "    param_119 = _e232;\n" +
-  "    let _e233 = (*B_1);\n" +
-  "    param_120 = _e233;\n" +
-  "    let _e234 = (*C_1);\n" +
-  "    param_121 = _e234;\n" +
-  "    let _e235 = cubic_w_u0028_f1_u003b_f1_u003b_f1_u003b((&param_119), (&param_120), (&param_121));\n" +
-  "    wx1_ = _e235;\n" +
-  "    let _e237 = fr[0u];\n" +
-  "    param_122 = (_e237 - 1f);\n" +
-  "    let _e239 = (*B_1);\n" +
-  "    param_123 = _e239;\n" +
-  "    let _e240 = (*C_1);\n" +
-  "    param_124 = _e240;\n" +
-  "    let _e241 = cubic_w_u0028_f1_u003b_f1_u003b_f1_u003b((&param_122), (&param_123), (&param_124));\n" +
-  "    wx2_ = _e241;\n" +
-  "    let _e243 = fr[0u];\n" +
-  "    param_125 = (_e243 - 2f);\n" +
-  "    let _e245 = (*B_1);\n" +
-  "    param_126 = _e245;\n" +
-  "    let _e246 = (*C_1);\n" +
-  "    param_127 = _e246;\n" +
-  "    let _e247 = cubic_w_u0028_f1_u003b_f1_u003b_f1_u003b((&param_125), (&param_126), (&param_127));\n" +
-  "    wx3_ = _e247;\n" +
-  "    let _e249 = fr[1u];\n" +
-  "    param_128 = (_e249 + 1f);\n" +
-  "    let _e251 = (*B_1);\n" +
-  "    param_129 = _e251;\n" +
-  "    let _e252 = (*C_1);\n" +
-  "    param_130 = _e252;\n" +
-  "    let _e253 = cubic_w_u0028_f1_u003b_f1_u003b_f1_u003b((&param_128), (&param_129), (&param_130));\n" +
-  "    wy0_ = _e253;\n" +
-  "    let _e255 = fr[1u];\n" +
-  "    param_131 = _e255;\n" +
-  "    let _e256 = (*B_1);\n" +
-  "    param_132 = _e256;\n" +
-  "    let _e257 = (*C_1);\n" +
-  "    param_133 = _e257;\n" +
-  "    let _e258 = cubic_w_u0028_f1_u003b_f1_u003b_f1_u003b((&param_131), (&param_132), (&param_133));\n" +
-  "    wy1_ = _e258;\n" +
-  "    let _e260 = fr[1u];\n" +
-  "    param_134 = (_e260 - 1f);\n" +
-  "    let _e262 = (*B_1);\n" +
-  "    param_135 = _e262;\n" +
-  "    let _e263 = (*C_1);\n" +
-  "    param_136 = _e263;\n" +
-  "    let _e264 = cubic_w_u0028_f1_u003b_f1_u003b_f1_u003b((&param_134), (&param_135), (&param_136));\n" +
-  "    wy2_ = _e264;\n" +
-  "    let _e266 = fr[1u];\n" +
-  "    param_137 = (_e266 - 2f);\n" +
-  "    let _e268 = (*B_1);\n" +
-  "    param_138 = _e268;\n" +
-  "    let _e269 = (*C_1);\n" +
-  "    param_139 = _e269;\n" +
-  "    let _e270 = cubic_w_u0028_f1_u003b_f1_u003b_f1_u003b((&param_137), (&param_138), (&param_139));\n" +
-  "    wy3_ = _e270;\n" +
-  "    let _e271 = wx0_;\n" +
-  "    let _e272 = wx1_;\n" +
-  "    swx0_ = (_e271 + _e272);\n" +
-  "    let _e274 = wx2_;\n" +
-  "    let _e275 = wx3_;\n" +
-  "    swx1_ = (_e274 + _e275);\n" +
-  "    let _e277 = wy0_;\n" +
-  "    let _e278 = wy1_;\n" +
-  "    swy0_ = (_e277 + _e278);\n" +
-  "    let _e280 = wy2_;\n" +
-  "    let _e281 = wy3_;\n" +
-  "    swy1_ = (_e280 + _e281);\n" +
-  "    let _e284 = fl[0u];\n" +
-  "    let _e286 = wx0_;\n" +
-  "    let _e289 = fl[0u];\n" +
-  "    let _e290 = wx1_;\n" +
-  "    let _e293 = swx0_;\n" +
-  "    px0_ = ((((_e284 - 1f) * _e286) + (_e289 * _e290)) / max(_e293, 0.000001f));\n" +
-  "    let _e297 = fl[0u];\n" +
-  "    let _e299 = wx2_;\n" +
-  "    let _e302 = fl[0u];\n" +
-  "    let _e304 = wx3_;\n" +
-  "    let _e307 = swx1_;\n" +
-  "    px1_ = ((((_e297 + 1f) * _e299) + ((_e302 + 2f) * _e304)) / max(_e307, 0.000001f));\n" +
-  "    let _e311 = fl[1u];\n" +
-  "    let _e313 = wy0_;\n" +
-  "    let _e316 = fl[1u];\n" +
-  "    let _e317 = wy1_;\n" +
-  "    let _e320 = swy0_;\n" +
-  "    py0_ = ((((_e311 - 1f) * _e313) + (_e316 * _e317)) / max(_e320, 0.000001f));\n" +
-  "    let _e324 = fl[1u];\n" +
-  "    let _e326 = wy2_;\n" +
-  "    let _e329 = fl[1u];\n" +
-  "    let _e331 = wy3_;\n" +
-  "    let _e334 = swy1_;\n" +
-  "    py1_ = ((((_e324 + 1f) * _e326) + ((_e329 + 2f) * _e331)) / max(_e334, 0.000001f));\n" +
-  "    let _e337 = px0_;\n" +
-  "    let _e339 = py0_;\n" +
-  "    let _e342 = (*size);\n" +
-  "    param_140 = (vec2<f32>((_e337 + 0.5f), (_e339 + 0.5f)) / _e342);\n" +
-  "    let _e344 = image_atlas_sample_u0028_vf2_u003b((&param_140));\n" +
-  "    s0_1 = _e344;\n" +
-  "    let _e345 = px0_;\n" +
-  "    let _e347 = py1_;\n" +
-  "    let _e350 = (*size);\n" +
-  "    param_141 = (vec2<f32>((_e345 + 0.5f), (_e347 + 0.5f)) / _e350);\n" +
-  "    let _e352 = image_atlas_sample_u0028_vf2_u003b((&param_141));\n" +
-  "    s1_1 = _e352;\n" +
-  "    let _e353 = px1_;\n" +
-  "    let _e355 = py0_;\n" +
-  "    let _e358 = (*size);\n" +
-  "    param_142 = (vec2<f32>((_e353 + 0.5f), (_e355 + 0.5f)) / _e358);\n" +
-  "    let _e360 = image_atlas_sample_u0028_vf2_u003b((&param_142));\n" +
-  "    s2_ = _e360;\n" +
-  "    let _e361 = px1_;\n" +
-  "    let _e363 = py1_;\n" +
-  "    let _e366 = (*size);\n" +
-  "    param_143 = (vec2<f32>((_e361 + 0.5f), (_e363 + 0.5f)) / _e366);\n" +
-  "    let _e368 = image_atlas_sample_u0028_vf2_u003b((&param_143));\n" +
-  "    s3_ = _e368;\n" +
-  "    let _e369 = swx0_;\n" +
-  "    let _e370 = swx1_;\n" +
-  "    let _e372 = swy0_;\n" +
-  "    let _e373 = swy1_;\n" +
-  "    wsum = ((_e369 + _e370) * (_e372 + _e373));\n" +
-  "    let _e376 = s0_1;\n" +
-  "    let _e377 = swx0_;\n" +
-  "    let _e378 = swy0_;\n" +
-  "    let _e381 = s1_1;\n" +
-  "    let _e382 = swx0_;\n" +
-  "    let _e383 = swy1_;\n" +
-  "    let _e387 = s2_;\n" +
-  "    let _e388 = swx1_;\n" +
-  "    let _e389 = swy0_;\n" +
-  "    let _e393 = s3_;\n" +
-  "    let _e394 = swx1_;\n" +
-  "    let _e395 = swy1_;\n" +
-  "    acc = ((((_e376 * (_e377 * _e378)) + (_e381 * (_e382 * _e383))) + (_e387 * (_e388 * _e389))) + (_e393 * (_e394 * _e395)));\n" +
-  "    let _e399 = acc;\n" +
-  "    let _e400 = wsum;\n" +
-  "    return (_e399 / vec4(max(_e400, 0.000001f)));\n" +
+  "    let _e215 = (*tuv);\n" +
+  "    let _e216 = (*size);\n" +
+  "    t_3 = ((_e215 * _e216) - vec2<f32>(0.5f, 0.5f));\n" +
+  "    let _e219 = t_3;\n" +
+  "    fl = floor(_e219);\n" +
+  "    let _e221 = t_3;\n" +
+  "    let _e222 = fl;\n" +
+  "    fr = (_e221 - _e222);\n" +
+  "    let _e225 = fr[0u];\n" +
+  "    param_116 = (_e225 + 1f);\n" +
+  "    let _e227 = (*B_1);\n" +
+  "    param_117 = _e227;\n" +
+  "    let _e228 = (*C_1);\n" +
+  "    param_118 = _e228;\n" +
+  "    let _e229 = cubic_w_u0028_f1_u003b_f1_u003b_f1_u003b((&param_116), (&param_117), (&param_118));\n" +
+  "    wx0_ = _e229;\n" +
+  "    let _e231 = fr[0u];\n" +
+  "    param_119 = _e231;\n" +
+  "    let _e232 = (*B_1);\n" +
+  "    param_120 = _e232;\n" +
+  "    let _e233 = (*C_1);\n" +
+  "    param_121 = _e233;\n" +
+  "    let _e234 = cubic_w_u0028_f1_u003b_f1_u003b_f1_u003b((&param_119), (&param_120), (&param_121));\n" +
+  "    wx1_ = _e234;\n" +
+  "    let _e236 = fr[0u];\n" +
+  "    param_122 = (_e236 - 1f);\n" +
+  "    let _e238 = (*B_1);\n" +
+  "    param_123 = _e238;\n" +
+  "    let _e239 = (*C_1);\n" +
+  "    param_124 = _e239;\n" +
+  "    let _e240 = cubic_w_u0028_f1_u003b_f1_u003b_f1_u003b((&param_122), (&param_123), (&param_124));\n" +
+  "    wx2_ = _e240;\n" +
+  "    let _e242 = fr[0u];\n" +
+  "    param_125 = (_e242 - 2f);\n" +
+  "    let _e244 = (*B_1);\n" +
+  "    param_126 = _e244;\n" +
+  "    let _e245 = (*C_1);\n" +
+  "    param_127 = _e245;\n" +
+  "    let _e246 = cubic_w_u0028_f1_u003b_f1_u003b_f1_u003b((&param_125), (&param_126), (&param_127));\n" +
+  "    wx3_ = _e246;\n" +
+  "    let _e248 = fr[1u];\n" +
+  "    param_128 = (_e248 + 1f);\n" +
+  "    let _e250 = (*B_1);\n" +
+  "    param_129 = _e250;\n" +
+  "    let _e251 = (*C_1);\n" +
+  "    param_130 = _e251;\n" +
+  "    let _e252 = cubic_w_u0028_f1_u003b_f1_u003b_f1_u003b((&param_128), (&param_129), (&param_130));\n" +
+  "    wy0_ = _e252;\n" +
+  "    let _e254 = fr[1u];\n" +
+  "    param_131 = _e254;\n" +
+  "    let _e255 = (*B_1);\n" +
+  "    param_132 = _e255;\n" +
+  "    let _e256 = (*C_1);\n" +
+  "    param_133 = _e256;\n" +
+  "    let _e257 = cubic_w_u0028_f1_u003b_f1_u003b_f1_u003b((&param_131), (&param_132), (&param_133));\n" +
+  "    wy1_ = _e257;\n" +
+  "    let _e259 = fr[1u];\n" +
+  "    param_134 = (_e259 - 1f);\n" +
+  "    let _e261 = (*B_1);\n" +
+  "    param_135 = _e261;\n" +
+  "    let _e262 = (*C_1);\n" +
+  "    param_136 = _e262;\n" +
+  "    let _e263 = cubic_w_u0028_f1_u003b_f1_u003b_f1_u003b((&param_134), (&param_135), (&param_136));\n" +
+  "    wy2_ = _e263;\n" +
+  "    let _e265 = fr[1u];\n" +
+  "    param_137 = (_e265 - 2f);\n" +
+  "    let _e267 = (*B_1);\n" +
+  "    param_138 = _e267;\n" +
+  "    let _e268 = (*C_1);\n" +
+  "    param_139 = _e268;\n" +
+  "    let _e269 = cubic_w_u0028_f1_u003b_f1_u003b_f1_u003b((&param_137), (&param_138), (&param_139));\n" +
+  "    wy3_ = _e269;\n" +
+  "    let _e270 = wx0_;\n" +
+  "    let _e271 = wx1_;\n" +
+  "    swx0_ = (_e270 + _e271);\n" +
+  "    let _e273 = wx2_;\n" +
+  "    let _e274 = wx3_;\n" +
+  "    swx1_ = (_e273 + _e274);\n" +
+  "    let _e276 = wy0_;\n" +
+  "    let _e277 = wy1_;\n" +
+  "    swy0_ = (_e276 + _e277);\n" +
+  "    let _e279 = wy2_;\n" +
+  "    let _e280 = wy3_;\n" +
+  "    swy1_ = (_e279 + _e280);\n" +
+  "    let _e283 = fl[0u];\n" +
+  "    let _e285 = wx0_;\n" +
+  "    let _e288 = fl[0u];\n" +
+  "    let _e289 = wx1_;\n" +
+  "    let _e292 = swx0_;\n" +
+  "    px0_ = ((((_e283 - 1f) * _e285) + (_e288 * _e289)) / max(_e292, 0.000001f));\n" +
+  "    let _e296 = fl[0u];\n" +
+  "    let _e298 = wx2_;\n" +
+  "    let _e301 = fl[0u];\n" +
+  "    let _e303 = wx3_;\n" +
+  "    let _e306 = swx1_;\n" +
+  "    px1_ = ((((_e296 + 1f) * _e298) + ((_e301 + 2f) * _e303)) / max(_e306, 0.000001f));\n" +
+  "    let _e310 = fl[1u];\n" +
+  "    let _e312 = wy0_;\n" +
+  "    let _e315 = fl[1u];\n" +
+  "    let _e316 = wy1_;\n" +
+  "    let _e319 = swy0_;\n" +
+  "    py0_ = ((((_e310 - 1f) * _e312) + (_e315 * _e316)) / max(_e319, 0.000001f));\n" +
+  "    let _e323 = fl[1u];\n" +
+  "    let _e325 = wy2_;\n" +
+  "    let _e328 = fl[1u];\n" +
+  "    let _e330 = wy3_;\n" +
+  "    let _e333 = swy1_;\n" +
+  "    py1_ = ((((_e323 + 1f) * _e325) + ((_e328 + 2f) * _e330)) / max(_e333, 0.000001f));\n" +
+  "    let _e336 = px0_;\n" +
+  "    let _e338 = py0_;\n" +
+  "    let _e341 = (*size);\n" +
+  "    param_140 = (vec2<f32>((_e336 + 0.5f), (_e338 + 0.5f)) / _e341);\n" +
+  "    let _e343 = image_atlas_sample_u0028_vf2_u003b((&param_140));\n" +
+  "    s0_1 = _e343;\n" +
+  "    let _e344 = px0_;\n" +
+  "    let _e346 = py1_;\n" +
+  "    let _e349 = (*size);\n" +
+  "    param_141 = (vec2<f32>((_e344 + 0.5f), (_e346 + 0.5f)) / _e349);\n" +
+  "    let _e351 = image_atlas_sample_u0028_vf2_u003b((&param_141));\n" +
+  "    s1_1 = _e351;\n" +
+  "    let _e352 = px1_;\n" +
+  "    let _e354 = py0_;\n" +
+  "    let _e357 = (*size);\n" +
+  "    param_142 = (vec2<f32>((_e352 + 0.5f), (_e354 + 0.5f)) / _e357);\n" +
+  "    let _e359 = image_atlas_sample_u0028_vf2_u003b((&param_142));\n" +
+  "    s2_ = _e359;\n" +
+  "    let _e360 = px1_;\n" +
+  "    let _e362 = py1_;\n" +
+  "    let _e365 = (*size);\n" +
+  "    param_143 = (vec2<f32>((_e360 + 0.5f), (_e362 + 0.5f)) / _e365);\n" +
+  "    let _e367 = image_atlas_sample_u0028_vf2_u003b((&param_143));\n" +
+  "    s3_ = _e367;\n" +
+  "    let _e368 = swx0_;\n" +
+  "    let _e369 = swx1_;\n" +
+  "    let _e371 = swy0_;\n" +
+  "    let _e372 = swy1_;\n" +
+  "    wsum = ((_e368 + _e369) * (_e371 + _e372));\n" +
+  "    let _e375 = s0_1;\n" +
+  "    let _e376 = swx0_;\n" +
+  "    let _e377 = swy0_;\n" +
+  "    let _e380 = s1_1;\n" +
+  "    let _e381 = swx0_;\n" +
+  "    let _e382 = swy1_;\n" +
+  "    let _e386 = s2_;\n" +
+  "    let _e387 = swx1_;\n" +
+  "    let _e388 = swy0_;\n" +
+  "    let _e392 = s3_;\n" +
+  "    let _e393 = swx1_;\n" +
+  "    let _e394 = swy1_;\n" +
+  "    acc = ((((_e375 * (_e376 * _e377)) + (_e380 * (_e381 * _e382))) + (_e386 * (_e387 * _e388))) + (_e392 * (_e393 * _e394)));\n" +
+  "    let _e398 = acc;\n" +
+  "    let _e399 = wsum;\n" +
+  "    return (_e398 / vec4(max(_e399, 0.000001f)));\n" +
   "}\n" +
   "fn image_sample_u0028_vf2_u003b(tuv_1: ptr<function, vec2<f32>>) -> vec4<f32> {\n" +
   "    var size_1: vec2<f32>;\n" +
@@ -8308,38 +8303,38 @@ pub let wgsl_prim2d_bindless_frag : String =
   "    var param_147: f32;\n" +
   "    var param_148: f32;\n" +
   "    var param_149: vec2<f32>;\n" +
-  "    let _e169 = v_grad_pts2_1;\n" +
-  "    size_1 = _e169.xy;\n" +
-  "    let _e172 = v_grad_pts2_1[2u];\n" +
-  "    code = i32((_e172 + 0.5f));\n" +
-  "    let _e175 = code;\n" +
-  "    if (_e175 == 1i) {\n" +
-  "        let _e177 = (*tuv_1);\n" +
-  "        let _e178 = size_1;\n" +
-  "        let _e182 = size_1;\n" +
-  "        q_3 = ((floor((_e177 * _e178)) + vec2<f32>(0.5f, 0.5f)) / _e182);\n" +
-  "        let _e184 = q_3;\n" +
-  "        param_144 = _e184;\n" +
-  "        let _e185 = image_atlas_sample_u0028_vf2_u003b((&param_144));\n" +
-  "        return _e185;\n" +
+  "    let _e168 = v_grad_pts2_1;\n" +
+  "    size_1 = _e168.xy;\n" +
+  "    let _e171 = v_grad_pts2_1[2u];\n" +
+  "    code = i32((_e171 + 0.5f));\n" +
+  "    let _e174 = code;\n" +
+  "    if (_e174 == 1i) {\n" +
+  "        let _e176 = (*tuv_1);\n" +
+  "        let _e177 = size_1;\n" +
+  "        let _e181 = size_1;\n" +
+  "        q_3 = ((floor((_e176 * _e177)) + vec2<f32>(0.5f, 0.5f)) / _e181);\n" +
+  "        let _e183 = q_3;\n" +
+  "        param_144 = _e183;\n" +
+  "        let _e184 = image_atlas_sample_u0028_vf2_u003b((&param_144));\n" +
+  "        return _e184;\n" +
   "    }\n" +
-  "    let _e186 = code;\n" +
-  "    if (_e186 == 2i) {\n" +
-  "        let _e188 = (*tuv_1);\n" +
-  "        param_145 = _e188;\n" +
-  "        let _e189 = size_1;\n" +
-  "        param_146 = _e189;\n" +
-  "        let _e191 = v_grad_pts2_1[3u];\n" +
-  "        param_147 = _e191;\n" +
-  "        let _e193 = v_grad_pts3_1[0u];\n" +
-  "        param_148 = _e193;\n" +
-  "        let _e194 = image_cubic_sample_u0028_vf2_u003b_vf2_u003b_f1_u003b_f1_u003b((&param_145), (&param_146), (&param_147), (&param_148));\n" +
-  "        return _e194;\n" +
+  "    let _e185 = code;\n" +
+  "    if (_e185 == 2i) {\n" +
+  "        let _e187 = (*tuv_1);\n" +
+  "        param_145 = _e187;\n" +
+  "        let _e188 = size_1;\n" +
+  "        param_146 = _e188;\n" +
+  "        let _e190 = v_grad_pts2_1[3u];\n" +
+  "        param_147 = _e190;\n" +
+  "        let _e192 = v_grad_pts3_1[0u];\n" +
+  "        param_148 = _e192;\n" +
+  "        let _e193 = image_cubic_sample_u0028_vf2_u003b_vf2_u003b_f1_u003b_f1_u003b((&param_145), (&param_146), (&param_147), (&param_148));\n" +
+  "        return _e193;\n" +
   "    }\n" +
-  "    let _e195 = (*tuv_1);\n" +
-  "    param_149 = _e195;\n" +
-  "    let _e196 = image_atlas_sample_u0028_vf2_u003b((&param_149));\n" +
-  "    return _e196;\n" +
+  "    let _e194 = (*tuv_1);\n" +
+  "    param_149 = _e194;\n" +
+  "    let _e195 = image_atlas_sample_u0028_vf2_u003b((&param_149));\n" +
+  "    return _e195;\n" +
   "}\n" +
   "fn evalGradient_u0028_vf2_u003b(pt_3: ptr<function, vec2<f32>>) -> vec4<f32> {\n" +
   "    var gtype_1: i32;\n" +
@@ -8455,222 +8450,222 @@ pub let wgsl_prim2d_bindless_frag : String =
   "    var phi_3075_: bool;\n" +
   "    var phi_3076_: bool;\n" +
   "    var phi_3077_: bool;\n" +
-  "    let _e269 = v_grad_meta_1[0u];\n" +
-  "    gtype_1 = i32((_e269 + 0.5f));\n" +
-  "    let _e272 = gtype_1;\n" +
-  "    if (_e272 == 0i) {\n" +
-  "        let _e274 = v_fill_1;\n" +
-  "        return _e274;\n" +
+  "    let _e268 = v_grad_meta_1[0u];\n" +
+  "    gtype_1 = i32((_e268 + 0.5f));\n" +
+  "    let _e271 = gtype_1;\n" +
+  "    if (_e271 == 0i) {\n" +
+  "        let _e273 = v_fill_1;\n" +
+  "        return _e273;\n" +
   "    }\n" +
-  "    let _e275 = gtype_1;\n" +
-  "    if (_e275 == 4i) {\n" +
-  "        let _e278 = v_grad_pts_1[0u];\n" +
-  "        let _e280 = (*pt_3)[0u];\n" +
-  "        let _e283 = v_grad_pts_1[1u];\n" +
-  "        let _e285 = (*pt_3)[1u];\n" +
-  "        let _e289 = v_grad_pts_1[2u];\n" +
-  "        let _e292 = v_grad_pts_1[3u];\n" +
-  "        let _e294 = (*pt_3)[0u];\n" +
-  "        let _e297 = v_grad_extra_1[0u];\n" +
-  "        let _e299 = (*pt_3)[1u];\n" +
-  "        let _e303 = v_grad_extra_1[1u];\n" +
-  "        puv = vec2<f32>((((_e278 * _e280) + (_e283 * _e285)) + _e289), (((_e292 * _e294) + (_e297 * _e299)) + _e303));\n" +
-  "        let _e307 = v_grad_meta_1[1u];\n" +
-  "        packed_tile = i32((_e307 + 0.5f));\n" +
-  "        let _e310 = packed_tile;\n" +
-  "        tx_mode = (_e310 & 3i);\n" +
-  "        let _e312 = packed_tile;\n" +
-  "        ty_mode = ((_e312 >> bitcast<u32>(2i)) & 3i);\n" +
-  "        let _e316 = tx_mode;\n" +
-  "        let _e317 = (_e316 == 3i);\n" +
-  "        phi_3058_ = _e317;\n" +
-  "        if _e317 {\n" +
-  "            let _e319 = puv[0u];\n" +
-  "            let _e320 = (_e319 < 0f);\n" +
-  "            phi_3057_ = _e320;\n" +
-  "            if !(_e320) {\n" +
-  "                let _e323 = puv[0u];\n" +
-  "                phi_3057_ = (_e323 > 1f);\n" +
+  "    let _e274 = gtype_1;\n" +
+  "    if (_e274 == 4i) {\n" +
+  "        let _e277 = v_grad_pts_1[0u];\n" +
+  "        let _e279 = (*pt_3)[0u];\n" +
+  "        let _e282 = v_grad_pts_1[1u];\n" +
+  "        let _e284 = (*pt_3)[1u];\n" +
+  "        let _e288 = v_grad_pts_1[2u];\n" +
+  "        let _e291 = v_grad_pts_1[3u];\n" +
+  "        let _e293 = (*pt_3)[0u];\n" +
+  "        let _e296 = v_grad_extra_1[0u];\n" +
+  "        let _e298 = (*pt_3)[1u];\n" +
+  "        let _e302 = v_grad_extra_1[1u];\n" +
+  "        puv = vec2<f32>((((_e277 * _e279) + (_e282 * _e284)) + _e288), (((_e291 * _e293) + (_e296 * _e298)) + _e302));\n" +
+  "        let _e306 = v_grad_meta_1[1u];\n" +
+  "        packed_tile = i32((_e306 + 0.5f));\n" +
+  "        let _e309 = packed_tile;\n" +
+  "        tx_mode = (_e309 & 3i);\n" +
+  "        let _e311 = packed_tile;\n" +
+  "        ty_mode = ((_e311 >> bitcast<u32>(2i)) & 3i);\n" +
+  "        let _e315 = tx_mode;\n" +
+  "        let _e316 = (_e315 == 3i);\n" +
+  "        phi_3058_ = _e316;\n" +
+  "        if _e316 {\n" +
+  "            let _e318 = puv[0u];\n" +
+  "            let _e319 = (_e318 < 0f);\n" +
+  "            phi_3057_ = _e319;\n" +
+  "            if !(_e319) {\n" +
+  "                let _e322 = puv[0u];\n" +
+  "                phi_3057_ = (_e322 > 1f);\n" +
   "            }\n" +
-  "            let _e326 = phi_3057_;\n" +
-  "            phi_3058_ = _e326;\n" +
+  "            let _e325 = phi_3057_;\n" +
+  "            phi_3058_ = _e325;\n" +
   "        }\n" +
-  "        let _e328 = phi_3058_;\n" +
-  "        phi_3077_ = _e328;\n" +
-  "        if !(_e328) {\n" +
-  "            let _e330 = ty_mode;\n" +
-  "            let _e331 = (_e330 == 3i);\n" +
-  "            phi_3076_ = _e331;\n" +
-  "            if _e331 {\n" +
-  "                let _e333 = puv[1u];\n" +
-  "                let _e334 = (_e333 < 0f);\n" +
-  "                phi_3075_ = _e334;\n" +
-  "                if !(_e334) {\n" +
-  "                    let _e337 = puv[1u];\n" +
-  "                    phi_3075_ = (_e337 > 1f);\n" +
+  "        let _e327 = phi_3058_;\n" +
+  "        phi_3077_ = _e327;\n" +
+  "        if !(_e327) {\n" +
+  "            let _e329 = ty_mode;\n" +
+  "            let _e330 = (_e329 == 3i);\n" +
+  "            phi_3076_ = _e330;\n" +
+  "            if _e330 {\n" +
+  "                let _e332 = puv[1u];\n" +
+  "                let _e333 = (_e332 < 0f);\n" +
+  "                phi_3075_ = _e333;\n" +
+  "                if !(_e333) {\n" +
+  "                    let _e336 = puv[1u];\n" +
+  "                    phi_3075_ = (_e336 > 1f);\n" +
   "                }\n" +
-  "                let _e340 = phi_3075_;\n" +
-  "                phi_3076_ = _e340;\n" +
+  "                let _e339 = phi_3075_;\n" +
+  "                phi_3076_ = _e339;\n" +
   "            }\n" +
-  "            let _e342 = phi_3076_;\n" +
-  "            phi_3077_ = _e342;\n" +
+  "            let _e341 = phi_3076_;\n" +
+  "            phi_3077_ = _e341;\n" +
   "        }\n" +
-  "        let _e344 = phi_3077_;\n" +
-  "        if _e344 {\n" +
+  "        let _e343 = phi_3077_;\n" +
+  "        if _e343 {\n" +
   "            return vec4<f32>(0f, 0f, 0f, 0f);\n" +
   "        }\n" +
-  "        let _e346 = puv[0u];\n" +
-  "        param_150 = _e346;\n" +
-  "        let _e347 = tx_mode;\n" +
-  "        param_151 = _e347;\n" +
-  "        let _e348 = tileParam_u0028_f1_u003b_i1_u003b((&param_150), (&param_151));\n" +
-  "        let _e350 = puv[1u];\n" +
-  "        param_152 = _e350;\n" +
-  "        let _e351 = ty_mode;\n" +
-  "        param_153 = _e351;\n" +
-  "        let _e352 = tileParam_u0028_f1_u003b_i1_u003b((&param_152), (&param_153));\n" +
-  "        tuv_2 = vec2<f32>(_e348, _e352);\n" +
-  "        let _e354 = tuv_2;\n" +
-  "        param_154 = _e354;\n" +
-  "        let _e355 = image_sample_u0028_vf2_u003b((&param_154));\n" +
-  "        tex = _e355;\n" +
-  "        let _e356 = tex;\n" +
-  "        let _e358 = v_fill_1;\n" +
-  "        let _e360 = (_e356.xyz * _e358.xyz);\n" +
-  "        let _e362 = tex[3u];\n" +
-  "        let _e364 = v_fill_1[3u];\n" +
-  "        return vec4<f32>(_e360.x, _e360.y, _e360.z, (_e362 * _e364));\n" +
+  "        let _e345 = puv[0u];\n" +
+  "        param_150 = _e345;\n" +
+  "        let _e346 = tx_mode;\n" +
+  "        param_151 = _e346;\n" +
+  "        let _e347 = tileParam_u0028_f1_u003b_i1_u003b((&param_150), (&param_151));\n" +
+  "        let _e349 = puv[1u];\n" +
+  "        param_152 = _e349;\n" +
+  "        let _e350 = ty_mode;\n" +
+  "        param_153 = _e350;\n" +
+  "        let _e351 = tileParam_u0028_f1_u003b_i1_u003b((&param_152), (&param_153));\n" +
+  "        tuv_2 = vec2<f32>(_e347, _e351);\n" +
+  "        let _e353 = tuv_2;\n" +
+  "        param_154 = _e353;\n" +
+  "        let _e354 = image_sample_u0028_vf2_u003b((&param_154));\n" +
+  "        tex = _e354;\n" +
+  "        let _e355 = tex;\n" +
+  "        let _e357 = v_fill_1;\n" +
+  "        let _e359 = (_e355.xyz * _e357.xyz);\n" +
+  "        let _e361 = tex[3u];\n" +
+  "        let _e363 = v_fill_1[3u];\n" +
+  "        return vec4<f32>(_e359.x, _e359.y, _e359.z, (_e361 * _e363));\n" +
   "    }\n" +
-  "    let _e371 = v_grad_meta_1[1u];\n" +
-  "    tile_1 = i32((_e371 + 0.5f));\n" +
-  "    let _e375 = v_grad_meta_1[2u];\n" +
-  "    off_2 = i32((_e375 + 0.5f));\n" +
-  "    let _e379 = v_grad_meta_1[3u];\n" +
-  "    cnt_2 = i32((_e379 + 0.5f));\n" +
-  "    let _e382 = gtype_1;\n" +
-  "    if (_e382 == 5i) {\n" +
-  "        let _e385 = v_grad_pts3_1[0u];\n" +
-  "        radial = i32((_e385 + 0.5f));\n" +
-  "        let _e388 = radial;\n" +
-  "        if (_e388 == 1i) {\n" +
-  "            let _e390 = (*pt_3);\n" +
-  "            let _e391 = v_grad_pts_1;\n" +
-  "            d_1 = (_e390 - _e391.xy);\n" +
-  "            let _e394 = d_1;\n" +
-  "            let _e397 = v_grad_pts_1[2u];\n" +
-  "            let _e400 = v_grad_pts_1[3u];\n" +
-  "            t_4 = ((length(_e394) - _e397) / _e400);\n" +
+  "    let _e370 = v_grad_meta_1[1u];\n" +
+  "    tile_1 = i32((_e370 + 0.5f));\n" +
+  "    let _e374 = v_grad_meta_1[2u];\n" +
+  "    off_2 = i32((_e374 + 0.5f));\n" +
+  "    let _e378 = v_grad_meta_1[3u];\n" +
+  "    cnt_2 = i32((_e378 + 0.5f));\n" +
+  "    let _e381 = gtype_1;\n" +
+  "    if (_e381 == 5i) {\n" +
+  "        let _e384 = v_grad_pts3_1[0u];\n" +
+  "        radial = i32((_e384 + 0.5f));\n" +
+  "        let _e387 = radial;\n" +
+  "        if (_e387 == 1i) {\n" +
+  "            let _e389 = (*pt_3);\n" +
+  "            let _e390 = v_grad_pts_1;\n" +
+  "            d_1 = (_e389 - _e390.xy);\n" +
+  "            let _e393 = d_1;\n" +
+  "            let _e396 = v_grad_pts_1[2u];\n" +
+  "            let _e399 = v_grad_pts_1[3u];\n" +
+  "            t_4 = ((length(_e393) - _e396) / _e399);\n" +
   "        } else {\n" +
-  "            let _e403 = v_grad_pts_1[0u];\n" +
-  "            let _e405 = (*pt_3)[0u];\n" +
-  "            let _e408 = v_grad_pts_1[1u];\n" +
-  "            let _e410 = (*pt_3)[1u];\n" +
-  "            let _e414 = v_grad_pts_1[2u];\n" +
-  "            let _e417 = v_grad_pts2_1[0u];\n" +
-  "            let _e419 = (*pt_3)[0u];\n" +
-  "            let _e422 = v_grad_pts2_1[1u];\n" +
-  "            let _e424 = (*pt_3)[1u];\n" +
-  "            let _e428 = v_grad_pts2_1[2u];\n" +
-  "            p_4 = vec2<f32>((((_e403 * _e405) + (_e408 * _e410)) + _e414), (((_e417 * _e419) + (_e422 * _e424)) + _e428));\n" +
-  "            let _e432 = v_grad_pts_1[3u];\n" +
-  "            r0_1 = _e432;\n" +
-  "            let _e434 = v_grad_pts2_1[3u];\n" +
-  "            dr = _e434;\n" +
+  "            let _e402 = v_grad_pts_1[0u];\n" +
+  "            let _e404 = (*pt_3)[0u];\n" +
+  "            let _e407 = v_grad_pts_1[1u];\n" +
+  "            let _e409 = (*pt_3)[1u];\n" +
+  "            let _e413 = v_grad_pts_1[2u];\n" +
+  "            let _e416 = v_grad_pts2_1[0u];\n" +
+  "            let _e418 = (*pt_3)[0u];\n" +
+  "            let _e421 = v_grad_pts2_1[1u];\n" +
+  "            let _e423 = (*pt_3)[1u];\n" +
+  "            let _e427 = v_grad_pts2_1[2u];\n" +
+  "            p_4 = vec2<f32>((((_e402 * _e404) + (_e407 * _e409)) + _e413), (((_e416 * _e418) + (_e421 * _e423)) + _e427));\n" +
+  "            let _e431 = v_grad_pts_1[3u];\n" +
+  "            r0_1 = _e431;\n" +
+  "            let _e433 = v_grad_pts2_1[3u];\n" +
+  "            dr = _e433;\n" +
+  "            let _e434 = dr;\n" +
   "            let _e435 = dr;\n" +
-  "            let _e436 = dr;\n" +
-  "            A = (1f - (_e435 * _e436));\n" +
-  "            let _e440 = p_4[0u];\n" +
-  "            let _e441 = r0_1;\n" +
-  "            let _e442 = dr;\n" +
-  "            B_2 = (-2f * (_e440 + (_e441 * _e442)));\n" +
-  "            let _e447 = p_4[0u];\n" +
-  "            let _e449 = p_4[0u];\n" +
-  "            let _e452 = p_4[1u];\n" +
-  "            let _e454 = p_4[1u];\n" +
+  "            A = (1f - (_e434 * _e435));\n" +
+  "            let _e439 = p_4[0u];\n" +
+  "            let _e440 = r0_1;\n" +
+  "            let _e441 = dr;\n" +
+  "            B_2 = (-2f * (_e439 + (_e440 * _e441)));\n" +
+  "            let _e446 = p_4[0u];\n" +
+  "            let _e448 = p_4[0u];\n" +
+  "            let _e451 = p_4[1u];\n" +
+  "            let _e453 = p_4[1u];\n" +
+  "            let _e456 = r0_1;\n" +
   "            let _e457 = r0_1;\n" +
-  "            let _e458 = r0_1;\n" +
-  "            C_2 = (((_e447 * _e449) + (_e452 * _e454)) - (_e457 * _e458));\n" +
+  "            C_2 = (((_e446 * _e448) + (_e451 * _e453)) - (_e456 * _e457));\n" +
   "            eps_1 = 0.00001f;\n" +
-  "            let _e461 = dr;\n" +
-  "            let _e463 = eps_1;\n" +
-  "            if (abs(_e461) < _e463) {\n" +
+  "            let _e460 = dr;\n" +
+  "            let _e462 = eps_1;\n" +
+  "            if (abs(_e460) < _e462) {\n" +
+  "                let _e464 = B_2;\n" +
   "                let _e465 = B_2;\n" +
-  "                let _e466 = B_2;\n" +
-  "                let _e468 = C_2;\n" +
-  "                disc = ((_e465 * _e466) - (4f * _e468));\n" +
-  "                let _e471 = disc;\n" +
-  "                if (_e471 < 0f) {\n" +
+  "                let _e467 = C_2;\n" +
+  "                disc = ((_e464 * _e465) - (4f * _e467));\n" +
+  "                let _e470 = disc;\n" +
+  "                if (_e470 < 0f) {\n" +
   "                    local_18 = -1f;\n" +
   "                } else {\n" +
-  "                    let _e473 = B_2;\n" +
-  "                    let _e475 = disc;\n" +
-  "                    local_18 = ((-(_e473) + sqrt(_e475)) * 0.5f);\n" +
+  "                    let _e472 = B_2;\n" +
+  "                    let _e474 = disc;\n" +
+  "                    local_18 = ((-(_e472) + sqrt(_e474)) * 0.5f);\n" +
   "                }\n" +
-  "                let _e479 = local_18;\n" +
-  "                t_4 = _e479;\n" +
+  "                let _e478 = local_18;\n" +
+  "                t_4 = _e478;\n" +
   "            } else {\n" +
-  "                let _e480 = A;\n" +
-  "                let _e482 = eps_1;\n" +
-  "                if (abs(_e480) < _e482) {\n" +
-  "                    let _e484 = B_2;\n" +
-  "                    let _e486 = eps_1;\n" +
-  "                    if (abs(_e484) < _e486) {\n" +
+  "                let _e479 = A;\n" +
+  "                let _e481 = eps_1;\n" +
+  "                if (abs(_e479) < _e481) {\n" +
+  "                    let _e483 = B_2;\n" +
+  "                    let _e485 = eps_1;\n" +
+  "                    if (abs(_e483) < _e485) {\n" +
   "                        local_19 = -1f;\n" +
   "                    } else {\n" +
-  "                        let _e488 = C_2;\n" +
-  "                        let _e490 = B_2;\n" +
-  "                        local_19 = (-(_e488) / _e490);\n" +
+  "                        let _e487 = C_2;\n" +
+  "                        let _e489 = B_2;\n" +
+  "                        local_19 = (-(_e487) / _e489);\n" +
   "                    }\n" +
-  "                    let _e492 = local_19;\n" +
-  "                    t_4 = _e492;\n" +
+  "                    let _e491 = local_19;\n" +
+  "                    t_4 = _e491;\n" +
   "                } else {\n" +
+  "                    let _e492 = B_2;\n" +
   "                    let _e493 = B_2;\n" +
-  "                    let _e494 = B_2;\n" +
-  "                    let _e496 = A;\n" +
-  "                    let _e498 = C_2;\n" +
-  "                    disc_1 = ((_e493 * _e494) - ((4f * _e496) * _e498));\n" +
-  "                    let _e501 = disc_1;\n" +
-  "                    if (_e501 < 0f) {\n" +
+  "                    let _e495 = A;\n" +
+  "                    let _e497 = C_2;\n" +
+  "                    disc_1 = ((_e492 * _e493) - ((4f * _e495) * _e497));\n" +
+  "                    let _e500 = disc_1;\n" +
+  "                    if (_e500 < 0f) {\n" +
   "                        t_4 = -1f;\n" +
   "                    } else {\n" +
-  "                        let _e503 = disc_1;\n" +
-  "                        sq = sqrt(_e503);\n" +
-  "                        let _e505 = A;\n" +
-  "                        inv2a = (1f / (2f * _e505));\n" +
-  "                        let _e508 = B_2;\n" +
-  "                        let _e510 = sq;\n" +
-  "                        let _e512 = inv2a;\n" +
-  "                        t0_ = ((-(_e508) - _e510) * _e512);\n" +
-  "                        let _e514 = B_2;\n" +
-  "                        let _e516 = sq;\n" +
-  "                        let _e518 = inv2a;\n" +
-  "                        t1_ = ((-(_e514) + _e516) * _e518);\n" +
-  "                        let _e520 = r0_1;\n" +
-  "                        let _e521 = t0_;\n" +
-  "                        let _e522 = dr;\n" +
-  "                        let _e525 = eps_1;\n" +
-  "                        v0ok = ((_e520 + (_e521 * _e522)) >= -(_e525));\n" +
-  "                        let _e528 = r0_1;\n" +
-  "                        let _e529 = t1_;\n" +
-  "                        let _e530 = dr;\n" +
-  "                        let _e533 = eps_1;\n" +
-  "                        v1ok = ((_e528 + (_e529 * _e530)) >= -(_e533));\n" +
-  "                        let _e536 = v0ok;\n" +
-  "                        let _e537 = v1ok;\n" +
-  "                        if (_e536 && _e537) {\n" +
-  "                            let _e539 = t0_;\n" +
-  "                            let _e540 = t1_;\n" +
-  "                            t_4 = min(_e539, _e540);\n" +
+  "                        let _e502 = disc_1;\n" +
+  "                        sq = sqrt(_e502);\n" +
+  "                        let _e504 = A;\n" +
+  "                        inv2a = (1f / (2f * _e504));\n" +
+  "                        let _e507 = B_2;\n" +
+  "                        let _e509 = sq;\n" +
+  "                        let _e511 = inv2a;\n" +
+  "                        t0_ = ((-(_e507) - _e509) * _e511);\n" +
+  "                        let _e513 = B_2;\n" +
+  "                        let _e515 = sq;\n" +
+  "                        let _e517 = inv2a;\n" +
+  "                        t1_ = ((-(_e513) + _e515) * _e517);\n" +
+  "                        let _e519 = r0_1;\n" +
+  "                        let _e520 = t0_;\n" +
+  "                        let _e521 = dr;\n" +
+  "                        let _e524 = eps_1;\n" +
+  "                        v0ok = ((_e519 + (_e520 * _e521)) >= -(_e524));\n" +
+  "                        let _e527 = r0_1;\n" +
+  "                        let _e528 = t1_;\n" +
+  "                        let _e529 = dr;\n" +
+  "                        let _e532 = eps_1;\n" +
+  "                        v1ok = ((_e527 + (_e528 * _e529)) >= -(_e532));\n" +
+  "                        let _e535 = v0ok;\n" +
+  "                        let _e536 = v1ok;\n" +
+  "                        if (_e535 && _e536) {\n" +
+  "                            let _e538 = t0_;\n" +
+  "                            let _e539 = t1_;\n" +
+  "                            t_4 = min(_e538, _e539);\n" +
   "                        } else {\n" +
-  "                            let _e542 = v0ok;\n" +
-  "                            if _e542 {\n" +
-  "                                let _e543 = t0_;\n" +
-  "                                t_4 = _e543;\n" +
+  "                            let _e541 = v0ok;\n" +
+  "                            if _e541 {\n" +
+  "                                let _e542 = t0_;\n" +
+  "                                t_4 = _e542;\n" +
   "                            } else {\n" +
-  "                                let _e544 = v1ok;\n" +
-  "                                if _e544 {\n" +
-  "                                    let _e545 = t1_;\n" +
-  "                                    t_4 = _e545;\n" +
+  "                                let _e543 = v1ok;\n" +
+  "                                if _e543 {\n" +
+  "                                    let _e544 = t1_;\n" +
+  "                                    t_4 = _e544;\n" +
   "                                } else {\n" +
   "                                    t_4 = -1f;\n" +
   "                                }\n" +
@@ -8680,239 +8675,239 @@ pub let wgsl_prim2d_bindless_frag : String =
   "                }\n" +
   "            }\n" +
   "        }\n" +
-  "        let _e546 = t_4;\n" +
-  "        param_155 = _e546;\n" +
-  "        let _e547 = tile_1;\n" +
-  "        param_156 = _e547;\n" +
-  "        let _e548 = tileParam_u0028_f1_u003b_i1_u003b((&param_155), (&param_156));\n" +
-  "        t_4 = _e548;\n" +
-  "        let _e549 = t_4;\n" +
-  "        param_157 = _e549;\n" +
-  "        let _e550 = off_2;\n" +
-  "        param_158 = _e550;\n" +
-  "        let _e551 = cnt_2;\n" +
-  "        param_159 = _e551;\n" +
-  "        let _e552 = ramp_lookup_u0028_f1_u003b_i1_u003b_i1_u003b((&param_157), (&param_158), (&param_159));\n" +
-  "        return _e552;\n" +
+  "        let _e545 = t_4;\n" +
+  "        param_155 = _e545;\n" +
+  "        let _e546 = tile_1;\n" +
+  "        param_156 = _e546;\n" +
+  "        let _e547 = tileParam_u0028_f1_u003b_i1_u003b((&param_155), (&param_156));\n" +
+  "        t_4 = _e547;\n" +
+  "        let _e548 = t_4;\n" +
+  "        param_157 = _e548;\n" +
+  "        let _e549 = off_2;\n" +
+  "        param_158 = _e549;\n" +
+  "        let _e550 = cnt_2;\n" +
+  "        param_159 = _e550;\n" +
+  "        let _e551 = ramp_lookup_u0028_f1_u003b_i1_u003b_i1_u003b((&param_157), (&param_158), (&param_159));\n" +
+  "        return _e551;\n" +
   "    }\n" +
-  "    let _e553 = gtype_1;\n" +
-  "    if (_e553 == 6i) {\n" +
-  "        let _e555 = (*pt_3);\n" +
-  "        param_160 = _e555;\n" +
-  "        let _e556 = v_grad_pts_1;\n" +
-  "        param_161 = _e556;\n" +
-  "        let _e558 = v_grad_extra_1[0u];\n" +
-  "        param_162 = _e558;\n" +
-  "        let _e559 = perlin_color_u0028_vf2_u003b_vf4_u003b_f1_u003b((&param_160), (&param_161), (&param_162));\n" +
-  "        return _e559;\n" +
+  "    let _e552 = gtype_1;\n" +
+  "    if (_e552 == 6i) {\n" +
+  "        let _e554 = (*pt_3);\n" +
+  "        param_160 = _e554;\n" +
+  "        let _e555 = v_grad_pts_1;\n" +
+  "        param_161 = _e555;\n" +
+  "        let _e557 = v_grad_extra_1[0u];\n" +
+  "        param_162 = _e557;\n" +
+  "        let _e558 = perlin_color_u0028_vf2_u003b_vf4_u003b_f1_u003b((&param_160), (&param_161), (&param_162));\n" +
+  "        return _e558;\n" +
   "    }\n" +
-  "    let _e560 = gtype_1;\n" +
-  "    if (_e560 == 7i) {\n" +
-  "        let _e563 = v_grad_pts2_1[1u];\n" +
-  "        mode_3 = i32((_e563 + 0.5f));\n" +
-  "        let _e567 = v_grad_pts2_1[2u];\n" +
-  "        solid_is_dst = i32((_e567 + 0.5f));\n" +
-  "        let _e571 = v_grad_pts2_1[3u];\n" +
-  "        nested = i32((_e571 + 0.5f));\n" +
-  "        let _e574 = off_2;\n" +
-  "        let _e578 = unnamed.stops[_e574].color;\n" +
-  "        solid_c = _e578;\n" +
-  "        let _e579 = nested;\n" +
-  "        if (_e579 == 1i) {\n" +
-  "            let _e582 = v_grad_pts3_1[0u];\n" +
-  "            imode = i32((_e582 + 0.5f));\n" +
-  "            let _e586 = v_grad_pts3_1[1u];\n" +
-  "            i_solid_dst = i32((_e586 + 0.5f));\n" +
-  "            let _e589 = off_2;\n" +
-  "            let _e594 = unnamed.stops[(_e589 + 1i)].color;\n" +
-  "            i_solid = _e594;\n" +
-  "            let _e596 = v_grad_pts2_1[0u];\n" +
-  "            let _e599 = off_2;\n" +
-  "            let _e601 = cnt_2;\n" +
-  "            param_163 = i32((_e596 + 0.5f));\n" +
-  "            let _e603 = (*pt_3);\n" +
-  "            param_164 = _e603;\n" +
-  "            let _e604 = v_grad_pts_1;\n" +
-  "            param_165 = _e604;\n" +
-  "            let _e606 = v_grad_extra_1[0u];\n" +
-  "            param_166 = _e606;\n" +
-  "            let _e607 = tile_1;\n" +
-  "            param_167 = _e607;\n" +
-  "            param_168 = (_e599 + 2i);\n" +
-  "            param_169 = (_e601 - 2i);\n" +
-  "            let _e608 = child_eval_u0028_i1_u003b_vf2_u003b_vf4_u003b_f1_u003b_i1_u003b_i1_u003b_i1_u003b((&param_163), (&param_164), (&param_165), (&param_166), (&param_167), (&param_168), (&param_169));\n" +
-  "            leaf_c = _e608;\n" +
-  "            let _e609 = i_solid_dst;\n" +
-  "            if (_e609 == 1i) {\n" +
-  "                let _e611 = leaf_c;\n" +
-  "                param_170 = _e611;\n" +
-  "                let _e612 = to_premul_u0028_vf4_u003b((&param_170));\n" +
-  "                let _e613 = i_solid;\n" +
-  "                param_171 = _e613;\n" +
-  "                let _e614 = to_premul_u0028_vf4_u003b((&param_171));\n" +
-  "                let _e615 = imode;\n" +
-  "                param_172 = _e615;\n" +
-  "                param_173 = _e612;\n" +
-  "                param_174 = _e614;\n" +
-  "                let _e616 = blend_premul_sh_u0028_i1_u003b_vf4_u003b_vf4_u003b((&param_172), (&param_173), (&param_174));\n" +
-  "                local_20 = _e616;\n" +
+  "    let _e559 = gtype_1;\n" +
+  "    if (_e559 == 7i) {\n" +
+  "        let _e562 = v_grad_pts2_1[1u];\n" +
+  "        mode_3 = i32((_e562 + 0.5f));\n" +
+  "        let _e566 = v_grad_pts2_1[2u];\n" +
+  "        solid_is_dst = i32((_e566 + 0.5f));\n" +
+  "        let _e570 = v_grad_pts2_1[3u];\n" +
+  "        nested = i32((_e570 + 0.5f));\n" +
+  "        let _e573 = off_2;\n" +
+  "        let _e577 = unnamed.stops[_e573].color;\n" +
+  "        solid_c = _e577;\n" +
+  "        let _e578 = nested;\n" +
+  "        if (_e578 == 1i) {\n" +
+  "            let _e581 = v_grad_pts3_1[0u];\n" +
+  "            imode = i32((_e581 + 0.5f));\n" +
+  "            let _e585 = v_grad_pts3_1[1u];\n" +
+  "            i_solid_dst = i32((_e585 + 0.5f));\n" +
+  "            let _e588 = off_2;\n" +
+  "            let _e593 = unnamed.stops[(_e588 + 1i)].color;\n" +
+  "            i_solid = _e593;\n" +
+  "            let _e595 = v_grad_pts2_1[0u];\n" +
+  "            let _e598 = off_2;\n" +
+  "            let _e600 = cnt_2;\n" +
+  "            param_163 = i32((_e595 + 0.5f));\n" +
+  "            let _e602 = (*pt_3);\n" +
+  "            param_164 = _e602;\n" +
+  "            let _e603 = v_grad_pts_1;\n" +
+  "            param_165 = _e603;\n" +
+  "            let _e605 = v_grad_extra_1[0u];\n" +
+  "            param_166 = _e605;\n" +
+  "            let _e606 = tile_1;\n" +
+  "            param_167 = _e606;\n" +
+  "            param_168 = (_e598 + 2i);\n" +
+  "            param_169 = (_e600 - 2i);\n" +
+  "            let _e607 = child_eval_u0028_i1_u003b_vf2_u003b_vf4_u003b_f1_u003b_i1_u003b_i1_u003b_i1_u003b((&param_163), (&param_164), (&param_165), (&param_166), (&param_167), (&param_168), (&param_169));\n" +
+  "            leaf_c = _e607;\n" +
+  "            let _e608 = i_solid_dst;\n" +
+  "            if (_e608 == 1i) {\n" +
+  "                let _e610 = leaf_c;\n" +
+  "                param_170 = _e610;\n" +
+  "                let _e611 = to_premul_u0028_vf4_u003b((&param_170));\n" +
+  "                let _e612 = i_solid;\n" +
+  "                param_171 = _e612;\n" +
+  "                let _e613 = to_premul_u0028_vf4_u003b((&param_171));\n" +
+  "                let _e614 = imode;\n" +
+  "                param_172 = _e614;\n" +
+  "                param_173 = _e611;\n" +
+  "                param_174 = _e613;\n" +
+  "                let _e615 = blend_premul_sh_u0028_i1_u003b_vf4_u003b_vf4_u003b((&param_172), (&param_173), (&param_174));\n" +
+  "                local_20 = _e615;\n" +
   "            } else {\n" +
-  "                let _e617 = i_solid;\n" +
-  "                param_175 = _e617;\n" +
-  "                let _e618 = to_premul_u0028_vf4_u003b((&param_175));\n" +
-  "                let _e619 = leaf_c;\n" +
-  "                param_176 = _e619;\n" +
-  "                let _e620 = to_premul_u0028_vf4_u003b((&param_176));\n" +
-  "                let _e621 = imode;\n" +
-  "                param_177 = _e621;\n" +
-  "                param_178 = _e618;\n" +
-  "                param_179 = _e620;\n" +
-  "                let _e622 = blend_premul_sh_u0028_i1_u003b_vf4_u003b_vf4_u003b((&param_177), (&param_178), (&param_179));\n" +
-  "                local_20 = _e622;\n" +
+  "                let _e616 = i_solid;\n" +
+  "                param_175 = _e616;\n" +
+  "                let _e617 = to_premul_u0028_vf4_u003b((&param_175));\n" +
+  "                let _e618 = leaf_c;\n" +
+  "                param_176 = _e618;\n" +
+  "                let _e619 = to_premul_u0028_vf4_u003b((&param_176));\n" +
+  "                let _e620 = imode;\n" +
+  "                param_177 = _e620;\n" +
+  "                param_178 = _e617;\n" +
+  "                param_179 = _e619;\n" +
+  "                let _e621 = blend_premul_sh_u0028_i1_u003b_vf4_u003b_vf4_u003b((&param_177), (&param_178), (&param_179));\n" +
+  "                local_20 = _e621;\n" +
   "            }\n" +
-  "            let _e623 = local_20;\n" +
-  "            ir = _e623;\n" +
-  "            let _e625 = ir[3u];\n" +
-  "            if (_e625 > 0.00001f) {\n" +
-  "                let _e628 = ir[3u];\n" +
-  "                local_21 = (1f / _e628);\n" +
+  "            let _e622 = local_20;\n" +
+  "            ir = _e622;\n" +
+  "            let _e624 = ir[3u];\n" +
+  "            if (_e624 > 0.00001f) {\n" +
+  "                let _e627 = ir[3u];\n" +
+  "                local_21 = (1f / _e627);\n" +
   "            } else {\n" +
   "                local_21 = 0f;\n" +
   "            }\n" +
-  "            let _e630 = local_21;\n" +
-  "            iia = _e630;\n" +
-  "            let _e631 = ir;\n" +
-  "            let _e633 = iia;\n" +
-  "            let _e634 = (_e631.xyz * _e633);\n" +
-  "            let _e636 = ir[3u];\n" +
-  "            child_c = vec4<f32>(_e634.x, _e634.y, _e634.z, _e636);\n" +
+  "            let _e629 = local_21;\n" +
+  "            iia = _e629;\n" +
+  "            let _e630 = ir;\n" +
+  "            let _e632 = iia;\n" +
+  "            let _e633 = (_e630.xyz * _e632);\n" +
+  "            let _e635 = ir[3u];\n" +
+  "            child_c = vec4<f32>(_e633.x, _e633.y, _e633.z, _e635);\n" +
   "        } else {\n" +
-  "            let _e642 = v_grad_pts2_1[0u];\n" +
-  "            let _e645 = off_2;\n" +
-  "            let _e647 = cnt_2;\n" +
-  "            param_180 = i32((_e642 + 0.5f));\n" +
-  "            let _e649 = (*pt_3);\n" +
-  "            param_181 = _e649;\n" +
-  "            let _e650 = v_grad_pts_1;\n" +
-  "            param_182 = _e650;\n" +
-  "            let _e652 = v_grad_extra_1[0u];\n" +
-  "            param_183 = _e652;\n" +
-  "            let _e653 = tile_1;\n" +
-  "            param_184 = _e653;\n" +
-  "            param_185 = (_e645 + 1i);\n" +
-  "            param_186 = (_e647 - 1i);\n" +
-  "            let _e654 = child_eval_u0028_i1_u003b_vf2_u003b_vf4_u003b_f1_u003b_i1_u003b_i1_u003b_i1_u003b((&param_180), (&param_181), (&param_182), (&param_183), (&param_184), (&param_185), (&param_186));\n" +
-  "            child_c = _e654;\n" +
+  "            let _e641 = v_grad_pts2_1[0u];\n" +
+  "            let _e644 = off_2;\n" +
+  "            let _e646 = cnt_2;\n" +
+  "            param_180 = i32((_e641 + 0.5f));\n" +
+  "            let _e648 = (*pt_3);\n" +
+  "            param_181 = _e648;\n" +
+  "            let _e649 = v_grad_pts_1;\n" +
+  "            param_182 = _e649;\n" +
+  "            let _e651 = v_grad_extra_1[0u];\n" +
+  "            param_183 = _e651;\n" +
+  "            let _e652 = tile_1;\n" +
+  "            param_184 = _e652;\n" +
+  "            param_185 = (_e644 + 1i);\n" +
+  "            param_186 = (_e646 - 1i);\n" +
+  "            let _e653 = child_eval_u0028_i1_u003b_vf2_u003b_vf4_u003b_f1_u003b_i1_u003b_i1_u003b_i1_u003b((&param_180), (&param_181), (&param_182), (&param_183), (&param_184), (&param_185), (&param_186));\n" +
+  "            child_c = _e653;\n" +
   "        }\n" +
-  "        let _e655 = solid_is_dst;\n" +
-  "        if (_e655 == 1i) {\n" +
-  "            let _e657 = child_c;\n" +
-  "            param_187 = _e657;\n" +
-  "            let _e658 = to_premul_u0028_vf4_u003b((&param_187));\n" +
-  "            let _e659 = solid_c;\n" +
-  "            param_188 = _e659;\n" +
-  "            let _e660 = to_premul_u0028_vf4_u003b((&param_188));\n" +
-  "            let _e661 = mode_3;\n" +
-  "            param_189 = _e661;\n" +
-  "            param_190 = _e658;\n" +
-  "            param_191 = _e660;\n" +
-  "            let _e662 = blend_premul_sh_u0028_i1_u003b_vf4_u003b_vf4_u003b((&param_189), (&param_190), (&param_191));\n" +
-  "            res = _e662;\n" +
+  "        let _e654 = solid_is_dst;\n" +
+  "        if (_e654 == 1i) {\n" +
+  "            let _e656 = child_c;\n" +
+  "            param_187 = _e656;\n" +
+  "            let _e657 = to_premul_u0028_vf4_u003b((&param_187));\n" +
+  "            let _e658 = solid_c;\n" +
+  "            param_188 = _e658;\n" +
+  "            let _e659 = to_premul_u0028_vf4_u003b((&param_188));\n" +
+  "            let _e660 = mode_3;\n" +
+  "            param_189 = _e660;\n" +
+  "            param_190 = _e657;\n" +
+  "            param_191 = _e659;\n" +
+  "            let _e661 = blend_premul_sh_u0028_i1_u003b_vf4_u003b_vf4_u003b((&param_189), (&param_190), (&param_191));\n" +
+  "            res = _e661;\n" +
   "        } else {\n" +
-  "            let _e663 = solid_c;\n" +
-  "            param_192 = _e663;\n" +
-  "            let _e664 = to_premul_u0028_vf4_u003b((&param_192));\n" +
-  "            let _e665 = child_c;\n" +
-  "            param_193 = _e665;\n" +
-  "            let _e666 = to_premul_u0028_vf4_u003b((&param_193));\n" +
-  "            let _e667 = mode_3;\n" +
-  "            param_194 = _e667;\n" +
-  "            param_195 = _e664;\n" +
-  "            param_196 = _e666;\n" +
-  "            let _e668 = blend_premul_sh_u0028_i1_u003b_vf4_u003b_vf4_u003b((&param_194), (&param_195), (&param_196));\n" +
-  "            res = _e668;\n" +
+  "            let _e662 = solid_c;\n" +
+  "            param_192 = _e662;\n" +
+  "            let _e663 = to_premul_u0028_vf4_u003b((&param_192));\n" +
+  "            let _e664 = child_c;\n" +
+  "            param_193 = _e664;\n" +
+  "            let _e665 = to_premul_u0028_vf4_u003b((&param_193));\n" +
+  "            let _e666 = mode_3;\n" +
+  "            param_194 = _e666;\n" +
+  "            param_195 = _e663;\n" +
+  "            param_196 = _e665;\n" +
+  "            let _e667 = blend_premul_sh_u0028_i1_u003b_vf4_u003b_vf4_u003b((&param_194), (&param_195), (&param_196));\n" +
+  "            res = _e667;\n" +
   "        }\n" +
-  "        let _e670 = res[3u];\n" +
-  "        if (_e670 > 0.00001f) {\n" +
-  "            let _e673 = res[3u];\n" +
-  "            local_22 = (1f / _e673);\n" +
+  "        let _e669 = res[3u];\n" +
+  "        if (_e669 > 0.00001f) {\n" +
+  "            let _e672 = res[3u];\n" +
+  "            local_22 = (1f / _e672);\n" +
   "        } else {\n" +
   "            local_22 = 0f;\n" +
   "        }\n" +
-  "        let _e675 = local_22;\n" +
-  "        ia = _e675;\n" +
-  "        let _e676 = res;\n" +
-  "        let _e678 = ia;\n" +
-  "        let _e679 = (_e676.xyz * _e678);\n" +
-  "        let _e681 = res[3u];\n" +
-  "        return vec4<f32>(_e679.x, _e679.y, _e679.z, _e681);\n" +
+  "        let _e674 = local_22;\n" +
+  "        ia = _e674;\n" +
+  "        let _e675 = res;\n" +
+  "        let _e677 = ia;\n" +
+  "        let _e678 = (_e675.xyz * _e677);\n" +
+  "        let _e680 = res[3u];\n" +
+  "        return vec4<f32>(_e678.x, _e678.y, _e678.z, _e680);\n" +
   "    }\n" +
-  "    let _e686 = gtype_1;\n" +
-  "    if (_e686 == 8i) {\n" +
-  "        let _e689 = v_grad_pts_1[0u];\n" +
-  "        let _e691 = (*pt_3)[0u];\n" +
-  "        let _e694 = v_grad_pts_1[1u];\n" +
-  "        let _e696 = (*pt_3)[1u];\n" +
-  "        let _e700 = v_grad_pts_1[2u];\n" +
-  "        let _e703 = v_grad_pts_1[3u];\n" +
-  "        let _e705 = (*pt_3)[0u];\n" +
-  "        let _e708 = v_grad_pts2_1[0u];\n" +
-  "        let _e710 = (*pt_3)[1u];\n" +
-  "        let _e714 = v_grad_pts2_1[1u];\n" +
-  "        p2_ = vec2<f32>((((_e689 * _e691) + (_e694 * _e696)) + _e700), (((_e703 * _e705) + (_e708 * _e710)) + _e714));\n" +
-  "        let _e718 = v_grad_pts2_1[2u];\n" +
-  "        param_197 = i32((_e718 + 0.5f));\n" +
-  "        let _e721 = p2_;\n" +
-  "        param_198 = _e721;\n" +
-  "        let _e722 = v_grad_pts3_1;\n" +
-  "        param_199 = _e722;\n" +
-  "        let _e724 = v_grad_extra_1[0u];\n" +
-  "        param_200 = _e724;\n" +
-  "        let _e725 = tile_1;\n" +
-  "        param_201 = _e725;\n" +
-  "        let _e726 = off_2;\n" +
-  "        param_202 = _e726;\n" +
-  "        let _e727 = cnt_2;\n" +
-  "        param_203 = _e727;\n" +
-  "        let _e728 = child_eval_u0028_i1_u003b_vf2_u003b_vf4_u003b_f1_u003b_i1_u003b_i1_u003b_i1_u003b((&param_197), (&param_198), (&param_199), (&param_200), (&param_201), (&param_202), (&param_203));\n" +
-  "        return _e728;\n" +
+  "    let _e685 = gtype_1;\n" +
+  "    if (_e685 == 8i) {\n" +
+  "        let _e688 = v_grad_pts_1[0u];\n" +
+  "        let _e690 = (*pt_3)[0u];\n" +
+  "        let _e693 = v_grad_pts_1[1u];\n" +
+  "        let _e695 = (*pt_3)[1u];\n" +
+  "        let _e699 = v_grad_pts_1[2u];\n" +
+  "        let _e702 = v_grad_pts_1[3u];\n" +
+  "        let _e704 = (*pt_3)[0u];\n" +
+  "        let _e707 = v_grad_pts2_1[0u];\n" +
+  "        let _e709 = (*pt_3)[1u];\n" +
+  "        let _e713 = v_grad_pts2_1[1u];\n" +
+  "        p2_ = vec2<f32>((((_e688 * _e690) + (_e693 * _e695)) + _e699), (((_e702 * _e704) + (_e707 * _e709)) + _e713));\n" +
+  "        let _e717 = v_grad_pts2_1[2u];\n" +
+  "        param_197 = i32((_e717 + 0.5f));\n" +
+  "        let _e720 = p2_;\n" +
+  "        param_198 = _e720;\n" +
+  "        let _e721 = v_grad_pts3_1;\n" +
+  "        param_199 = _e721;\n" +
+  "        let _e723 = v_grad_extra_1[0u];\n" +
+  "        param_200 = _e723;\n" +
+  "        let _e724 = tile_1;\n" +
+  "        param_201 = _e724;\n" +
+  "        let _e725 = off_2;\n" +
+  "        param_202 = _e725;\n" +
+  "        let _e726 = cnt_2;\n" +
+  "        param_203 = _e726;\n" +
+  "        let _e727 = child_eval_u0028_i1_u003b_vf2_u003b_vf4_u003b_f1_u003b_i1_u003b_i1_u003b_i1_u003b((&param_197), (&param_198), (&param_199), (&param_200), (&param_201), (&param_202), (&param_203));\n" +
+  "        return _e727;\n" +
   "    }\n" +
-  "    let _e729 = gtype_1;\n" +
-  "    param_204 = _e729;\n" +
-  "    let _e730 = (*pt_3);\n" +
-  "    param_205 = _e730;\n" +
-  "    let _e731 = v_grad_pts_1;\n" +
-  "    param_206 = _e731;\n" +
-  "    let _e733 = v_grad_extra_1[0u];\n" +
-  "    param_207 = _e733;\n" +
-  "    let _e734 = tile_1;\n" +
-  "    param_208 = _e734;\n" +
-  "    let _e735 = off_2;\n" +
-  "    param_209 = _e735;\n" +
-  "    let _e736 = cnt_2;\n" +
-  "    param_210 = _e736;\n" +
-  "    let _e737 = child_eval_u0028_i1_u003b_vf2_u003b_vf4_u003b_f1_u003b_i1_u003b_i1_u003b_i1_u003b((&param_204), (&param_205), (&param_206), (&param_207), (&param_208), (&param_209), (&param_210));\n" +
-  "    return _e737;\n" +
+  "    let _e728 = gtype_1;\n" +
+  "    param_204 = _e728;\n" +
+  "    let _e729 = (*pt_3);\n" +
+  "    param_205 = _e729;\n" +
+  "    let _e730 = v_grad_pts_1;\n" +
+  "    param_206 = _e730;\n" +
+  "    let _e732 = v_grad_extra_1[0u];\n" +
+  "    param_207 = _e732;\n" +
+  "    let _e733 = tile_1;\n" +
+  "    param_208 = _e733;\n" +
+  "    let _e734 = off_2;\n" +
+  "    param_209 = _e734;\n" +
+  "    let _e735 = cnt_2;\n" +
+  "    param_210 = _e735;\n" +
+  "    let _e736 = child_eval_u0028_i1_u003b_vf2_u003b_vf4_u003b_f1_u003b_i1_u003b_i1_u003b_i1_u003b((&param_204), (&param_205), (&param_206), (&param_207), (&param_208), (&param_209), (&param_210));\n" +
+  "    return _e736;\n" +
   "}\n" +
   "fn sdSegment_u0028_vf2_u003b_vf2_u003b_vf2_u003b(p_5: ptr<function, vec2<f32>>, a_4: ptr<function, vec2<f32>>, b_4: ptr<function, vec2<f32>>) -> f32 {\n" +
   "    var pa: vec2<f32>;\n" +
   "    var ba: vec2<f32>;\n" +
   "    var h_2: f32;\n" +
-  "    let _e165 = (*p_5);\n" +
-  "    let _e166 = (*a_4);\n" +
-  "    pa = (_e165 - _e166);\n" +
-  "    let _e168 = (*b_4);\n" +
-  "    let _e169 = (*a_4);\n" +
-  "    ba = (_e168 - _e169);\n" +
-  "    let _e171 = pa;\n" +
-  "    let _e172 = ba;\n" +
+  "    let _e164 = (*p_5);\n" +
+  "    let _e165 = (*a_4);\n" +
+  "    pa = (_e164 - _e165);\n" +
+  "    let _e167 = (*b_4);\n" +
+  "    let _e168 = (*a_4);\n" +
+  "    ba = (_e167 - _e168);\n" +
+  "    let _e170 = pa;\n" +
+  "    let _e171 = ba;\n" +
+  "    let _e173 = ba;\n" +
   "    let _e174 = ba;\n" +
-  "    let _e175 = ba;\n" +
-  "    h_2 = clamp((dot(_e171, _e172) / max(dot(_e174, _e175), 0.000001f)), 0f, 1f);\n" +
-  "    let _e180 = pa;\n" +
-  "    let _e181 = ba;\n" +
-  "    let _e182 = h_2;\n" +
-  "    return length((_e180 - (_e181 * _e182)));\n" +
+  "    h_2 = clamp((dot(_e170, _e171) / max(dot(_e173, _e174), 0.000001f)), 0f, 1f);\n" +
+  "    let _e179 = pa;\n" +
+  "    let _e180 = ba;\n" +
+  "    let _e181 = h_2;\n" +
+  "    return length((_e179 - (_e180 * _e181)));\n" +
   "}\n" +
   "fn sdRoundedBox_u0028_vf2_u003b_vf2_u003b_vf4_u003b(p_6: ptr<function, vec2<f32>>, b_5: ptr<function, vec2<f32>>, r_3: ptr<function, vec4<f32>>) -> f32 {\n" +
   "    var rr_1: vec2<f32>;\n" +
@@ -8920,41 +8915,41 @@ pub let wgsl_prim2d_bindless_frag : String =
   "    var rad: f32;\n" +
   "    var local_24: f32;\n" +
   "    var q_4: vec2<f32>;\n" +
-  "    let _e168 = (*p_6)[0u];\n" +
-  "    if (_e168 > 0f) {\n" +
-  "        let _e171 = (*r_3)[1u];\n" +
-  "        let _e173 = (*r_3)[2u];\n" +
-  "        local_23 = vec2<f32>(_e171, _e173);\n" +
+  "    let _e167 = (*p_6)[0u];\n" +
+  "    if (_e167 > 0f) {\n" +
+  "        let _e170 = (*r_3)[1u];\n" +
+  "        let _e172 = (*r_3)[2u];\n" +
+  "        local_23 = vec2<f32>(_e170, _e172);\n" +
   "    } else {\n" +
-  "        let _e176 = (*r_3)[0u];\n" +
-  "        let _e178 = (*r_3)[3u];\n" +
-  "        local_23 = vec2<f32>(_e176, _e178);\n" +
+  "        let _e175 = (*r_3)[0u];\n" +
+  "        let _e177 = (*r_3)[3u];\n" +
+  "        local_23 = vec2<f32>(_e175, _e177);\n" +
   "    }\n" +
-  "    let _e180 = local_23;\n" +
-  "    rr_1 = _e180;\n" +
-  "    let _e182 = (*p_6)[1u];\n" +
-  "    if (_e182 > 0f) {\n" +
-  "        let _e185 = rr_1[1u];\n" +
-  "        local_24 = _e185;\n" +
+  "    let _e179 = local_23;\n" +
+  "    rr_1 = _e179;\n" +
+  "    let _e181 = (*p_6)[1u];\n" +
+  "    if (_e181 > 0f) {\n" +
+  "        let _e184 = rr_1[1u];\n" +
+  "        local_24 = _e184;\n" +
   "    } else {\n" +
-  "        let _e187 = rr_1[0u];\n" +
-  "        local_24 = _e187;\n" +
+  "        let _e186 = rr_1[0u];\n" +
+  "        local_24 = _e186;\n" +
   "    }\n" +
-  "    let _e188 = local_24;\n" +
-  "    rad = _e188;\n" +
-  "    let _e189 = rad;\n" +
-  "    let _e191 = (*b_5)[0u];\n" +
-  "    let _e193 = (*b_5)[1u];\n" +
-  "    rad = min(_e189, min(_e191, _e193));\n" +
-  "    let _e196 = (*p_6);\n" +
-  "    let _e198 = (*b_5);\n" +
-  "    let _e200 = rad;\n" +
-  "    q_4 = ((abs(_e196) - _e198) + vec2(_e200));\n" +
-  "    let _e204 = q_4[0u];\n" +
-  "    let _e206 = q_4[1u];\n" +
-  "    let _e209 = q_4;\n" +
-  "    let _e214 = rad;\n" +
-  "    return ((min(max(_e204, _e206), 0f) + length(max(_e209, vec2(0f)))) - _e214);\n" +
+  "    let _e187 = local_24;\n" +
+  "    rad = _e187;\n" +
+  "    let _e188 = rad;\n" +
+  "    let _e190 = (*b_5)[0u];\n" +
+  "    let _e192 = (*b_5)[1u];\n" +
+  "    rad = min(_e188, min(_e190, _e192));\n" +
+  "    let _e195 = (*p_6);\n" +
+  "    let _e197 = (*b_5);\n" +
+  "    let _e199 = rad;\n" +
+  "    q_4 = ((abs(_e195) - _e197) + vec2(_e199));\n" +
+  "    let _e203 = q_4[0u];\n" +
+  "    let _e205 = q_4[1u];\n" +
+  "    let _e208 = q_4;\n" +
+  "    let _e213 = rad;\n" +
+  "    return ((min(max(_e203, _e205), 0f) + length(max(_e208, vec2(0f)))) - _e213);\n" +
   "}\n" +
   "fn rectClipCov_u0028_vf2_u003b_vf4_u003b(p_7: ptr<function, vec2<f32>>, c_10: ptr<function, vec4<f32>>) -> f32 {\n" +
   "    var lo: vec2<f32>;\n" +
@@ -8962,37 +8957,39 @@ pub let wgsl_prim2d_bindless_frag : String =
   "    var a_5: vec2<f32>;\n" +
   "    var b_6: vec2<f32>;\n" +
   "    var phi_446_: bool;\n" +
-  "    let _e166 = (*c_10)[2u];\n" +
-  "    let _e167 = (_e166 <= 0f);\n" +
-  "    phi_446_ = _e167;\n" +
-  "    if !(_e167) {\n" +
-  "        let _e170 = (*c_10)[3u];\n" +
-  "        phi_446_ = (_e170 <= 0f);\n" +
+  "    let _e165 = (*c_10)[2u];\n" +
+  "    let _e166 = (_e165 <= 0f);\n" +
+  "    phi_446_ = _e166;\n" +
+  "    if !(_e166) {\n" +
+  "        let _e169 = (*c_10)[3u];\n" +
+  "        phi_446_ = (_e169 <= 0f);\n" +
   "    }\n" +
-  "    let _e173 = phi_446_;\n" +
-  "    if _e173 {\n" +
+  "    let _e172 = phi_446_;\n" +
+  "    if _e172 {\n" +
   "        return 1f;\n" +
   "    }\n" +
-  "    let _e174 = (*c_10);\n" +
-  "    lo = _e174.xy;\n" +
-  "    let _e176 = (*c_10);\n" +
-  "    let _e178 = (*c_10);\n" +
-  "    hi = (_e176.xy + _e178.zw);\n" +
-  "    let _e181 = lo;\n" +
-  "    let _e184 = lo;\n" +
-  "    let _e187 = (*p_7);\n" +
-  "    a_5 = smoothstep((_e181 - vec2(0.5f)), (_e184 + vec2(0.5f)), _e187);\n" +
-  "    let _e189 = hi;\n" +
-  "    let _e192 = hi;\n" +
-  "    let _e195 = (*p_7);\n" +
-  "    b_6 = (vec2<f32>(1f, 1f) - smoothstep((_e189 - vec2(0.5f)), (_e192 + vec2(0.5f)), _e195));\n" +
-  "    let _e199 = a_5[0u];\n" +
-  "    let _e201 = a_5[1u];\n" +
-  "    let _e204 = b_6[0u];\n" +
-  "    let _e207 = b_6[1u];\n" +
-  "    return (((_e199 * _e201) * _e204) * _e207);\n" +
+  "    let _e173 = (*c_10);\n" +
+  "    lo = _e173.xy;\n" +
+  "    let _e175 = (*c_10);\n" +
+  "    let _e177 = (*c_10);\n" +
+  "    hi = (_e175.xy + _e177.zw);\n" +
+  "    let _e180 = lo;\n" +
+  "    let _e183 = lo;\n" +
+  "    let _e186 = (*p_7);\n" +
+  "    a_5 = smoothstep((_e180 - vec2(0.5f)), (_e183 + vec2(0.5f)), _e186);\n" +
+  "    let _e188 = hi;\n" +
+  "    let _e191 = hi;\n" +
+  "    let _e194 = (*p_7);\n" +
+  "    b_6 = (vec2<f32>(1f, 1f) - smoothstep((_e188 - vec2(0.5f)), (_e191 + vec2(0.5f)), _e194));\n" +
+  "    let _e198 = a_5[0u];\n" +
+  "    let _e200 = a_5[1u];\n" +
+  "    let _e203 = b_6[0u];\n" +
+  "    let _e206 = b_6[1u];\n" +
+  "    return (((_e198 * _e200) * _e203) * _e206);\n" +
   "}\n" +
   "fn shade_u0028_() -> vec4<f32> {\n" +
+  "    var v_screen_pos: vec2<f32>;\n" +
+  "    var v_shape_pos: vec2<f32>;\n" +
   "    var uv_hoist: vec2<f32>;\n" +
   "    var s_glyph: f32;\n" +
   "    var s_msdf: vec3<f32>;\n" +
@@ -9053,328 +9050,332 @@ pub let wgsl_prim2d_bindless_frag : String =
   "    var a_14: f32;\n" +
   "    var inner_cov_1: f32;\n" +
   "    var a_15: f32;\n" +
-  "    var phi_3848_: bool;\n" +
-  "    var phi_4232_: bool;\n" +
-  "    let _e219 = v_uv_1;\n" +
-  "    let _e220 = v_uv_rect_1;\n" +
-  "    let _e222 = v_uv_rect_1;\n" +
-  "    uv_hoist = clamp(_e219, _e220.xy, _e222.zw);\n" +
-  "    let _e225 = uv_hoist;\n" +
-  "    let _e226 = textureSampleLevel(u_glyph_atlas, u_glyph_atlas_sampler, _e225, 0.0);\n" +
-  "    s_glyph = _e226.x;\n" +
-  "    let _e228 = uv_hoist;\n" +
-  "    let _e229 = textureSampleLevel(u_msdf_atlas, u_msdf_atlas_sampler, _e228, 0.0);\n" +
-  "    s_msdf = _e229.xyz;\n" +
-  "    let _e232 = s_msdf[0u];\n" +
-  "    let _e234 = s_msdf[1u];\n" +
+  "    var phi_3854_: bool;\n" +
+  "    var phi_4237_: bool;\n" +
+  "    let _e220 = v_screen_shape_1;\n" +
+  "    v_screen_pos = _e220.xy;\n" +
+  "    let _e222 = v_screen_shape_1;\n" +
+  "    v_shape_pos = _e222.zw;\n" +
+  "    let _e224 = v_uv_1;\n" +
+  "    let _e225 = v_uv_rect_1;\n" +
+  "    let _e227 = v_uv_rect_1;\n" +
+  "    uv_hoist = clamp(_e224, _e225.xy, _e227.zw);\n" +
+  "    let _e230 = uv_hoist;\n" +
+  "    let _e231 = textureSampleLevel(u_glyph_atlas, u_glyph_atlas_sampler, _e230, 0.0);\n" +
+  "    s_glyph = _e231.x;\n" +
+  "    let _e233 = uv_hoist;\n" +
+  "    let _e234 = textureSampleLevel(u_msdf_atlas, u_msdf_atlas_sampler, _e233, 0.0);\n" +
+  "    s_msdf = _e234.xyz;\n" +
   "    let _e237 = s_msdf[0u];\n" +
   "    let _e239 = s_msdf[1u];\n" +
-  "    let _e242 = s_msdf[2u];\n" +
-  "    d_msdf = max(min(_e232, _e234), min(max(_e237, _e239), _e242));\n" +
-  "    let _e245 = s_glyph;\n" +
-  "    let _e246 = fwidth(_e245);\n" +
-  "    w_glyph = max(_e246, 0.0001f);\n" +
-  "    let _e248 = d_msdf;\n" +
-  "    let _e249 = fwidth(_e248);\n" +
-  "    w_msdf = max(_e249, 0.0001f);\n" +
-  "    let _e251 = v_screen_pos_1;\n" +
-  "    param_211 = _e251;\n" +
-  "    let _e252 = v_clip_1;\n" +
-  "    param_212 = _e252;\n" +
-  "    let _e253 = rectClipCov_u0028_vf2_u003b_vf4_u003b((&param_211), (&param_212));\n" +
-  "    clip_cov = _e253;\n" +
-  "    let _e256 = pc.clip_rect[2u];\n" +
-  "    let _e257 = (_e256 > 0f);\n" +
-  "    phi_3848_ = _e257;\n" +
-  "    if _e257 {\n" +
-  "        let _e260 = pc.clip_rect[3u];\n" +
-  "        phi_3848_ = (_e260 > 0f);\n" +
+  "    let _e242 = s_msdf[0u];\n" +
+  "    let _e244 = s_msdf[1u];\n" +
+  "    let _e247 = s_msdf[2u];\n" +
+  "    d_msdf = max(min(_e237, _e239), min(max(_e242, _e244), _e247));\n" +
+  "    let _e250 = s_glyph;\n" +
+  "    let _e251 = fwidth(_e250);\n" +
+  "    w_glyph = max(_e251, 0.0001f);\n" +
+  "    let _e253 = d_msdf;\n" +
+  "    let _e254 = fwidth(_e253);\n" +
+  "    w_msdf = max(_e254, 0.0001f);\n" +
+  "    let _e256 = v_screen_pos;\n" +
+  "    param_211 = _e256;\n" +
+  "    let _e257 = v_clip_1;\n" +
+  "    param_212 = _e257;\n" +
+  "    let _e258 = rectClipCov_u0028_vf2_u003b_vf4_u003b((&param_211), (&param_212));\n" +
+  "    clip_cov = _e258;\n" +
+  "    let _e261 = pc.clip_rect[2u];\n" +
+  "    let _e262 = (_e261 > 0f);\n" +
+  "    phi_3854_ = _e262;\n" +
+  "    if _e262 {\n" +
+  "        let _e265 = pc.clip_rect[3u];\n" +
+  "        phi_3854_ = (_e265 > 0f);\n" +
   "    }\n" +
-  "    let _e263 = phi_3848_;\n" +
-  "    if _e263 {\n" +
-  "        let _e265 = pc.clip_rect;\n" +
-  "        chalf = (_e265.zw * 0.5f);\n" +
-  "        let _e269 = pc.clip_rect;\n" +
-  "        let _e271 = chalf;\n" +
-  "        ccenter = (_e269.xy + _e271);\n" +
-  "        let _e273 = v_screen_pos_1;\n" +
-  "        let _e274 = ccenter;\n" +
-  "        param_213 = (_e273 - _e274);\n" +
+  "    let _e268 = phi_3854_;\n" +
+  "    if _e268 {\n" +
+  "        let _e270 = pc.clip_rect;\n" +
+  "        chalf = (_e270.zw * 0.5f);\n" +
+  "        let _e274 = pc.clip_rect;\n" +
   "        let _e276 = chalf;\n" +
-  "        param_214 = _e276;\n" +
-  "        let _e278 = pc.clip_radii;\n" +
-  "        param_215 = _e278;\n" +
-  "        let _e279 = sdRoundedBox_u0028_vf2_u003b_vf2_u003b_vf4_u003b((&param_213), (&param_214), (&param_215));\n" +
-  "        dc = _e279;\n" +
-  "        let _e280 = clip_cov;\n" +
-  "        let _e281 = dc;\n" +
-  "        clip_cov = (_e280 * clamp((0.5f - _e281), 0f, 1f));\n" +
+  "        ccenter = (_e274.xy + _e276);\n" +
+  "        let _e278 = v_screen_pos;\n" +
+  "        let _e279 = ccenter;\n" +
+  "        param_213 = (_e278 - _e279);\n" +
+  "        let _e281 = chalf;\n" +
+  "        param_214 = _e281;\n" +
+  "        let _e283 = pc.clip_radii;\n" +
+  "        param_215 = _e283;\n" +
+  "        let _e284 = sdRoundedBox_u0028_vf2_u003b_vf2_u003b_vf4_u003b((&param_213), (&param_214), (&param_215));\n" +
+  "        dc = _e284;\n" +
   "        let _e285 = clip_cov;\n" +
-  "        if (_e285 <= 0.001f) {\n" +
+  "        let _e286 = dc;\n" +
+  "        clip_cov = (_e285 * clamp((0.5f - _e286), 0f, 1f));\n" +
+  "        let _e290 = clip_cov;\n" +
+  "        if (_e290 <= 0.001f) {\n" +
   "            return vec4<f32>(0f, 0f, 0f, 0f);\n" +
   "        }\n" +
   "    }\n" +
-  "    let _e288 = v_params_1[2u];\n" +
-  "    kind_1 = i32((_e288 + 0.5f));\n" +
-  "    let _e291 = kind_1;\n" +
-  "    if (_e291 == 5i) {\n" +
-  "        let _e293 = v_shape_pos_1;\n" +
-  "        param_216 = _e293;\n" +
-  "        let _e294 = v_radii_1;\n" +
-  "        param_217 = _e294.xy;\n" +
-  "        let _e296 = v_radii_1;\n" +
-  "        param_218 = _e296.zw;\n" +
-  "        let _e298 = sdSegment_u0028_vf2_u003b_vf2_u003b_vf2_u003b((&param_216), (&param_217), (&param_218));\n" +
-  "        let _e300 = v_half_size_1[0u];\n" +
-  "        d_2 = (_e298 - _e300);\n" +
-  "        let _e302 = d_2;\n" +
-  "        let _e305 = clip_cov;\n" +
-  "        cov = (clamp((0.5f - _e302), 0f, 1f) * _e305);\n" +
-  "        let _e307 = v_shape_pos_1;\n" +
-  "        param_219 = _e307;\n" +
-  "        let _e308 = evalGradient_u0028_vf2_u003b((&param_219));\n" +
-  "        base_1 = _e308;\n" +
-  "        let _e310 = base_1[3u];\n" +
-  "        let _e311 = cov;\n" +
-  "        a_6 = (_e310 * _e311);\n" +
-  "        let _e313 = base_1;\n" +
-  "        let _e315 = a_6;\n" +
-  "        let _e316 = (_e313.xyz * _e315);\n" +
-  "        let _e317 = a_6;\n" +
-  "        return vec4<f32>(_e316.x, _e316.y, _e316.z, _e317);\n" +
+  "    let _e293 = v_params_1[2u];\n" +
+  "    kind_1 = i32((_e293 + 0.5f));\n" +
+  "    let _e296 = kind_1;\n" +
+  "    if (_e296 == 5i) {\n" +
+  "        let _e298 = v_shape_pos;\n" +
+  "        param_216 = _e298;\n" +
+  "        let _e299 = v_radii_1;\n" +
+  "        param_217 = _e299.xy;\n" +
+  "        let _e301 = v_radii_1;\n" +
+  "        param_218 = _e301.zw;\n" +
+  "        let _e303 = sdSegment_u0028_vf2_u003b_vf2_u003b_vf2_u003b((&param_216), (&param_217), (&param_218));\n" +
+  "        let _e305 = v_half_size_1[0u];\n" +
+  "        d_2 = (_e303 - _e305);\n" +
+  "        let _e307 = d_2;\n" +
+  "        let _e310 = clip_cov;\n" +
+  "        cov = (clamp((0.5f - _e307), 0f, 1f) * _e310);\n" +
+  "        let _e312 = v_shape_pos;\n" +
+  "        param_219 = _e312;\n" +
+  "        let _e313 = evalGradient_u0028_vf2_u003b((&param_219));\n" +
+  "        base_1 = _e313;\n" +
+  "        let _e315 = base_1[3u];\n" +
+  "        let _e316 = cov;\n" +
+  "        a_6 = (_e315 * _e316);\n" +
+  "        let _e318 = base_1;\n" +
+  "        let _e320 = a_6;\n" +
+  "        let _e321 = (_e318.xyz * _e320);\n" +
+  "        let _e322 = a_6;\n" +
+  "        return vec4<f32>(_e321.x, _e321.y, _e321.z, _e322);\n" +
   "    }\n" +
-  "    let _e322 = kind_1;\n" +
-  "    if (_e322 == 6i) {\n" +
-  "        let _e325 = v_grad_extra_1[0u];\n" +
-  "        cid = i32(floor((_e325 + 0.5f)));\n" +
-  "        let _e329 = cid;\n" +
-  "        if (_e329 >= 0i) {\n" +
-  "            let _e331 = cid;\n" +
-  "            let _e333 = cid;\n" +
-  "            let _e335 = v_uv_1;\n" +
-  "            let _e336 = v_uv_rect_1;\n" +
-  "            let _e338 = v_uv_rect_1;\n" +
-  "            let _e341 = textureSampleLevel(u_bindless_textures[_e331], u_bindless_textures_sampler[_e333], clamp(_e335, _e336.xy, _e338.zw), 0.0);\n" +
-  "            ga = _e341.x;\n" +
+  "    let _e327 = kind_1;\n" +
+  "    if (_e327 == 6i) {\n" +
+  "        let _e330 = v_grad_extra_1[0u];\n" +
+  "        cid = i32(floor((_e330 + 0.5f)));\n" +
+  "        let _e334 = cid;\n" +
+  "        if (_e334 >= 0i) {\n" +
+  "            let _e336 = cid;\n" +
+  "            let _e338 = cid;\n" +
+  "            let _e340 = v_uv_1;\n" +
+  "            let _e341 = v_uv_rect_1;\n" +
+  "            let _e343 = v_uv_rect_1;\n" +
+  "            let _e346 = textureSampleLevel(u_bindless_textures[_e336], u_bindless_textures_sampler[_e338], clamp(_e340, _e341.xy, _e343.zw), 0.0);\n" +
+  "            ga = _e346.x;\n" +
   "        } else {\n" +
-  "            let _e343 = s_glyph;\n" +
-  "            ga = _e343;\n" +
+  "            let _e348 = s_glyph;\n" +
+  "            ga = _e348;\n" +
   "        }\n" +
-  "        let _e345 = v_fill_1[3u];\n" +
-  "        let _e346 = ga;\n" +
-  "        let _e348 = clip_cov;\n" +
-  "        a_7 = ((_e345 * _e346) * _e348);\n" +
-  "        let _e350 = v_fill_1;\n" +
-  "        let _e352 = a_7;\n" +
-  "        let _e353 = (_e350.xyz * _e352);\n" +
-  "        let _e354 = a_7;\n" +
-  "        return vec4<f32>(_e353.x, _e353.y, _e353.z, _e354);\n" +
+  "        let _e350 = v_fill_1[3u];\n" +
+  "        let _e351 = ga;\n" +
+  "        let _e353 = clip_cov;\n" +
+  "        a_7 = ((_e350 * _e351) * _e353);\n" +
+  "        let _e355 = v_fill_1;\n" +
+  "        let _e357 = a_7;\n" +
+  "        let _e358 = (_e355.xyz * _e357);\n" +
+  "        let _e359 = a_7;\n" +
+  "        return vec4<f32>(_e358.x, _e358.y, _e358.z, _e359);\n" +
   "    }\n" +
-  "    let _e359 = kind_1;\n" +
-  "    if (_e359 == 7i) {\n" +
-  "        let _e361 = v_uv_1;\n" +
-  "        let _e362 = v_uv_rect_1;\n" +
-  "        let _e364 = v_uv_rect_1;\n" +
-  "        let _e367 = textureSampleLevel(u_color_atlas, u_color_atlas_sampler, clamp(_e361, _e362.xy, _e364.zw), 0.0);\n" +
-  "        tex_1 = _e367;\n" +
-  "        let _e369 = v_fill_1[3u];\n" +
-  "        let _e371 = tex_1[3u];\n" +
-  "        let _e373 = clip_cov;\n" +
-  "        a_8 = ((_e369 * _e371) * _e373);\n" +
-  "        let _e375 = v_fill_1;\n" +
-  "        let _e377 = tex_1;\n" +
-  "        let _e380 = a_8;\n" +
-  "        let _e381 = ((_e375.xyz * _e377.xyz) * _e380);\n" +
-  "        let _e382 = a_8;\n" +
-  "        return vec4<f32>(_e381.x, _e381.y, _e381.z, _e382);\n" +
+  "    let _e364 = kind_1;\n" +
+  "    if (_e364 == 7i) {\n" +
+  "        let _e366 = v_uv_1;\n" +
+  "        let _e367 = v_uv_rect_1;\n" +
+  "        let _e369 = v_uv_rect_1;\n" +
+  "        let _e372 = textureSampleLevel(u_color_atlas, u_color_atlas_sampler, clamp(_e366, _e367.xy, _e369.zw), 0.0);\n" +
+  "        tex_1 = _e372;\n" +
+  "        let _e374 = v_fill_1[3u];\n" +
+  "        let _e376 = tex_1[3u];\n" +
+  "        let _e378 = clip_cov;\n" +
+  "        a_8 = ((_e374 * _e376) * _e378);\n" +
+  "        let _e380 = v_fill_1;\n" +
+  "        let _e382 = tex_1;\n" +
+  "        let _e385 = a_8;\n" +
+  "        let _e386 = ((_e380.xyz * _e382.xyz) * _e385);\n" +
+  "        let _e387 = a_8;\n" +
+  "        return vec4<f32>(_e386.x, _e386.y, _e386.z, _e387);\n" +
   "    }\n" +
-  "    let _e387 = kind_1;\n" +
-  "    if (_e387 == 8i) {\n" +
-  "        let _e389 = s_glyph;\n" +
-  "        d_3 = _e389;\n" +
-  "        let _e390 = w_glyph;\n" +
-  "        w = _e390;\n" +
-  "        let _e391 = w;\n" +
-  "        let _e393 = w;\n" +
-  "        let _e395 = d_3;\n" +
-  "        let _e398 = v_fill_1[3u];\n" +
-  "        let _e400 = clip_cov;\n" +
-  "        a_9 = ((smoothstep((0.5f - _e391), (0.5f + _e393), _e395) * _e398) * _e400);\n" +
-  "        let _e402 = v_fill_1;\n" +
-  "        let _e404 = a_9;\n" +
-  "        let _e405 = (_e402.xyz * _e404);\n" +
-  "        let _e406 = a_9;\n" +
-  "        return vec4<f32>(_e405.x, _e405.y, _e405.z, _e406);\n" +
+  "    let _e392 = kind_1;\n" +
+  "    if (_e392 == 8i) {\n" +
+  "        let _e394 = s_glyph;\n" +
+  "        d_3 = _e394;\n" +
+  "        let _e395 = w_glyph;\n" +
+  "        w = _e395;\n" +
+  "        let _e396 = w;\n" +
+  "        let _e398 = w;\n" +
+  "        let _e400 = d_3;\n" +
+  "        let _e403 = v_fill_1[3u];\n" +
+  "        let _e405 = clip_cov;\n" +
+  "        a_9 = ((smoothstep((0.5f - _e396), (0.5f + _e398), _e400) * _e403) * _e405);\n" +
+  "        let _e407 = v_fill_1;\n" +
+  "        let _e409 = a_9;\n" +
+  "        let _e410 = (_e407.xyz * _e409);\n" +
+  "        let _e411 = a_9;\n" +
+  "        return vec4<f32>(_e410.x, _e410.y, _e410.z, _e411);\n" +
   "    }\n" +
-  "    let _e411 = kind_1;\n" +
-  "    if (_e411 == 9i) {\n" +
-  "        let _e413 = d_msdf;\n" +
-  "        d_4 = _e413;\n" +
-  "        let _e414 = w_msdf;\n" +
-  "        w_1 = _e414;\n" +
-  "        let _e415 = w_1;\n" +
-  "        let _e417 = w_1;\n" +
-  "        let _e419 = d_4;\n" +
-  "        let _e422 = v_fill_1[3u];\n" +
-  "        let _e424 = clip_cov;\n" +
-  "        a_10 = ((smoothstep((0.5f - _e415), (0.5f + _e417), _e419) * _e422) * _e424);\n" +
-  "        let _e426 = v_fill_1;\n" +
-  "        let _e428 = a_10;\n" +
-  "        let _e429 = (_e426.xyz * _e428);\n" +
-  "        let _e430 = a_10;\n" +
-  "        return vec4<f32>(_e429.x, _e429.y, _e429.z, _e430);\n" +
+  "    let _e416 = kind_1;\n" +
+  "    if (_e416 == 9i) {\n" +
+  "        let _e418 = d_msdf;\n" +
+  "        d_4 = _e418;\n" +
+  "        let _e419 = w_msdf;\n" +
+  "        w_1 = _e419;\n" +
+  "        let _e420 = w_1;\n" +
+  "        let _e422 = w_1;\n" +
+  "        let _e424 = d_4;\n" +
+  "        let _e427 = v_fill_1[3u];\n" +
+  "        let _e429 = clip_cov;\n" +
+  "        a_10 = ((smoothstep((0.5f - _e420), (0.5f + _e422), _e424) * _e427) * _e429);\n" +
+  "        let _e431 = v_fill_1;\n" +
+  "        let _e433 = a_10;\n" +
+  "        let _e434 = (_e431.xyz * _e433);\n" +
+  "        let _e435 = a_10;\n" +
+  "        return vec4<f32>(_e434.x, _e434.y, _e434.z, _e435);\n" +
   "    }\n" +
-  "    let _e435 = kind_1;\n" +
-  "    if (_e435 == 4i) {\n" +
-  "        let _e437 = v_local_pos_1;\n" +
-  "        let _e440 = v_half_size_1[0u];\n" +
-  "        let _e442 = v_half_size_1[1u];\n" +
-  "        local_25 = (length(_e437) - min(_e440, _e442));\n" +
+  "    let _e440 = kind_1;\n" +
+  "    if (_e440 == 4i) {\n" +
+  "        let _e442 = v_local_pos_1;\n" +
+  "        let _e445 = v_half_size_1[0u];\n" +
+  "        let _e447 = v_half_size_1[1u];\n" +
+  "        local_25 = (length(_e442) - min(_e445, _e447));\n" +
   "    } else {\n" +
-  "        let _e445 = v_local_pos_1;\n" +
-  "        param_220 = _e445;\n" +
-  "        let _e446 = v_half_size_1;\n" +
-  "        param_221 = _e446;\n" +
-  "        let _e447 = v_radii_1;\n" +
-  "        param_222 = _e447;\n" +
-  "        let _e448 = v_radii_y_1;\n" +
-  "        param_223 = _e448;\n" +
-  "        let _e449 = sdRoundBoxElliptic_u0028_vf2_u003b_vf2_u003b_vf4_u003b_vf4_u003b((&param_220), (&param_221), (&param_222), (&param_223));\n" +
-  "        local_25 = _e449;\n" +
+  "        let _e450 = v_local_pos_1;\n" +
+  "        param_220 = _e450;\n" +
+  "        let _e451 = v_half_size_1;\n" +
+  "        param_221 = _e451;\n" +
+  "        let _e452 = v_radii_1;\n" +
+  "        param_222 = _e452;\n" +
+  "        let _e453 = v_radii_y_1;\n" +
+  "        param_223 = _e453;\n" +
+  "        let _e454 = sdRoundBoxElliptic_u0028_vf2_u003b_vf2_u003b_vf4_u003b_vf4_u003b((&param_220), (&param_221), (&param_222), (&param_223));\n" +
+  "        local_25 = _e454;\n" +
   "    }\n" +
-  "    let _e450 = local_25;\n" +
-  "    d_5 = _e450;\n" +
-  "    let _e451 = kind_1;\n" +
-  "    if (_e451 == 1i) {\n" +
-  "        let _e454 = v_params_1[1u];\n" +
-  "        soft = max(_e454, 1f);\n" +
-  "        let _e456 = soft;\n" +
-  "        let _e459 = soft;\n" +
-  "        let _e460 = d_5;\n" +
-  "        let _e464 = v_fill_1[3u];\n" +
-  "        let _e466 = clip_cov;\n" +
-  "        a_11 = (((1f - smoothstep((-(_e456) * 0.35f), _e459, _e460)) * _e464) * _e466);\n" +
-  "        let _e468 = v_fill_1;\n" +
-  "        let _e470 = a_11;\n" +
-  "        let _e471 = (_e468.xyz * _e470);\n" +
-  "        let _e472 = a_11;\n" +
-  "        return vec4<f32>(_e471.x, _e471.y, _e471.z, _e472);\n" +
+  "    let _e455 = local_25;\n" +
+  "    d_5 = _e455;\n" +
+  "    let _e456 = kind_1;\n" +
+  "    if (_e456 == 1i) {\n" +
+  "        let _e459 = v_params_1[1u];\n" +
+  "        soft = max(_e459, 1f);\n" +
+  "        let _e461 = soft;\n" +
+  "        let _e464 = soft;\n" +
+  "        let _e465 = d_5;\n" +
+  "        let _e469 = v_fill_1[3u];\n" +
+  "        let _e471 = clip_cov;\n" +
+  "        a_11 = (((1f - smoothstep((-(_e461) * 0.35f), _e464, _e465)) * _e469) * _e471);\n" +
+  "        let _e473 = v_fill_1;\n" +
+  "        let _e475 = a_11;\n" +
+  "        let _e476 = (_e473.xyz * _e475);\n" +
+  "        let _e477 = a_11;\n" +
+  "        return vec4<f32>(_e476.x, _e476.y, _e476.z, _e477);\n" +
   "    }\n" +
-  "    let _e477 = d_5;\n" +
-  "    let _e480 = clip_cov;\n" +
-  "    cov_1 = (clamp((0.5f - _e477), 0f, 1f) * _e480);\n" +
-  "    let _e482 = kind_1;\n" +
-  "    if (_e482 == 3i) {\n" +
-  "        let _e484 = v_uv_1;\n" +
-  "        let _e485 = v_uv_rect_1;\n" +
-  "        let _e487 = v_uv_rect_1;\n" +
-  "        let _e490 = textureSampleLevel(u_glyph_atlas, u_glyph_atlas_sampler, clamp(_e484, _e485.xy, _e487.zw), 0.0);\n" +
-  "        ga_1 = _e490.x;\n" +
-  "        let _e493 = v_fill_1[3u];\n" +
-  "        let _e494 = ga_1;\n" +
-  "        let _e496 = cov_1;\n" +
-  "        a_12 = ((_e493 * _e494) * _e496);\n" +
-  "        let _e498 = v_fill_1;\n" +
-  "        let _e500 = a_12;\n" +
-  "        let _e501 = (_e498.xyz * _e500);\n" +
-  "        let _e502 = a_12;\n" +
-  "        return vec4<f32>(_e501.x, _e501.y, _e501.z, _e502);\n" +
+  "    let _e482 = d_5;\n" +
+  "    let _e485 = clip_cov;\n" +
+  "    cov_1 = (clamp((0.5f - _e482), 0f, 1f) * _e485);\n" +
+  "    let _e487 = kind_1;\n" +
+  "    if (_e487 == 3i) {\n" +
+  "        let _e489 = v_uv_1;\n" +
+  "        let _e490 = v_uv_rect_1;\n" +
+  "        let _e492 = v_uv_rect_1;\n" +
+  "        let _e495 = textureSampleLevel(u_glyph_atlas, u_glyph_atlas_sampler, clamp(_e489, _e490.xy, _e492.zw), 0.0);\n" +
+  "        ga_1 = _e495.x;\n" +
+  "        let _e498 = v_fill_1[3u];\n" +
+  "        let _e499 = ga_1;\n" +
+  "        let _e501 = cov_1;\n" +
+  "        a_12 = ((_e498 * _e499) * _e501);\n" +
+  "        let _e503 = v_fill_1;\n" +
+  "        let _e505 = a_12;\n" +
+  "        let _e506 = (_e503.xyz * _e505);\n" +
+  "        let _e507 = a_12;\n" +
+  "        return vec4<f32>(_e506.x, _e506.y, _e506.z, _e507);\n" +
   "    }\n" +
-  "    let _e507 = kind_1;\n" +
-  "    if (_e507 == 2i) {\n" +
-  "        let _e509 = v_uv_1;\n" +
-  "        let _e510 = v_uv_rect_1;\n" +
-  "        let _e512 = v_uv_rect_1;\n" +
-  "        param_224 = clamp(_e509, _e510.xy, _e512.zw);\n" +
-  "        let _e515 = sampleColorTex_u0028_vf2_u003b((&param_224));\n" +
-  "        tex_2 = _e515;\n" +
-  "        let _e517 = v_fill_1[3u];\n" +
-  "        let _e519 = tex_2[3u];\n" +
-  "        let _e521 = cov_1;\n" +
-  "        a_13 = ((_e517 * _e519) * _e521);\n" +
-  "        let _e523 = v_fill_1;\n" +
-  "        let _e525 = tex_2;\n" +
-  "        let _e528 = a_13;\n" +
-  "        let _e529 = ((_e523.xyz * _e525.xyz) * _e528);\n" +
-  "        let _e530 = a_13;\n" +
-  "        return vec4<f32>(_e529.x, _e529.y, _e529.z, _e530);\n" +
+  "    let _e512 = kind_1;\n" +
+  "    if (_e512 == 2i) {\n" +
+  "        let _e514 = v_uv_1;\n" +
+  "        let _e515 = v_uv_rect_1;\n" +
+  "        let _e517 = v_uv_rect_1;\n" +
+  "        param_224 = clamp(_e514, _e515.xy, _e517.zw);\n" +
+  "        let _e520 = sampleColorTex_u0028_vf2_u003b((&param_224));\n" +
+  "        tex_2 = _e520;\n" +
+  "        let _e522 = v_fill_1[3u];\n" +
+  "        let _e524 = tex_2[3u];\n" +
+  "        let _e526 = cov_1;\n" +
+  "        a_13 = ((_e522 * _e524) * _e526);\n" +
+  "        let _e528 = v_fill_1;\n" +
+  "        let _e530 = tex_2;\n" +
+  "        let _e533 = a_13;\n" +
+  "        let _e534 = ((_e528.xyz * _e530.xyz) * _e533);\n" +
+  "        let _e535 = a_13;\n" +
+  "        return vec4<f32>(_e534.x, _e534.y, _e534.z, _e535);\n" +
   "    }\n" +
-  "    let _e535 = v_shape_pos_1;\n" +
-  "    param_225 = _e535;\n" +
-  "    let _e536 = evalGradient_u0028_vf2_u003b((&param_225));\n" +
-  "    base_2 = _e536;\n" +
-  "    let _e538 = v_grad_meta_1[0u];\n" +
-  "    gtype_check = i32((_e538 + 0.5f));\n" +
-  "    let _e541 = gtype_check;\n" +
-  "    let _e542 = (_e541 != 4i);\n" +
-  "    phi_4232_ = _e542;\n" +
-  "    if _e542 {\n" +
-  "        let _e544 = v_uv_rect_1[2u];\n" +
-  "        let _e546 = v_uv_rect_1[0u];\n" +
-  "        phi_4232_ = (_e544 > _e546);\n" +
+  "    let _e540 = v_shape_pos;\n" +
+  "    param_225 = _e540;\n" +
+  "    let _e541 = evalGradient_u0028_vf2_u003b((&param_225));\n" +
+  "    base_2 = _e541;\n" +
+  "    let _e543 = v_grad_meta_1[0u];\n" +
+  "    gtype_check = i32((_e543 + 0.5f));\n" +
+  "    let _e546 = gtype_check;\n" +
+  "    let _e547 = (_e546 != 4i);\n" +
+  "    phi_4237_ = _e547;\n" +
+  "    if _e547 {\n" +
+  "        let _e549 = v_uv_rect_1[2u];\n" +
+  "        let _e551 = v_uv_rect_1[0u];\n" +
+  "        phi_4237_ = (_e549 > _e551);\n" +
   "    }\n" +
-  "    let _e549 = phi_4232_;\n" +
-  "    if _e549 {\n" +
-  "        let _e550 = v_uv_1;\n" +
-  "        let _e551 = v_uv_rect_1;\n" +
-  "        let _e553 = v_uv_rect_1;\n" +
-  "        param_226 = clamp(_e550, _e551.xy, _e553.zw);\n" +
-  "        let _e556 = sampleColorTex_u0028_vf2_u003b((&param_226));\n" +
-  "        let _e557 = base_2;\n" +
-  "        base_2 = (_e557 * _e556);\n" +
+  "    let _e554 = phi_4237_;\n" +
+  "    if _e554 {\n" +
+  "        let _e555 = v_uv_1;\n" +
+  "        let _e556 = v_uv_rect_1;\n" +
+  "        let _e558 = v_uv_rect_1;\n" +
+  "        param_226 = clamp(_e555, _e556.xy, _e558.zw);\n" +
+  "        let _e561 = sampleColorTex_u0028_vf2_u003b((&param_226));\n" +
+  "        let _e562 = base_2;\n" +
+  "        base_2 = (_e562 * _e561);\n" +
   "    }\n" +
-  "    let _e560 = v_params_1[0u];\n" +
-  "    bw = _e560;\n" +
-  "    let _e561 = bw;\n" +
-  "    if (_e561 > 0f) {\n" +
-  "        let _e564 = v_params_1[3u];\n" +
-  "        if (i32((_e564 + 0.5f)) == 1i) {\n" +
-  "            let _e568 = d_5;\n" +
-  "            outer_cov = clamp((0.5f - _e568), 0f, 1f);\n" +
-  "            let _e571 = d_5;\n" +
-  "            let _e572 = bw;\n" +
-  "            inner_cov = clamp((0.5f - (_e571 + _e572)), 0f, 1f);\n" +
-  "            let _e576 = outer_cov;\n" +
-  "            let _e577 = inner_cov;\n" +
-  "            let _e580 = clip_cov;\n" +
-  "            ring = (max((_e576 - _e577), 0f) * _e580);\n" +
-  "            let _e583 = v_border_1[3u];\n" +
-  "            let _e584 = ring;\n" +
-  "            a_14 = (_e583 * _e584);\n" +
-  "            let _e586 = v_border_1;\n" +
-  "            let _e588 = a_14;\n" +
-  "            let _e589 = (_e586.xyz * _e588);\n" +
-  "            let _e590 = a_14;\n" +
-  "            return vec4<f32>(_e589.x, _e589.y, _e589.z, _e590);\n" +
+  "    let _e565 = v_params_1[0u];\n" +
+  "    bw = _e565;\n" +
+  "    let _e566 = bw;\n" +
+  "    if (_e566 > 0f) {\n" +
+  "        let _e569 = v_params_1[3u];\n" +
+  "        if (i32((_e569 + 0.5f)) == 1i) {\n" +
+  "            let _e573 = d_5;\n" +
+  "            outer_cov = clamp((0.5f - _e573), 0f, 1f);\n" +
+  "            let _e576 = d_5;\n" +
+  "            let _e577 = bw;\n" +
+  "            inner_cov = clamp((0.5f - (_e576 + _e577)), 0f, 1f);\n" +
+  "            let _e581 = outer_cov;\n" +
+  "            let _e582 = inner_cov;\n" +
+  "            let _e585 = clip_cov;\n" +
+  "            ring = (max((_e581 - _e582), 0f) * _e585);\n" +
+  "            let _e588 = v_border_1[3u];\n" +
+  "            let _e589 = ring;\n" +
+  "            a_14 = (_e588 * _e589);\n" +
+  "            let _e591 = v_border_1;\n" +
+  "            let _e593 = a_14;\n" +
+  "            let _e594 = (_e591.xyz * _e593);\n" +
+  "            let _e595 = a_14;\n" +
+  "            return vec4<f32>(_e594.x, _e594.y, _e594.z, _e595);\n" +
   "        } else {\n" +
-  "            let _e595 = d_5;\n" +
-  "            let _e596 = bw;\n" +
-  "            inner_cov_1 = clamp((0.5f - (_e595 + _e596)), 0f, 1f);\n" +
-  "            let _e600 = v_border_1;\n" +
-  "            let _e601 = base_2;\n" +
-  "            let _e602 = inner_cov_1;\n" +
-  "            base_2 = mix(_e600, _e601, vec4(_e602));\n" +
+  "            let _e600 = d_5;\n" +
+  "            let _e601 = bw;\n" +
+  "            inner_cov_1 = clamp((0.5f - (_e600 + _e601)), 0f, 1f);\n" +
+  "            let _e605 = v_border_1;\n" +
+  "            let _e606 = base_2;\n" +
+  "            let _e607 = inner_cov_1;\n" +
+  "            base_2 = mix(_e605, _e606, vec4(_e607));\n" +
   "        }\n" +
   "    }\n" +
-  "    let _e606 = base_2[3u];\n" +
-  "    let _e607 = cov_1;\n" +
-  "    a_15 = (_e606 * _e607);\n" +
-  "    let _e609 = base_2;\n" +
-  "    let _e611 = a_15;\n" +
-  "    let _e612 = (_e609.xyz * _e611);\n" +
-  "    let _e613 = a_15;\n" +
-  "    return vec4<f32>(_e612.x, _e612.y, _e612.z, _e613);\n" +
+  "    let _e611 = base_2[3u];\n" +
+  "    let _e612 = cov_1;\n" +
+  "    a_15 = (_e611 * _e612);\n" +
+  "    let _e614 = base_2;\n" +
+  "    let _e616 = a_15;\n" +
+  "    let _e617 = (_e614.xyz * _e616);\n" +
+  "    let _e618 = a_15;\n" +
+  "    return vec4<f32>(_e617.x, _e617.y, _e617.z, _e618);\n" +
   "}\n" +
   "fn main_1() {\n" +
   "    var param_227: vec4<f32>;\n" +
-  "    let _e160 = shade_u0028_();\n" +
-  "    param_227 = _e160;\n" +
-  "    let _e161 = apply_inline_cf_u0028_vf4_u003b((&param_227));\n" +
-  "    out_color = _e161;\n" +
+  "    let _e159 = shade_u0028_();\n" +
+  "    param_227 = _e159;\n" +
+  "    let _e160 = apply_inline_cf_u0028_vf4_u003b((&param_227));\n" +
+  "    out_color = _e160;\n" +
   "    return;\n" +
   "}\n" +
   "@fragment \n" +
-  "fn main(@location(12) @interpolate(flat) v_grad_extra: vec4<f32>, @location(3) @interpolate(flat) v_fill: vec4<f32>, @location(6) @interpolate(flat) v_uv_rect: vec4<f32>, @location(16) @interpolate(flat) v_grad_pts3_: vec4<f32>, @location(15) @interpolate(flat) v_grad_pts2_: vec4<f32>, @location(11) @interpolate(flat) v_grad_meta: vec4<f32>, @location(10) @interpolate(flat) v_grad_pts: vec4<f32>, @location(5) v_uv: vec2<f32>, @location(8) v_screen_pos: vec2<f32>, @location(14) @interpolate(flat) v_clip: vec4<f32>, @location(7) @interpolate(flat) v_params: vec4<f32>, @location(9) v_shape_pos: vec2<f32>, @location(2) @interpolate(flat) v_radii: vec4<f32>, @location(1) @interpolate(flat) v_half_size: vec2<f32>, @location(0) v_local_pos: vec2<f32>, @location(13) @interpolate(flat) v_radii_y: vec4<f32>, @location(4) @interpolate(flat) v_border: vec4<f32>) -> @location(0) vec4<f32> {\n" +
+  "fn main(@location(11) @interpolate(flat) v_grad_extra: vec4<f32>, @location(3) @interpolate(flat) v_fill: vec4<f32>, @location(6) @interpolate(flat) v_uv_rect: vec4<f32>, @location(15) @interpolate(flat) v_grad_pts3_: vec4<f32>, @location(14) @interpolate(flat) v_grad_pts2_: vec4<f32>, @location(10) @interpolate(flat) v_grad_meta: vec4<f32>, @location(9) @interpolate(flat) v_grad_pts: vec4<f32>, @location(8) v_screen_shape: vec4<f32>, @location(5) v_uv: vec2<f32>, @location(13) @interpolate(flat) v_clip: vec4<f32>, @location(7) @interpolate(flat) v_params: vec4<f32>, @location(2) @interpolate(flat) v_radii: vec4<f32>, @location(1) @interpolate(flat) v_half_size: vec2<f32>, @location(0) v_local_pos: vec2<f32>, @location(12) @interpolate(flat) v_radii_y: vec4<f32>, @location(4) @interpolate(flat) v_border: vec4<f32>) -> @location(0) vec4<f32> {\n" +
   "    v_grad_extra_1 = v_grad_extra;\n" +
   "    v_fill_1 = v_fill;\n" +
   "    v_uv_rect_1 = v_uv_rect;\n" +
@@ -9382,19 +9383,18 @@ pub let wgsl_prim2d_bindless_frag : String =
   "    v_grad_pts2_1 = v_grad_pts2_;\n" +
   "    v_grad_meta_1 = v_grad_meta;\n" +
   "    v_grad_pts_1 = v_grad_pts;\n" +
+  "    v_screen_shape_1 = v_screen_shape;\n" +
   "    v_uv_1 = v_uv;\n" +
-  "    v_screen_pos_1 = v_screen_pos;\n" +
   "    v_clip_1 = v_clip;\n" +
   "    v_params_1 = v_params;\n" +
-  "    v_shape_pos_1 = v_shape_pos;\n" +
   "    v_radii_1 = v_radii;\n" +
   "    v_half_size_1 = v_half_size;\n" +
   "    v_local_pos_1 = v_local_pos;\n" +
   "    v_radii_y_1 = v_radii_y;\n" +
   "    v_border_1 = v_border;\n" +
   "    main_1();\n" +
-  "    let _e35 = out_color;\n" +
-  "    return _e35;\n" +
+  "    let _e33 = out_color;\n" +
+  "    return _e33;\n" +
   "}\n"
 
 ///|
