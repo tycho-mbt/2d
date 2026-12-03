@@ -14,7 +14,7 @@ Skia / Impeller-inspired pure-MoonBit 2D vector, text, and compositing graphics 
 - **Ergonomic API**: every optional argument uses native MoonBit optional parameters (`shader? : Shader2D`, `bounds? : Rect`, `fallback? : FontFallbackChain`, …), `Image2D::from_bytes(w, h, pixels)` allocates its own cache id, `BoxShadow::new(color, dx=…, dy=…, blur=…, spread=…)` replaces the anonymous float shadow arguments, and both render entries take the target first: `render_offscreen(target, dl)` / `render_swapchain(sc, dl)`.
 - **Offscreen Target First**: `Renderer2D::render_offscreen(target, display_list, …)` and `Renderer2D::render_swapchain(swapchain, display_list, …)` share one argument order.
 - **Tier-1 SDF & Atlas Batching**: Instanced per-corner rounded rectangles, borders, analytical drop shadows, multi-stop linear/radial/sweep gradients, `R8` glyph & `RGBA8` image atlases (`SkylinePacker`).
-- **Tier-2 Vector Paths**: Adaptive Bézier flattening, `Depth24Stencil8` Stencil-then-Cover (`NonZero` & `EvenOdd`), and `Butt`/`Round`/`Square` + `Miter`/`Round`/`Bevel` stroke expansion.
+- **Tier-2 Vector Paths**: Native conic (rational quadratic) segments, adaptive Bézier/conic flattening driven by Wang's formula, a single-convex-contour direct-fill fast path that skips the stencil pass entirely, `Depth24Stencil8` Stencil-then-Cover (`NonZero` & `EvenOdd`), and `Butt`/`Round`/`Square` + `Miter`/`Round`/`Bevel` stroke expansion with hairline and translucency-dedup routing.
 - **Overlay Composition**: `render_swapchain(..., load_op=Load)` and
   `render_swapchain_pass(cmd, sc, dl)` draw a display list over an existing
   swapchain image (e.g. a 3D frame) with premultiplied blending, enabling
@@ -23,3 +23,76 @@ Skia / Impeller-inspired pure-MoonBit 2D vector, text, and compositing graphics 
 - **Pure-MoonBit Text**: Built-in fallback font + TrueType `.ttf` parser & scanline AA rasterizer + `Paragraph` layout (`get_position_for_offset`, `get_caret_rect`, `get_boxes_for_range`).
 - **Zero Runtime Shader Compiler Dependency**: AOT embedded SPIR-V (`shaders_spv.mbt`) and zero `.c` stubs or `cc-link-flags`.
 - **Shared math kernel**: scalar/trigonometry helpers (`clamp_f`, `lerp_f`, `sin_cos`, `atan2`) come from `laplaceliu/tycho_math` instead of local approximations, and `Matrix3` converts losslessly to/from `Affine2` (`to_affine2` / `from_affine2`) so a 2D UI transform can be promoted into a 3D scene.
+
+## Path engine
+
+### Projective transforms
+
+`Matrix3` keeps its six familiar affine components and adds the projective row
+`p0 p1 p2` (identity `0 0 1`). `has_perspective()` / `is_affine()` are the cheap
+branch, so affine-heavy UI code stays on the two-multiply-add fast path, while
+`Matrix3::from_perspective(mat4)` promotes a 3D transform (card flip, CSS
+`matrix3d`) and `map_point_homogeneous` exposes `w` for callers that need to clip
+against `w <= 0`. `concat` and `invert` are full 3×3 operations; the inverse is
+computed in f64 so a near-singular w-row does not flip sign.
+
+### Conics and SVG
+
+`PathVerb::Conic` stores a rational quadratic natively: the weight lives in a
+per-verb `weights` array (`Path::verb_weight`), so an arc no longer becomes a
+chain of quads at build time. `conic_eval` is exact, `conic_to_quads` fits quads
+through three exact samples per span, and `wang_conic_segments` picks the span
+count from the weight-scaled second difference. `Path::from_svg` parses the full
+`d` grammar (relative commands, implicit repetition, `S`/`T` reflection, packed
+arc flags) and converts arcs to cubics; `Path::to_svg` writes the geometry back.
+
+### Path effects
+
+`Paint::path_effect` takes a composable `PathEffect`: `Dash`, `Corner`,
+`Discrete`, `Trim`, `Path1D` (stamp along a path in `Translate` / `Rotate` /
+`Morph` style), `Compose` and `Sum`. `Canvas::draw_path` bakes the chain into the
+recorded geometry, so display lists only ever hold final paths, and
+`PathEffect::expansion` grows the culling rect for effects that draw outside the
+input bounds.
+
+### Boolean operations
+
+`Path::op` (and `op_with_tolerance`) is a general boolean engine, not a
+convex-clip special case: both operands are flattened in f64, split at all
+segment intersections (including collinear overlap), and every sub-edge is
+classified by sampling the op predicate on both sides. Surviving sub-edges are
+oriented with the filled region on their left and stitched into simple closed
+contours, so holes come out clockwise and `NonZero` renders them correctly.
+`simplify` re-winds a self-intersecting path, `as_winding` normalizes even-odd
+input, and `has_self_intersection` reports the condition. `PathOp` gained
+`ReverseDifference`.
+
+### Analytic AA and curve patches
+
+`tessellate_convex_aa` emits the 16-byte `{x, y, coverage, prim}` vertex layout
+for Fast-Path A: an inset ring at coverage 1, a 1 px outward ring at coverage 0,
+and a triangle fan between them, with the inset halved until the interior stays
+inside the shape (thin slivers degrade to an all-feather mesh instead of
+inverting). `pack_curve_patches` packs each curved verb into a 48-byte instance
+and `curve_patch_ribbon_indices` / `middle_out_indices` provide the static
+triangle templates, the latter coarse-to-fine for LOD prefixes.
+`tessellate_stroke_aa` adds hairline handling and requests stencil dedup for
+translucent self-overlapping strokes.
+
+### Geometry cache and router
+
+`PathGeometryCache` keys tessellated meshes on (path id, revision, 1.25× scale
+bucket, stroke parameters, AA mode) and evicts by lowest `last_frame` when the
+entry or byte budget is exceeded. `route_path` implements the decision tree:
+apply the effect chain, then send strokes to expansion, convex `NonZero` fills
+with a simple clip to analytic AA, and everything else to curve tessellation. The
+`EntityPass` builder uses the same classification to avoid forcing an MSAA pass
+for solid convex fills.
+
+### Examples
+
+- `examples/2d/path-effects` — every effect, plus `Compose`, `Sum` and stamped
+  chains; asserts 72 recorded draws with no empty geometry.
+- `examples/2d/pathops-torture` — 6 hostile shapes × 6 × 5 ops against a 96×96
+  sample grid: 1,658,880 membership samples, 0 mismatches, 0 self-intersecting
+  results.
