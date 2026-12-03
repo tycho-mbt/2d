@@ -16,9 +16,16 @@ layout(std430, set = 0, binding = 1) readonly buffer GradBuf {
   GradientStop stops[];
 };
 
-layout(set = 0, binding = 2) uniform sampler2D u_glyph_atlas;
-layout(set = 0, binding = 3) uniform sampler2D u_color_atlas;
-layout(set = 0, binding = 4) uniform sampler2D u_msdf_atlas;
+// Inline color-filter matrices, one 4x5 row-major matrix per prim slot.
+// `v_grad_extra.y` carries (slot index + 1); 0 means no filter. Slot 0 is
+// reserved so a zero-initialized buffer means "no filter".
+layout(std430, set = 0, binding = 2) readonly buffer CFMatBuf {
+  vec4 data[];
+} cfmat;
+
+layout(set = 0, binding = 3) uniform sampler2D u_glyph_atlas;
+layout(set = 0, binding = 4) uniform sampler2D u_color_atlas;
+layout(set = 0, binding = 5) uniform sampler2D u_msdf_atlas;
 
 layout(location = 0) in vec2 v_local_pos;
 layout(location = 1) flat in vec2 v_half_size;
@@ -51,7 +58,7 @@ float sdRoundedBox(vec2 p, vec2 b, vec4 r) {
 // (near the edge) and reduces exactly to sdRoundedBox when rx == ry.
 float sdRoundBoxElliptic(vec2 p, vec2 b, vec4 rx, vec4 ry) {
   vec2 rx2 = (p.x > 0.0) ? vec2(rx.y, rx.z) : vec2(rx.x, rx.w);
-  vec2 ry2 = (p.x > 0.0) ? vec2(ry.y, ry.z) : vec2(ry.x, ry.w);
+  vec2 ry2 = (p.y > 0.0) ? vec2(ry.y, ry.z) : vec2(ry.x, ry.w);
   float rxc = (p.y > 0.0) ? rx2.y : rx2.x;
   float ryc = (p.y > 0.0) ? ry2.y : ry2.x;
   vec2 r = min(vec2(rxc, ryc), b);
@@ -100,6 +107,111 @@ float tileParam(float t, int mode) {
     return (p <= 1.0) ? p : (2.0 - p);
   }
   return clamp(t, 0.0, 1.0);
+}
+
+// ---------------------- Oklab / Oklch interpolation ---------------------- //
+
+vec3 ok_cbrt(vec3 x) {
+  // Componentwise cube root, sign-preserving; GLSL `pow` is per-component.
+  return sign(x) * pow(abs(x), vec3(1.0 / 3.0));
+}
+
+// linear sRGB -> Oklab (Bjorn Ottosson's reference matrices, mirrored by the
+// CPU model in color_space.mbt).
+vec3 linear_srgb_to_oklab(vec3 rgb) {
+  vec3 lms = vec3(
+    0.4122214708 * rgb.r + 0.5363325363 * rgb.g + 0.0514459929 * rgb.b,
+    0.2119034982 * rgb.r + 0.6806995451 * rgb.g + 0.1073969566 * rgb.b,
+    0.0883024619 * rgb.r + 0.2817188376 * rgb.g + 0.6299787005 * rgb.b
+  );
+  vec3 lmsp = ok_cbrt(lms);
+  return vec3(
+    0.2104542553 * lmsp.r + 0.7936177850 * lmsp.g - 0.0040720468 * lmsp.b,
+    1.9779984951 * lmsp.r - 2.4285922050 * lmsp.g + 0.4505937099 * lmsp.b,
+    0.0259040371 * lmsp.r + 0.7827717662 * lmsp.g - 0.8086757660 * lmsp.b
+  );
+}
+
+vec3 oklab_to_linear_srgb(vec3 lab) {
+  vec3 lmsp = vec3(
+    lab.r + 0.3963377774 * lab.g + 0.2158037573 * lab.b,
+    lab.r - 0.1055613458 * lab.g - 0.0638541728 * lab.b,
+    lab.r - 0.0894841775 * lab.g - 1.2914855480 * lab.b
+  );
+  vec3 lms = lmsp * lmsp * lmsp;
+  return vec3(
+    4.0767416621 * lms.r - 3.3077115913 * lms.g + 0.2309699292 * lms.b,
+    -1.2684380046 * lms.r + 2.6097574011 * lms.g - 0.3413193965 * lms.b,
+    -0.0041960865 * lms.r - 0.7034186146 * lms.g + 1.7076147010 * lms.b
+  );
+}
+
+float srgb_enc(float x) {
+  return (x <= 0.0031308) ? x * 12.92 : 1.055 * pow(x, 1.0 / 2.4) - 0.055;
+}
+
+float srgb_dec(float x) {
+  return (x <= 0.04045) ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4);
+}
+
+vec3 decode_srgb(vec3 c) {
+  return vec3(srgb_dec(c.r), srgb_dec(c.g), srgb_dec(c.b));
+}
+
+vec3 encode_srgb(vec3 c) {
+  return vec3(srgb_enc(c.r), srgb_enc(c.g), srgb_enc(c.b));
+}
+
+// Gradient stop interpolation in the per-gradient space carried by
+// `v_grad_extra.x`: 0 destination/sRGB channel lerp, 1 sRGB, 2 linear sRGB,
+// 3 Oklab, 4 Oklch (shortest hue arc, achromatic endpoints inherit the other
+// stop's hue). Alpha always lerps linearly.
+vec4 grad_mix(vec4 c0, vec4 c1, float f) {
+  int space = int(v_grad_extra.x + 0.5);
+  if (space <= 1) {
+    return mix(c0, c1, f);
+  }
+  float a = mix(c0.a, c1.a, f);
+  vec3 l0 = decode_srgb(c0.rgb);
+  vec3 l1 = decode_srgb(c1.rgb);
+  if (space == 2) {
+    return vec4(encode_srgb(mix(l0, l1, f)), a);
+  }
+  vec3 lab0 = linear_srgb_to_oklab(l0);
+  vec3 lab1 = linear_srgb_to_oklab(l1);
+  if (space == 3) {
+    vec3 lin = oklab_to_linear_srgb(mix(lab0, lab1, f));
+    return vec4(clamp(encode_srgb(lin), 0.0, 1.0), a);
+  }
+  // Oklch: polar interpolation with shortest-arc hue.
+  vec3 lch0 = lab0;
+  vec3 lch1 = lab1;
+  lch0.z = atan(lch0.z, lch0.y);
+  lch1.z = atan(lch1.z, lch1.y);
+  if (lch0.z < 0.0) lch0.z += 6.2831853;
+  if (lch1.z < 0.0) lch1.z += 6.2831853;
+  float ch0 = lch0.y;
+  float ch1 = lch1.y;
+  float eps = 1e-5;
+  float hf;
+  float cf;
+  if (ch0 < eps) {
+    hf = lch1.z;
+    cf = ch1 * f;
+  } else if (ch1 < eps) {
+    hf = lch0.z;
+    cf = ch0 * (1.0 - f);
+  } else {
+    float dh = lch1.z - lch0.z;
+    if (dh > 3.14159265) dh -= 6.2831853;
+    if (dh < -3.14159265) dh += 6.2831853;
+    hf = lch0.z + dh * f;
+    cf = mix(ch0, ch1, f);
+  }
+  float lf = mix(lch0.x, lch1.x, f);
+  vec3 lab = vec3(lf, cf * cos(hf), cf * sin(hf));
+  vec3 lin = oklab_to_linear_srgb(lab);
+  return vec4(clamp(encode_srgb(lin), 0.0, 1.0), a);
 }
 
 vec4 evalGradient(vec2 pt) {
@@ -154,13 +266,36 @@ vec4 evalGradient(vec2 pt) {
     GradientStop s1 = stops[off + i + 1];
     if (t <= s1.pos.x) {
       float f = (t - s0.pos.x) / max(s1.pos.x - s0.pos.x, 1e-5);
-      return mix(s0.color, s1.color, clamp(f, 0.0, 1.0));
+      return grad_mix(s0.color, s1.color, clamp(f, 0.0, 1.0));
     }
   }
   return stops[off + cnt - 1].color;
 }
 
-void main() {
+// Apply the prim's inline color filter (straight-domain 4x5, unpremul in and
+// premul out, matching blur.frag mode 2). `slot` is 1-based; 0 = none.
+vec4 apply_inline_cf(vec4 c) {
+  int slot = int(floor(v_grad_extra.y + 0.5));
+  if (slot <= 0) {
+    return c;
+  }
+  int base = (slot - 1) * 5;
+  vec3 rgb = (c.a > 1e-5) ? c.rgb / c.a : vec3(0.0);
+  vec4 u = vec4(rgb, c.a);
+  vec4 r0 = cfmat.data[base + 0];
+  vec4 r1 = vec4(cfmat.data[base + 1].yzw, cfmat.data[base + 2].x);
+  vec4 r2 = vec4(cfmat.data[base + 2].zw, cfmat.data[base + 3].xy);
+  vec4 r3 = vec4(cfmat.data[base + 3].w, cfmat.data[base + 4].xyz);
+  float r = clamp(dot(r0, u) + cfmat.data[base + 1].x, 0.0, 1.0);
+  float g = clamp(dot(r1, u) + cfmat.data[base + 2].y, 0.0, 1.0);
+  float b = clamp(dot(r2, u) + cfmat.data[base + 3].z, 0.0, 1.0);
+  float a = clamp(dot(r3, u) + cfmat.data[base + 4].w, 0.0, 1.0);
+  return vec4(vec3(r, g, b) * a, a);
+}
+
+// Full per-prim shading; `main` wraps this with the inline color filter so
+// every early return still goes through it.
+vec4 shade() {
 #ifdef TYCHO_WGSL
   // WGSL rejects `fwidth` in non-uniform control flow, and this is a *static*
   // rule: the SDF glyph branches below switch on a per-instance value, so the
@@ -185,8 +320,7 @@ void main() {
     float dc = sdRoundedBox(v_screen_pos - ccenter, chalf, pc.clip_radii);
     clip_cov = clip_cov * clamp(0.5 - dc, 0.0, 1.0);
     if (clip_cov <= 0.001) {
-      out_color = vec4(0.0);
-      return;
+      return vec4(0.0);
     }
   }
 
@@ -197,8 +331,7 @@ void main() {
     float cov = clamp(0.5 - d, 0.0, 1.0) * clip_cov;
     vec4 base = evalGradient(v_shape_pos);
     float a = base.a * cov;
-    out_color = vec4(base.rgb * a, a);
-    return;
+    return vec4(base.rgb * a, a);
   }
 
   if (kind == 6) {
@@ -209,16 +342,14 @@ void main() {
     float ga = texture(u_glyph_atlas, clamp(v_uv, v_uv_rect.xy, v_uv_rect.zw)).r;
 #endif
     float a = v_fill.a * ga * clip_cov;
-    out_color = vec4(v_fill.rgb * a, a);
-    return;
+    return vec4(v_fill.rgb * a, a);
   }
 
   if (kind == 7) {
     // Color glyph (CBDT emoji) from the RGBA atlas, no SDF edge.
     vec4 tex = texture(u_color_atlas, clamp(v_uv, v_uv_rect.xy, v_uv_rect.zw));
     float a = v_fill.a * tex.a * clip_cov;
-    out_color = vec4(v_fill.rgb * tex.rgb * a, a);
-    return;
+    return vec4(v_fill.rgb * tex.rgb * a, a);
   }
 
   if (kind == 8) {
@@ -231,8 +362,7 @@ void main() {
     float w = max(fwidth(d), 0.0001);
 #endif
     float a = smoothstep(0.5 - w, 0.5 + w, d) * v_fill.a * clip_cov;
-    out_color = vec4(v_fill.rgb * a, a);
-    return;
+    return vec4(v_fill.rgb * a, a);
   }
 
   if (kind == 9) {
@@ -246,8 +376,7 @@ void main() {
     float w = max(fwidth(d), 0.0001);
 #endif
     float a = smoothstep(0.5 - w, 0.5 + w, d) * v_fill.a * clip_cov;
-    out_color = vec4(v_fill.rgb * a, a);
-    return;
+    return vec4(v_fill.rgb * a, a);
   }
 
   float d = (kind == 4)
@@ -258,8 +387,7 @@ void main() {
     // Analytical drop shadow
     float soft = max(v_params.y, 1.0);
     float a = (1.0 - smoothstep(-soft * 0.35, soft, d)) * v_fill.a * clip_cov;
-    out_color = vec4(v_fill.rgb * a, a);
-    return;
+    return vec4(v_fill.rgb * a, a);
   }
 
   float cov = clamp(0.5 - d, 0.0, 1.0) * clip_cov;
@@ -267,16 +395,14 @@ void main() {
     // R8 glyph atlas tinted by v_fill
     float ga = texture(u_glyph_atlas, clamp(v_uv, v_uv_rect.xy, v_uv_rect.zw)).r;
     float a = v_fill.a * ga * cov;
-    out_color = vec4(v_fill.rgb * a, a);
-    return;
+    return vec4(v_fill.rgb * a, a);
   }
 
   if (kind == 2) {
     // RGBA8 atlas/icon tinted by v_fill, SDF clipped
     vec4 tex = texture(u_color_atlas, clamp(v_uv, v_uv_rect.xy, v_uv_rect.zw));
     float a = v_fill.a * tex.a * cov;
-    out_color = vec4(v_fill.rgb * tex.rgb * a, a);
-    return;
+    return vec4(v_fill.rgb * tex.rgb * a, a);
   }
 
   // kind == 0 or 4: filled + optional border + optional gradient
@@ -293,13 +419,16 @@ void main() {
       float inner_cov = clamp(0.5 - (d + bw), 0.0, 1.0);
       float ring = max(outer_cov - inner_cov, 0.0) * clip_cov;
       float a = v_border.a * ring;
-      out_color = vec4(v_border.rgb * a, a);
-      return;
+      return vec4(v_border.rgb * a, a);
     } else {
       float inner_cov = clamp(0.5 - (d + bw), 0.0, 1.0);
       base = mix(v_border, base, inner_cov);
     }
   }
   float a = base.a * cov;
-  out_color = vec4(base.rgb * a, a);
+  return vec4(base.rgb * a, a);
+}
+
+void main() {
+  out_color = apply_inline_cf(shade());
 }

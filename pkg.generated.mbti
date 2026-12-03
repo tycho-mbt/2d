@@ -84,6 +84,38 @@ pub fn wang_cubic_segments(Point, Point, Point, Point, Float) -> Int32
 
 pub fn wang_quad_segments(Point, Point, Point, Float) -> Int32
 
+pub let wgsl_advanced_blend_frag : String
+
+pub let wgsl_advanced_blend_push_binding : Int32
+
+pub let wgsl_advanced_blend_push_bytes : Int32
+
+pub let wgsl_advanced_blend_sampler_base : Int32
+
+pub let wgsl_advanced_blend_storage_base : Int32
+
+pub let wgsl_advanced_blend_texture_base : Int32
+
+pub let wgsl_advanced_blend_texture_slots : Int32
+
+pub let wgsl_advanced_blend_vert : String
+
+pub let wgsl_blur_downsample_frag : String
+
+pub let wgsl_blur_downsample_push_binding : Int32
+
+pub let wgsl_blur_downsample_push_bytes : Int32
+
+pub let wgsl_blur_downsample_sampler_base : Int32
+
+pub let wgsl_blur_downsample_storage_base : Int32
+
+pub let wgsl_blur_downsample_texture_base : Int32
+
+pub let wgsl_blur_downsample_texture_slots : Int32
+
+pub let wgsl_blur_downsample_vert : String
+
 pub let wgsl_blur_frag : String
 
 pub let wgsl_blur_push_binding : Int32
@@ -131,6 +163,38 @@ pub let wgsl_curve_stencil_texture_base : Int32
 pub let wgsl_curve_stencil_texture_slots : Int32
 
 pub let wgsl_curve_stencil_vert : String
+
+pub let wgsl_filter_arithmetic_frag : String
+
+pub let wgsl_filter_arithmetic_push_binding : Int32
+
+pub let wgsl_filter_arithmetic_push_bytes : Int32
+
+pub let wgsl_filter_arithmetic_sampler_base : Int32
+
+pub let wgsl_filter_arithmetic_storage_base : Int32
+
+pub let wgsl_filter_arithmetic_texture_base : Int32
+
+pub let wgsl_filter_arithmetic_texture_slots : Int32
+
+pub let wgsl_filter_arithmetic_vert : String
+
+pub let wgsl_morphology_frag : String
+
+pub let wgsl_morphology_push_binding : Int32
+
+pub let wgsl_morphology_push_bytes : Int32
+
+pub let wgsl_morphology_sampler_base : Int32
+
+pub let wgsl_morphology_storage_base : Int32
+
+pub let wgsl_morphology_texture_base : Int32
+
+pub let wgsl_morphology_texture_slots : Int32
+
+pub let wgsl_morphology_vert : String
 
 pub let wgsl_path_cover_frag : String
 
@@ -421,7 +485,10 @@ pub(all) enum ColorFilter {
   Table(Bytes, Bytes, Bytes, Bytes)
 }
 pub fn ColorFilter::as_matrix(Self) -> FixedArray[Float]?
+pub fn ColorFilter::brightness_matrix(Float) -> FixedArray[Float]
+pub fn ColorFilter::identity_matrix() -> FixedArray[Float]
 pub fn ColorFilter::is_inline_capable(Self) -> Bool
+pub fn ColorFilter::saturation_matrix(Float) -> FixedArray[Float]
 
 #derive(Eq, @debug.Debug)
 pub(all) enum ColorSpace {

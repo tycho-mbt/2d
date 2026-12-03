@@ -49,6 +49,16 @@ fn spv_to_dxil(spv : FixedArray[UInt32]) -> FixedArray[UInt32] {
     dxil_blur_vert
   } else if same_spv(spv, spv_blur_frag) {
     dxil_blur_frag
+  } else if same_spv(spv, spv_filter_pass_vert) {
+    dxil_filter_pass_vert
+  } else if same_spv(spv, spv_advanced_blend_frag) {
+    dxil_advanced_blend_frag
+  } else if same_spv(spv, spv_morphology_frag) {
+    dxil_morphology_frag
+  } else if same_spv(spv, spv_blur_downsample_frag) {
+    dxil_blur_downsample_frag
+  } else if same_spv(spv, spv_filter_arithmetic_frag) {
+    dxil_filter_arithmetic_frag
   } else if same_spv(spv, spv_vertices_vert) {
     dxil_vertices_vert
   } else if same_spv(spv, spv_vertices_frag) {
@@ -86,6 +96,16 @@ fn spv_to_msl(spv : FixedArray[UInt32]) -> FixedArray[UInt32] {
     msl_blur_vert
   } else if same_spv(spv, spv_blur_frag) {
     msl_blur_frag
+  } else if same_spv(spv, spv_filter_pass_vert) {
+    msl_filter_pass_vert
+  } else if same_spv(spv, spv_advanced_blend_frag) {
+    msl_advanced_blend_frag
+  } else if same_spv(spv, spv_morphology_frag) {
+    msl_morphology_frag
+  } else if same_spv(spv, spv_blur_downsample_frag) {
+    msl_blur_downsample_frag
+  } else if same_spv(spv, spv_filter_arithmetic_frag) {
+    msl_filter_arithmetic_frag
   } else if same_spv(spv, spv_vertices_vert) {
     msl_vertices_vert
   } else if same_spv(spv, spv_vertices_frag) {
@@ -222,5 +242,49 @@ fn vertices_layout() -> @rhi.BindingLayout {
     wgsl_vertices_sampler_base,
     wgsl_vertices_storage_base,
     wgsl_vertices_push_binding,
+  )
+}
+
+///|
+/// M3 filter passes, all sharing `filter_pass.vert`:
+///   * `advanced_blend` / `filter_arithmetic`: tex0 @0, cmat SSBO @1, tex1 @2,
+///     samplers 3/4, push 5;
+///   * `morphology` / `blur_downsample`: tex0 @0, sampler 2, push 3.
+fn advanced_blend_layout() -> @rhi.BindingLayout {
+  pipeline_layout(
+    wgsl_advanced_blend_texture_base,
+    wgsl_advanced_blend_sampler_base,
+    wgsl_advanced_blend_storage_base,
+    wgsl_advanced_blend_push_binding,
+  )
+}
+
+///|
+fn filter_arithmetic_layout() -> @rhi.BindingLayout {
+  pipeline_layout(
+    wgsl_filter_arithmetic_texture_base,
+    wgsl_filter_arithmetic_sampler_base,
+    wgsl_filter_arithmetic_storage_base,
+    wgsl_filter_arithmetic_push_binding,
+  )
+}
+
+///|
+fn morphology_layout() -> @rhi.BindingLayout {
+  pipeline_layout(
+    wgsl_morphology_texture_base,
+    wgsl_morphology_sampler_base,
+    wgsl_morphology_storage_base,
+    wgsl_morphology_push_binding,
+  )
+}
+
+///|
+fn blur_downsample_layout() -> @rhi.BindingLayout {
+  pipeline_layout(
+    wgsl_blur_downsample_texture_base,
+    wgsl_blur_downsample_sampler_base,
+    wgsl_blur_downsample_storage_base,
+    wgsl_blur_downsample_push_binding,
   )
 }
