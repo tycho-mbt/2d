@@ -421,7 +421,7 @@ pub fn AaVertex::new(x : Float, y : Float, coverage : Float, prim : UInt) -> AaV
 
 ///|
 pub fn AaVertex::to_floats(self : AaVertex) -> Array[Float] {
-  [self.x, self.y, self.coverage, Float::from_int(self.prim.to_int())]
+  [self.x, self.y, self.coverage, Float::from_int(self.prim.reinterpret_as_int())]
 }
 
 ///|
@@ -619,7 +619,7 @@ pub fn tessellate_convex_aa(
   cx = cx * inv_n
   cy = cy * inv_n
   let center_idx = 0
-  let prim_f = Float::from_int(prim_index.to_int())
+  let prim_f = Float::from_int(prim_index.reinterpret_as_int())
   verts.push(cx)
   verts.push(cy)
   verts.push((1.0 : Float))

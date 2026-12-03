@@ -1434,6 +1434,12 @@ pub fn Path::from_svg(d : String) -> Path? {
     } else if cmd == 0 || !scan.peek_is_number_start() {
       break
     }
+    // `Z` takes no arguments, so implicit repetition of it cannot advance the
+    // scanner: treat a following number as the end of the path instead of
+    // looping forever.
+    if !is_cmd && cmd != 0 && (cmd == 90 || cmd == 122) {
+      break
+    }
     let rel = cmd >= 97
     let up = if rel { cmd - 32 } else { cmd }
     if up == 77 {

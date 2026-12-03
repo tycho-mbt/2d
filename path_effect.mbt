@@ -137,7 +137,7 @@ fn apply_corner(path : Path, radius : Float) -> Path {
       let d_in = norm_dir(v, a)
       let d_out = norm_dir(v, b)
       let trim = match (d_in, d_out) {
-        (Some(u), Some(w)) => {
+        (Some(_), Some(_)) => {
           let l_in = v.distance_to(a) * (0.5 : Float)
           let l_out = v.distance_to(b) * (0.5 : Float)
           @tmath.min_f(radius, @tmath.min_f(l_in, l_out))
@@ -188,7 +188,7 @@ fn lcg_next(state : UInt) -> UInt {
 
 fn lcg_unit(state : UInt) -> Float {
   // Top 24 bits -> [0, 1).
-  let v = ((state >> 8) & (0xFFFFFF : UInt)).to_int()
+  let v = ((state >> 8) & (0xFFFFFF : UInt)).reinterpret_as_int()
   Float::from_int(v) / (16777216.0 : Float)
 }
 

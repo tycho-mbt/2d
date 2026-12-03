@@ -266,16 +266,6 @@ fn point_key(x : Double, y : Double) -> UInt64 {
   (quant(x) << 32) | quant(y)
 }
 
-fn edge_key(a : Point, b : Point) -> UInt64 {
-  let k1 = point_key(a.x.to_double(), a.y.to_double())
-  let k2 = point_key(b.x.to_double(), b.y.to_double())
-  if k1 < k2 {
-    (k1 << 16) ^ k2 ^ (k1 >> 48)
-  } else {
-    (k2 << 16) ^ k1 ^ (k2 >> 48)
-  }
-}
-
 priv struct OutEdge {
   ax : Double
   ay : Double
@@ -287,7 +277,7 @@ fn stitch(
   edges : Array[OutEdge],
   scale : Double,
 ) -> Array[Array[Point]] {
-  let adj : Map[UInt64, Array[Int]] = {}
+  let adj : Map[UInt64, Array[Int]] = Map([])
   for i = 0; i < edges.length(); i = i + 1 {
     let k = point_key(edges[i].ax, edges[i].ay)
     let arr = match adj.get(k) {
@@ -406,14 +396,31 @@ fn boolean_core(
   split_intersections(segs)
   let raw = sub_edges(segs)
   let probe = if scale > 1.0e-6 { scale * 1.0e-5 } else { 1.0e-4 }
-  let seen : Map[UInt64, Bool] = {}
+  // Exact dedupe: the same sub-edge can arrive from both operands (a shared
+  // boundary, or a path drawn twice), and emitting it twice would make the
+  // stitcher walk it twice. Keying on the start point and storing the end point
+  // keeps this collision-free, unlike a folded 64-bit hash.
+  let seen : Map[UInt64, Array[UInt64]] = Map([])
   let kept : Array[OutEdge] = []
   for (p, q) in raw {
-    let key = edge_key(p, q)
-    if seen.contains(key) {
+    let k1 = point_key(p.x.to_double(), p.y.to_double())
+    let k2 = point_key(q.x.to_double(), q.y.to_double())
+    let bucket = match seen.get(k1) {
+      Some(b) => b
+      None => []
+    }
+    let mut dup = false
+    for existing in bucket {
+      if existing == k2 {
+        dup = true
+        break
+      }
+    }
+    if dup {
       continue
     }
-    seen[key] = true
+    bucket.push(k2)
+    seen[k1] = bucket
     let dx = (q.x - p.x).to_double()
     let dy = (q.y - p.y).to_double()
     let len = (dx * dx + dy * dy).sqrt()

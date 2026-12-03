@@ -186,7 +186,7 @@ pub fn PathGeometryCache::new(
   max_bytes? : Int = 33554432,
 ) -> PathGeometryCache {
   {
-    buckets: {},
+    buckets: Map([]),
     count: 0,
     max_entries,
     bytes: 0,

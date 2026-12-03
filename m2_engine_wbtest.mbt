@@ -183,8 +183,8 @@ test "svg round-trip keeps geometry and supports arcs" {
   let packed = Path::from_svg("M 0 5 A 5 5 0 0110 5").unwrap()
   let pb = packed.compute_tight_bounds()
   assert_true(pb.width > (9.0 : Float) && pb.width < (11.0 : Float))
-  assert_true(Path::from_svg("   ").is_none())
-  assert_true(Path::from_svg("nonsense").is_none())
+  assert_true(Path::from_svg("   ") is None)
+  assert_true(Path::from_svg("nonsense") is None)
 }
 
 ///|
@@ -335,12 +335,12 @@ test "convex analytic-AA mesh has a coverage ring around the shape" {
     .line_to((0.0 : Float), (10.0 : Float))
     .close()
     .build()
-  assert_true(tessellate_convex_aa(star, Matrix3::identity()).is_none())
+  assert_true(tessellate_convex_aa(star, Matrix3::identity()) is None)
   // A very thin shape must not produce a self-inverted interior.
   let sliver = PathBuilder::new()
     .add_rect(Rect::new((0.0 : Float), (0.0 : Float), (100.0 : Float), (0.2 : Float)))
     .build()
-  assert_true(tessellate_convex_aa(sliver, Matrix3::identity()).is_some())
+  assert_true(tessellate_convex_aa(sliver, Matrix3::identity()) is Some(_))
 }
 
 ///|
@@ -409,20 +409,20 @@ test "geometry cache keys, hits, and evicts by recency" {
   assert_false(k1.same(k3))
   assert_true(k1.hash() != k2.hash())
   cache.begin_frame(1)
-  assert_true(cache.get(k1).is_none())
+  assert_true(cache.get(k1) is None)
   cache.insert(PathGeometryEntry::new(k1, 0, 4, 0, 6, path.bounds()))
   cache.begin_frame(2)
-  assert_true(cache.get(k1).is_some())
+  assert_true(cache.get(k1) is Some(_))
   assert_eq(cache.hits(), 1)
   assert_eq(cache.misses(), 1)
   cache.insert(PathGeometryEntry::new(k2, 64, 4, 12, 6, path.bounds()))
   cache.begin_frame(3)
-  assert_true(cache.get(k2).is_some())
+  assert_true(cache.get(k2) is Some(_))
   cache.insert(PathGeometryEntry::new(k3, 128, 8, 24, 12, path.bounds()))
   // Capacity is 2 and k1 was last touched in frame 2: it is the eviction.
   assert_eq(cache.entry_count(), 2)
-  assert_true(cache.get(k1).is_none())
-  assert_true(cache.get(k3).is_some())
+  assert_true(cache.get(k1) is None)
+  assert_true(cache.get(k3) is Some(_))
   assert_true(cache.bytes_used() > 0)
   assert_true(cache.hit_rate() > (0.0 : Float))
   cache.clear()
@@ -495,4 +495,33 @@ test "conic flattening refines with zoom instead of showing facets" {
     assert_false(p.x.is_nan())
     assert_false(p.y.is_nan())
   }
+}
+
+///|
+test "svg parsing terminates on stray numbers after a close" {
+  let p = Path::from_svg("M 0 0 L 10 0 L 10 10 Z 5 5").unwrap()
+  assert_eq(p.verb_count(), 4)
+  assert_true(p.contains((5.0 : Float), (5.0 : Float)))
+}
+
+///|
+test "boolean ops handle operands that share an edge exactly" {
+  let left = PathBuilder::new()
+    .add_rect(Rect::new((0.0 : Float), (0.0 : Float), (10.0 : Float), (10.0 : Float)))
+    .build()
+  let right = PathBuilder::new()
+    .add_rect(Rect::new((10.0 : Float), (0.0 : Float), (10.0 : Float), (10.0 : Float)))
+    .build()
+  let union = left.op(right, PathOp::Union).unwrap()
+  assert_true(union.contains((5.0 : Float), (5.0 : Float)))
+  assert_true(union.contains((15.0 : Float), (5.0 : Float)))
+  assert_false(union.contains((20.0 : Float), (5.0 : Float)))
+  let ub = union.bounds()
+  assert_true((ub.width - (20.0 : Float)).abs() < (1.0e-3 : Float))
+  // Touching but not overlapping: the difference is just the left half.
+  let diff = left.op(right, PathOp::Difference).unwrap()
+  assert_true(diff.contains((5.0 : Float), (5.0 : Float)))
+  assert_false(diff.contains((15.0 : Float), (5.0 : Float)))
+  let inter = left.op(right, PathOp::Intersect).unwrap()
+  assert_eq(inter.verb_count(), 0)
 }
