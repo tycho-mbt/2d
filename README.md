@@ -21,6 +21,7 @@ Skia / Impeller-inspired pure-MoonBit 2D vector, text, and compositing graphics 
   3D + HUD composition without an intermediate copy.
 - **Tier-3 Layers & Blur**: Pooled offscreen `RenderTargetPool` for group opacity, blend modes, and `BackdropFilter` effects (full filter DAG over a destination snapshot).
 - **M3 Compositing & Color**: the full 29-mode `BlendMode2D` set — 14 Porter-Duff modes on fixed-function blend state, the 15 separable/HSL modes composited by the programmable `advanced_blend` pass over a destination snapshot — plus a composable `ImageFilter` DAG (`Blur`/`DropShadow`/`ColorFilterNode`/`Offset`/`MatrixTransform`/`Dilate`/`Erode`/`Blend`/`Arithmetic`/`Crop`/`Compose` over `SourceGraphic`/`Backdrop` inputs) with bidirectional coverage propagation and a DAG evaluator that runs between render passes. `ColorFilter` gains a tree (`Compose`/`Lerp`/gamma/`LumaColor`/`Table` LUTs); affine chains fold into one matrix and apply *inline* in the prim shader with no offscreen pass. Colour management ships as `ColorSpace` (sRGB / linear / Display P3 / extended sRGB / Rec.2020), `GradientColorSpace` (destination / sRGB / linear / **Oklab** / **Oklch** with shortest-arc hue) for per-gradient interpolation, and a `ColorConfig` that can promote pooled layer targets to `RGBA16F` for wide-gamut / HDR compositing. Blur / downsample / morphology honour `TileMode` at the content boundary.
+- **M4 Shaders, Runtime Effects & Multi-Page Atlas**: the extended `Shader2D` set — two-point conical gradients (radial / focal / strip canonicalization, Skia root conventions), procedural `PerlinNoise` (fractal + turbulence), `BlendShader` composition including two-level nesting, `LocalMatrix` wrapping, and `SamplingOptions` (nearest / bilinear / mipmap / bicubic `CubicResampler(B, C)` via the fast 4-tap filter). AOT `RuntimeEffect2D` bundles carry SPIR-V / WGSL / MSL / DXIL produced by `tools/gen-runtime-effect.py` — typed std140 uniforms plus up to four child textures, drawn through lazily cached quad pipelines with zero runtime compilation. `MultiPageAtlas` divides up to four pages into 256×256 plots with independent skyline packers, O(1) generation-validated locators and LRU eviction guarded by a 3-frame in-flight safety window, so glyph and image pressure evicts cold plots instead of resetting whole pages.
 - **Pure-MoonBit Text**: Built-in fallback font + TrueType `.ttf` parser & scanline AA rasterizer + `Paragraph` layout (`get_position_for_offset`, `get_caret_rect`, `get_boxes_for_range`).
 - **Zero Runtime Shader Compiler Dependency**: AOT embedded SPIR-V (`shaders_spv.mbt`) and zero `.c` stubs or `cc-link-flags`.
 - **Shared math kernel**: scalar/trigonometry helpers (`clamp_f`, `lerp_f`, `sin_cos`, `atan2`) come from `laplaceliu/tycho_math` instead of local approximations, and `Matrix3` converts losslessly to/from `Affine2` (`to_affine2` / `from_affine2`) so a 2D UI transform can be promoted into a 3D scene.
@@ -115,6 +116,32 @@ with a simple clip to analytic AA, and everything else to curve tessellation. Th
 `EntityPass` builder uses the same classification to avoid forcing an MSAA pass
 for solid convex fills.
 
+### M4 shader model and atlas
+
+`ConicalCanonical` mirrors the fragment-shader math term by term: radial mode
+maps `t = (|p − c0| − r0) / dr` directly, focal mode solves the canonical
+quadratic and rejects negative-radius roots, and the equal-radius strip takes
+the larger root `t = x + √(r0² − y²)` like Skia's `TwoPointConicalStripLayout`.
+The noise CPU reference (`perlin_noise_cpu`) shares the GPU's integer lattice
+hash bit for bit, so golden probes match on every backend. `BlendShader`
+encodes one solid operand plus an inline-capable child in the prim's extension
+channels; a nested blend (solid ⊕ (solid ⊕ leaf)) rides the same budget with a
+second mode/operand pair, and deeper trees degrade to the dst child.
+
+`RuntimeEffect2D::register` validates an AOT `RuntimeShaderBundle` (16-byte
+aligned UBO ≤ 1024 B, 0..4 child slots); `make_shader` produces a
+`Shader2D::Runtime` instance whose quad pipeline is cached per
+(effect, target format, blend, stencil clip) key. User effects are authored as
+GLSL 450 with a `vec4 tycho_main(vec2 frag_coord)` entry and bundled by
+`tools/gen-runtime-effect.py`.
+
+`MultiPageAtlas::alloc` tries active plots, grows into a fresh page (up to
+`max_pages`), then evicts LRU plots idle for at least three frames — the RHI
+runs two frames in flight, so a plot touched in frame F is only recycled in
+F + 3. Eviction bumps the plot generation; `touch(loc)` fails in O(1) and the
+caller re-rasterizes. Uploads queue per plot and flush as one subregion batch
+per page texture.
+
 ### Examples
 
 - `examples/2d/path-effects` — every effect, plus `Compose`, `Sum` and stamped
@@ -122,3 +149,13 @@ for solid convex fills.
 - `examples/2d/pathops-torture` — 6 hostile shapes × 6 × 5 ops against a 96×96
   sample grid: 1,658,880 membership samples, 0 mismatches, 0 self-intersecting
   results.
+- `examples/2d/shaders-gallery` — every M4 shader kind against CPU references
+  (conical radial/focal/strip, fractal + turbulence noise, nested blend, local
+  matrix, nearest/bilinear/bicubic), plus the bindless gate: 50 distinct
+  mipmapped textures interleaved with solid quads draw in exactly one
+  instanced call.
+- `examples/2d/runtime-effect` — an AOT wave-ripple bundle drawn as three
+  disjoint effect quads, verified against the CPU mirror of `wave.frag`.
+- `examples/2d/text-stress` — 4,200 unique CJK ideographs over 200 frames of
+  dynamic size scaling: zero atlas resets/overflows, plot evictions > 0, and a
+  post-eviction ink probe.
