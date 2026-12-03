@@ -525,3 +525,19 @@ test "boolean ops handle operands that share an edge exactly" {
   let inter = left.op(right, PathOp::Intersect).unwrap()
   assert_eq(inter.verb_count(), 0)
 }
+
+///|
+test "simplify keeps the fill rule while as_winding normalizes to NonZero" {
+  let ring = PathBuilder::new()
+    .add_circle((0.0 : Float), (0.0 : Float), (20.0 : Float))
+    .add_circle((0.0 : Float), (0.0 : Float), (10.0 : Float))
+    .build(fill_rule=FillRule::EvenOdd)
+  let kept = ring.simplify().unwrap()
+  assert_eq(kept.fill_rule(), FillRule::EvenOdd)
+  assert_true(kept.contains((15.0 : Float), (0.0 : Float)))
+  assert_false(kept.contains((0.0 : Float), (0.0 : Float)))
+  let wound = ring.as_winding().unwrap()
+  assert_eq(wound.fill_rule(), FillRule::NonZero)
+  assert_true(wound.contains((15.0 : Float), (0.0 : Float)))
+  assert_false(wound.contains((0.0 : Float), (0.0 : Float)))
+}

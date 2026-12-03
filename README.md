@@ -63,9 +63,15 @@ segment intersections (including collinear overlap), and every sub-edge is
 classified by sampling the op predicate on both sides. Surviving sub-edges are
 oriented with the filled region on their left and stitched into simple closed
 contours, so holes come out clockwise and `NonZero` renders them correctly.
-`simplify` re-winds a self-intersecting path, `as_winding` normalizes even-odd
-input, and `has_self_intersection` reports the condition. `PathOp` gained
-`ReverseDifference`.
+`simplify` re-winds a self-intersecting path while keeping its fill rule,
+`as_winding` always emits NonZero positive-winding contours (so an EvenOdd path
+can feed pipelines that only implement NonZero), and `has_self_intersection`
+reports the condition. `PathOp` gained `ReverseDifference`.
+
+The split pass is `O(E^2)`, so operands with more than 1200 points return `None`
+instead of stalling the frame; callers that need huge unions should compose them
+from smaller booleans. That bound is what keeps a scene of thousands of
+fragmented rectangles bounded rather than divergent.
 
 ### Analytic AA and curve patches
 

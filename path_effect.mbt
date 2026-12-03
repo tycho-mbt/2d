@@ -257,15 +257,18 @@ fn apply_trim(path : Path, start : Float, stop : Float, inverted : Bool) -> Path
   let b = @tmath.clamp_f(@tmath.max_f(start, stop), (0.0 : Float), (1.0 : Float))
   let d0 = a * total
   let d1 = b * total
+  // A 1 px stride keeps the trim faithful on long paths; the default 2 px is
+  // tuned for the (much more common) measuring use case.
+  let stride = (1.0 : Float)
   if !inverted {
-    return measure.segment(d0, d1)
+    return measure.segment(d0, d1, step=stride)
   }
   let pb = PathBuilder::new()
   if d0 > (1.0e-4 : Float) {
-    let _ = pb.add_path(measure.segment((0.0 : Float), d0))
+    let _ = pb.add_path(measure.segment((0.0 : Float), d0, step=stride))
   }
   if total - d1 > (1.0e-4 : Float) {
-    let _ = pb.add_path(measure.segment(d1, total))
+    let _ = pb.add_path(measure.segment(d1, total, step=stride))
   }
   pb.build(fill_rule=FillRule::NonZero)
 }

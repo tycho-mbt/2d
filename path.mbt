@@ -765,9 +765,11 @@ pub fn PathMeasure::segment(
   self : PathMeasure,
   start : Float,
   stop : Float,
+  step? : Float = (2.0 : Float),
 ) -> Path {
   let d0 = @tmath.clamp_f(start, (0.0 : Float), self.total)
   let d1 = @tmath.clamp_f(stop, (0.0 : Float), self.total)
+  let stride = @tmath.max_f(step, (0.05 : Float))
   let b = PathBuilder::new()
   if d1 <= d0 {
     return b.build()
@@ -779,8 +781,8 @@ pub fn PathMeasure::segment(
     None => ()
   }
   let span = d1 - d0
-  let mut n = (span / (2.0 : Float)).to_int()
-  if Float::from_int(n) * (2.0 : Float) < span {
+  let mut n = (span / stride).to_int()
+  if Float::from_int(n) * stride < span {
     n = n + 1
   }
   if n < 1 {

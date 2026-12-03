@@ -384,6 +384,7 @@ fn boolean_core(
   b : Array[Array[Point]],
   rule_b : FillRule,
   op : PathOp,
+  out_rule : FillRule,
   scale : Double,
 ) -> Path {
   if a.length() == 0 && b.length() == 0 {
@@ -462,7 +463,7 @@ fn boolean_core(
     }
   }
   let contours = stitch(kept, scale)
-  build_polys_path(contours, FillRule::NonZero)
+  build_polys_path(contours, out_rule)
 }
 
 fn total_points(polys : Array[Array[Point]]) -> Int {
@@ -479,6 +480,7 @@ fn boolean_impl(
   b : Array[Array[Point]],
   rule_b : FillRule,
   op : PathOp,
+  out_rule : FillRule,
 ) -> Path? {
   if total_points(a) + total_points(b) > 1200 {
     // Coarsen once before giving up: the split/probe pass is O(E^2).
@@ -489,7 +491,7 @@ fn boolean_impl(
     let d2 = bbox_diag(b)
     if d1 > d2 { d1 } else { d2 }
   }
-  Some(boolean_core(a, rule_a, b, rule_b, op, scale))
+  Some(boolean_core(a, rule_a, b, rule_b, op, out_rule, scale))
 }
 
 ///|
@@ -509,25 +511,32 @@ pub fn Path::op_with_tolerance(
 ) -> Path? {
   let a = path_polys(self, tolerance)
   let b = path_polys(other, tolerance)
-  boolean_impl(a, self.fill_rule(), b, other.fill_rule(), op)
+  // Boolean results are oriented with the interior on the left, so NonZero is
+  // the canonical output rule regardless of the operands' rules.
+  boolean_impl(a, self.fill_rule(), b, other.fill_rule(), op, FillRule::NonZero)
 }
 
 ///|
 // Remove self-intersections and normalize the contour direction, keeping the
-// same filled region. Returns None for an empty path.
+// same filled region *and* the input fill rule. Returns None for an empty path.
 pub fn Path::simplify(self : Path) -> Path? {
   let polys = path_polys(self, (0.15 : Float))
   if polys.length() == 0 {
     return None
   }
-  boolean_impl(polys, self.fill_rule(), [], FillRule::NonZero, PathOp::Union)
+  boolean_impl(polys, self.fill_rule(), [], FillRule::NonZero, PathOp::Union, self.fill_rule())
 }
 
 ///|
-// Same as `simplify`, but the result is always a set of positive-winding
-// contours suitable for NonZero fills (an EvenOdd input is re-wound).
+// Same region, but always emitted as positive-winding contours with a NonZero
+// fill rule, so an EvenOdd path can be handed to pipelines that only implement
+// NonZero (the curve-patch and analytic-AA paths).
 pub fn Path::as_winding(self : Path) -> Path? {
-  self.simplify()
+  let polys = path_polys(self, (0.15 : Float))
+  if polys.length() == 0 {
+    return None
+  }
+  boolean_impl(polys, self.fill_rule(), [], FillRule::NonZero, PathOp::Union, FillRule::NonZero)
 }
 
 ///|
