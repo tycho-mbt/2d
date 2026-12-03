@@ -46,6 +46,8 @@ pub fn map_rect_aabb(Matrix3, Rect) -> Rect
 
 pub fn middle_out_indices(Int32) -> Array[Int32]
 
+pub fn msl_string_to_words(String) -> FixedArray[UInt32]
+
 pub fn oklab_to_linear_srgb(Float, Float, Float) -> (Float, Float, Float)
 
 pub fn oklab_to_oklch(Float, Float, Float) -> (Float, Float, Float)
@@ -67,6 +69,8 @@ pub fn perlin_noise_cpu(NoiseKind, Float, Float, Int32, Float, Float, Float, Int
 pub fn rasterize_coverage(Path, Matrix3, fill_rule? : FillRule, tolerance? : Float, max_area? : Int32) -> CoverageBitmap?
 
 pub fn route_path(Path, Paint, clip_complex? : Bool) -> PathRouteDecision
+
+pub fn runtime_effect_layout(uniform_binding? : Int32, push_binding? : Int32, sampler_binding? : Int32) -> @types.BindingLayout
 
 pub fn scale_bucket(Float) -> Int32
 
@@ -1385,6 +1389,35 @@ pub fn Renderer2D::set_msdf_min_size(Self, Float) -> Unit
 pub fn Renderer2D::set_png_decoder(Self, (Bytes) -> DecodedImage?) -> Unit
 pub fn Renderer2D::stats(Self) -> RenderStats
 
+pub struct RuntimeEffect2D {
+  // private fields
+}
+pub fn RuntimeEffect2D::bundle(Self) -> RuntimeShaderBundle
+pub fn RuntimeEffect2D::id(Self) -> UInt64
+pub fn RuntimeEffect2D::make_shader(Self, FixedArray[Float], child_images? : Array[Image2D], local_matrix? : Matrix3) -> Shader2D
+pub fn RuntimeEffect2D::name(Self) -> String
+pub fn RuntimeEffect2D::register(RuntimeShaderBundle) -> Self
+pub fn RuntimeEffect2D::registered_count() -> Int32
+
+pub(all) struct RuntimeShaderBundle {
+  name : String
+  spv_frag : FixedArray[UInt32]
+  wgsl_frag : String
+  msl_frag : String
+  dxil_frag : FixedArray[UInt32]
+  uniform_bytes : Int32
+  child_texture_slots : Int32
+  binding_layout : @types.BindingLayout
+}
+pub fn RuntimeShaderBundle::msl_words(Self) -> FixedArray[UInt32]
+
+pub(all) struct RuntimeShaderInstance {
+  effect : RuntimeEffect2D
+  uniforms : FixedArray[Float]
+  child_images : Array[Image2D]
+  local_matrix : Matrix3
+}
+
 #derive(Eq, @debug.Debug)
 pub(all) enum SamplingOptions {
   Nearest
@@ -1405,6 +1438,7 @@ pub(all) enum Shader2D {
   PerlinNoise(NoiseKind, Float, Float, Int32, Float)
   BlendShader(BlendMode2D, Shader2D, Shader2D)
   LocalMatrix(Matrix3, Shader2D)
+  Runtime(RuntimeShaderInstance)
   LinearGradientIn(GradientColorSpace, Point, Point, Array[GradientStop], TileMode)
   RadialGradientIn(GradientColorSpace, Point, Float, Array[GradientStop], TileMode)
   SweepGradientIn(GradientColorSpace, Point, Float, Float, Array[GradientStop], TileMode)

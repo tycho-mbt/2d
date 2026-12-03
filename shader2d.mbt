@@ -151,6 +151,9 @@ pub(all) enum Shader2D {
   // M4: extra local-space transform applied before the child shader is
   // evaluated (`child(m⁻¹ · p)`).
   LocalMatrix(Matrix3, Shader2D)
+  // M4: AOT runtime effect instance (see runtime_effect.mbt). Drawn through
+  // dedicated quad pipelines, not the batched prim path.
+  Runtime(RuntimeShaderInstance)
   // M3: gradients with an explicit interpolation space. The base variants
   // interpolate in the destination space (sRGB channel lerp).
   LinearGradientIn(GradientColorSpace, Point, Point, Array[GradientStop], TileMode)

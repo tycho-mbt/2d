@@ -10,6 +10,9 @@ const STOP_BYTES : Int = 32
 const PATH_VERT_FLOATS : Int = 2
 const PATH_VERT_BYTES : Int = 8
 
+// Runtime-effect UBO ring: per frame slot size (uniform blocks <= 1024 B).
+const RUNTIME_UBO_SLOT : Int = 16384
+
 // Fast-Path A vertex: pos (2) + coverage (1) + prim slot (1) = 16 B, the layout
 // `convex_aa.vert` reads (the prim slot is spare until paths share a prim batch).
 const AA_VERT_FLOATS : Int = 4
@@ -223,6 +226,13 @@ pub struct Renderer2D {
   // eager RGBA8 builds live in `filter_pipes` under their own keys like any
   // other variant.
   priv filter_pipes : Map[Int, @rhi.Pipeline]
+  // M4 runtime effects: pipeline cache keyed by
+  // (effect_id, blend, format, stencil-clip) and a double-slotted UBO ring
+  // (uniform blocks are <= 1024 B; 16 KiB per frame slot).
+  priv runtime_pipes : Map[UInt64, @rhi.Pipeline]
+  priv runtime_child_tex : Map[Int, @rhi.Texture]
+  priv runtime_ubo : @rhi.Buffer
+  priv mut runtime_ubo_cursor : Int
   // Inline color-filter matrices: one 4x5 row-major matrix per slot, 80 B
   // each, two frame slots. Prim instances reference a slot via `extra1`.
   priv cfmat_ssbo : @rhi.Buffer
@@ -989,6 +999,12 @@ pub fn Renderer2D::new(
     @rhi.BufferKind::Storage,
     @rhi.MemoryLocation::CpuToGpu,
   )
+  // Runtime-effect uniform ring: two frame slots of RUNTIME_UBO_SLOT bytes.
+  let runtime_ubo = dev.create_buffer_with(
+    2 * RUNTIME_UBO_SLOT,
+    @rhi.BufferKind::Uniform,
+    @rhi.MemoryLocation::CpuToGpu,
+  )
   let path_vbuf = dev.create_buffer_with(
     2 * max_path_verts_per_frame * PATH_VERT_BYTES,
     @rhi.BufferKind::Vertex,
@@ -1083,7 +1099,11 @@ pub fn Renderer2D::new(
     composite_ds_mul_pipe,
     blur_pipe,
     filter_pipes: {},
+    runtime_ubo_cursor: 0,
     cfmat_ssbo,
+    runtime_pipes: {},
+    runtime_child_tex: {},
+    runtime_ubo,
     cf_slot_cursor: 0,
     cf_slot_map: {},
     lut_cache: {},
@@ -1195,6 +1215,15 @@ pub fn Renderer2D::destroy(self : Renderer2D) -> Unit {
     e.tex.destroy()
   }
   self.image_tex.clear()
+  for _, t in self.runtime_child_tex {
+    t.destroy()
+  }
+  self.runtime_child_tex.clear()
+  for _, p in self.runtime_pipes {
+    p.destroy()
+  }
+  self.runtime_pipes.clear()
+  self.runtime_ubo.destroy()
   match self.bindless_heap {
     Some(h) => {
       if self.coverage_tex_id >= 0 {
@@ -1798,6 +1827,23 @@ fn Renderer2D::resolve_shader_base(
         // Singular matrix or non-inline child: resolve the child as-is.
         _ => self.resolve_shader_base({ ..paint, shader: Some(child) })
       }
+    Some(Shader2D::Runtime(_inst)) =>
+      // Marker only: Runtime prims bypass the batched prim path and draw
+      // through their dedicated pipeline in the replay ops.
+      rs(
+        paint.color,
+        (9.0 : Float),
+        (0.0 : Float),
+        (0.0 : Float),
+        (0.0 : Float),
+        (0.0 : Float),
+        (0.0 : Float),
+        (0.0 : Float),
+        (0.0 : Float),
+        (0.0 : Float),
+        (0.0 : Float),
+        None,
+      )
     Some(Shader2D::ImagePattern(img, mat, sampling, tx, ty)) => {
       let (au0, av0, au1, av1) = self.ensure_image_uv(img)
       let iw = if img.width > 0 { Float::from_int(img.width) } else { (1.0 : Float) }
@@ -2288,6 +2334,258 @@ fn Renderer2D::active_cmd(self : Renderer2D) -> @rhi.CommandBuffer {
   }
 }
 
+///|
+/// Lazily build (and cache) the pipeline for a runtime-effect draw. Keyed by
+/// (effect id, blend index, color format, stencil-clip flag); advanced blend
+/// modes degrade to SrcOver because they have no fixed-function spelling.
+fn Renderer2D::runtime_pipe_for(
+  self : Renderer2D,
+  inst : RuntimeShaderInstance,
+  clip : Bool,
+) -> @rhi.Pipeline raise @rhi.RhiError {
+  let bundle = inst.effect.bundle()
+  let blend = if self.cur_blend.is_hardware_blended() {
+    self.cur_blend
+  } else {
+    BlendMode2D::SrcOver
+  }
+  let fi = color_format_index(self.cur_color_format)
+  let clip_bit : UInt64 = if clip { 1UL } else { 0UL }
+  let key = inst.effect.id() * 4096UL + fi.to_uint64() * 128UL + blend.index().to_uint64() * 2UL + clip_bit
+  match self.runtime_pipes.get(key) {
+    Some(p) => return p
+    None => ()
+  }
+  let desc = if clip {
+    @rhi.PipelineDesc::from_spirv(
+      spv_filter_pass_vert,
+      bundle.spv_frag,
+      blend_mode=blend.to_rhi(),
+      blend_state?=blend.to_blend_state(),
+      cull_mode=@rhi.CullMode::None,
+      color_format=self.cur_color_format,
+      depth_format=@rhi.TextureFormat::Depth24Stencil8,
+      stencil=self.st_test_clip,
+    )
+  } else {
+    @rhi.PipelineDesc::from_spirv(
+      spv_filter_pass_vert,
+      bundle.spv_frag,
+      blend_mode=blend.to_rhi(),
+      blend_state?=blend.to_blend_state(),
+      cull_mode=@rhi.CullMode::None,
+      color_format=self.cur_color_format,
+      depth_format=@rhi.TextureFormat::Depth24Stencil8,
+    )
+  }
+  let desc2 = match self.dev.shader_language() {
+    @rhi.ShaderLanguage::Wgsl => {
+      let swapped = desc.with_wgsl(wgsl_advanced_blend_vert, bundle.wgsl_frag)
+      { ..swapped, layout: bundle.binding_layout }
+    }
+    @rhi.ShaderLanguage::Dxil => { ..desc, vert: dxil_filter_pass_vert, frag: bundle.dxil_frag }
+    @rhi.ShaderLanguage::Msl =>
+      { ..desc, vert: msl_filter_pass_vert, frag: msl_string_to_words(bundle.msl_frag) }
+    _ => desc
+  }
+  let pipe = self.dev.create_graphics_pipeline(desc2)
+  self.runtime_pipes[key] = pipe
+  pipe
+}
+
+///|
+/// Dedicated texture for a runtime-effect child image (separate from the
+/// bindless promotion cache: runtime pipelines sample fixed slots).
+fn Renderer2D::ensure_runtime_child_texture(
+  self : Renderer2D,
+  img : Image2D,
+) -> @rhi.Texture? raise @rhi.RhiError {
+  match img.texture {
+    Some(tex) => return Some(tex)
+    None => ()
+  }
+  if img.width <= 0 || img.height <= 0 || img.pixels.length() == 0 {
+    return None
+  }
+  match self.runtime_child_tex.get(img.id) {
+    Some(tex) => return Some(tex)
+    None => ()
+  }
+  let fmt = if img.srgb {
+    @rhi.TextureFormat::RGBA8Srgb
+  } else {
+    @rhi.TextureFormat::RGBA8
+  }
+  let tex = self.dev.create_texture_format(
+    img.width,
+    img.height,
+    fmt,
+    image_upload_pixels(img),
+  )
+  self.runtime_child_tex[img.id] = tex
+  Some(tex)
+}
+
+///|
+/// Draw one runtime-effect quad covering `rect` (prim-local space). The
+/// vertex stage is the shared `filter_pass.vert`; the fragment stage comes
+/// from the effect's AOT bundle. Uniforms ride a per-frame ring buffer and
+/// child textures bind to slots 0..3.
+///
+/// Restrictions (documented in runtime_effect.mbt): the active transform must
+/// be axis-aligned, and rounded corners are not masked (the effect covers the
+/// bounding rect). Degenerate cases fall back to a solid fill with the paint
+/// colour.
+fn Renderer2D::draw_runtime_quad(
+  self : Renderer2D,
+  cmd : @rhi.CommandBuffer,
+  inst : RuntimeShaderInstance,
+  rect : Rect,
+  paint : Paint,
+) -> Unit raise @rhi.RhiError {
+  let m = self.cur_transform.concat(inst.local_matrix)
+  let inv_ok = match m.invert() {
+    Some(_) => true
+    None => false
+  }
+  if !self.cur_transform.is_axis_aligned() ||
+    self.cur_transform.has_perspective() ||
+    !inv_ok {
+      // Solid fallback: emit a plain fill prim.
+      let solid = { ..paint, shader: None }
+      let sh = self.resolve_shader_base(solid)
+      self.emit_prim(
+        cmd,
+        rect.x,
+        rect.y,
+        rect.width,
+        rect.height,
+        (0.0 : Float),
+        (0.0 : Float),
+        (0.0 : Float),
+        (0.0 : Float),
+        paint.color,
+        Color::transparent(),
+        (0.0 : Float),
+        (0.0 : Float),
+        (0.0 : Float),
+        (0.0 : Float),
+        (0.0 : Float),
+        (0.0 : Float),
+        (0.0 : Float),
+        (0.0 : Float),
+        sh.grad_type,
+        (0.0 : Float),
+        (0.0 : Float),
+        (0.0 : Float),
+        (0.0 : Float),
+        (0.0 : Float),
+        (0.0 : Float),
+        (0.0 : Float),
+      )
+      return
+    }
+  self.flush_prims(cmd)
+  let clip = self.has_stencil_clip
+  let pipe = self.runtime_pipe_for(inst, clip)
+  cmd.bind_pipeline(pipe)
+  if clip {
+    cmd.set_stencil_reference(128)
+  }
+  // Instance uniforms through the per-frame ring.
+  let bundle = inst.effect.bundle()
+  let ub = bundle.uniform_bytes
+  if ub > 0 {
+    let slot = (self.active_slot % 2) * RUNTIME_UBO_SLOT
+    let aligned = (ub + 255) / 256 * 256
+    if self.runtime_ubo_cursor + aligned > RUNTIME_UBO_SLOT {
+      self.runtime_ubo_cursor = 0
+    }
+    let offset = slot + self.runtime_ubo_cursor
+    self.runtime_ubo.upload_floats(inst.uniforms, offset, inst.uniforms.length())
+    self.upload_bytes = self.upload_bytes + ub
+    self.runtime_ubo_cursor = self.runtime_ubo_cursor + aligned
+    cmd.bind_uniform(pipe, 0, self.runtime_ubo, offset, ub)
+  }
+  // Child textures, slot k -> texture binding k (sampler_base + k).
+  for k = 0; k < inst.child_images.length(); k = k + 1 {
+    match self.ensure_runtime_child_texture(inst.child_images[k]) {
+      Some(tex) => cmd.bind_texture(pipe, k, tex, self.sampler)
+      None => ()
+    }
+  }
+  // Push block (filter_pass.vert FilterPC, 24 floats):
+  //   dst_rect = axis-aligned screen bbox of the transformed rect (normalized)
+  //   uv0      = inv(local_matrix) mapped rect corners -> v_uv0 (frag coord)
+  //   params   = (target_w, target_h)
+  let fw = Float::from_int(self.active_w)
+  let fh = Float::from_int(self.active_h)
+  let scr = self.cur_transform.map_rect(rect)
+  let lx0 = rect.x
+  let ly0 = rect.y
+  let lx1 = rect.right()
+  let ly1 = rect.bottom()
+  let c0 = m.map_point(Point::new(lx0, ly0))
+  let c1 = m.map_point(Point::new(lx1, ly1))
+  cmd.push_constants_floats(
+    pipe,
+    [
+      scr.x / fw,
+      scr.y / fh,
+      scr.width / fw,
+      scr.height / fh,
+      c0.x,
+      c0.y,
+      c1.x,
+      c1.y,
+      (0.0 : Float),
+      (0.0 : Float),
+      (0.0 : Float),
+      (0.0 : Float),
+      fw,
+      fh,
+      (0.0 : Float),
+      (0.0 : Float),
+      (0.0 : Float),
+      (0.0 : Float),
+      (0.0 : Float),
+      (0.0 : Float),
+      (0.0 : Float),
+      (0.0 : Float),
+      (0.0 : Float),
+      (0.0 : Float),
+    ],
+    0,
+  )
+  cmd.set_scissor(
+    self.cur_scissor.x.to_int(),
+    self.cur_scissor.y.to_int(),
+    self.cur_scissor.width.to_int(),
+    self.cur_scissor.height.to_int(),
+  )
+  cmd.draw_instanced(6, 1, 0, 0)
+  self.prim_draw_count = self.prim_draw_count + 1
+}
+
+///|
+/// Replay entry for a Runtime shader on rect-ish prims. Falls back to the
+/// ordinary prim path when the paint carries no runtime shader.
+fn Renderer2D::maybe_draw_runtime(
+  self : Renderer2D,
+  cmd : @rhi.CommandBuffer,
+  paint : Paint,
+  rect : Rect,
+) -> Bool raise @rhi.RhiError {
+  match paint.shader {
+    Some(Shader2D::Runtime(inst)) => {
+      self.draw_runtime_quad(cmd, inst, rect, paint)
+      true
+    }
+    _ => false
+  }
+}
+
+///|
 fn Renderer2D::flush_atlas_uploads(self : Renderer2D) -> Unit raise @rhi.RhiError {
   self.glyph_cache.atlas.flush_uploads()
   self.glyph_cache.msdf_atlas.flush_uploads()
@@ -5119,6 +5417,10 @@ fn Renderer2D::replay_op(
         self.replay_op(cmd, DrawOp::DrawRRect(RRect::from_rect(r), paint))
       DrawOp::DrawRRect(rr, paint) => {
         self.set_blend(cmd, paint.blend_mode)
+        if self.maybe_draw_runtime(cmd, paint, rr.rect) {
+          // Rounded corners are not masked by the runtime path; the effect
+          // covers the bounding rect (documented in runtime_effect.mbt).
+        } else {
         let sh = self.resolve_paint_shader(paint)
         let (bw, border_col, stroke_only) = match paint.style {
           PaintStyle::Fill => ((0.0 : Float), Color::transparent(), (0.0 : Float))
@@ -5158,9 +5460,17 @@ fn Renderer2D::replay_op(
           radii_y=(rr.tl_y, rr.tr_y, rr.br_y, rr.bl_y),
           gp_ext=sh.gp_ext,
         )
+        }
       }
       DrawOp::DrawCircle(center, radius, paint) => {
         self.set_blend(cmd, paint.blend_mode)
+        if self.maybe_draw_runtime(
+          cmd,
+          paint,
+          Rect::new(center.x - radius, center.y - radius, radius * (2.0 : Float), radius * (2.0 : Float)),
+        ) {
+          // The effect covers the bounding rect of the circle.
+        } else {
         let sh = self.resolve_paint_shader(paint)
         let (bw, border_col, stroke_only) = match paint.style {
           PaintStyle::Fill => ((0.0 : Float), Color::transparent(), (0.0 : Float))
@@ -5200,6 +5510,7 @@ fn Renderer2D::replay_op(
           extra1=sh.extra1,
           gp_ext=sh.gp_ext,
         )
+        }
       }
       DrawOp::DrawLine(p0, p1, paint) => {
         self.set_blend(cmd, paint.blend_mode)
@@ -5621,6 +5932,7 @@ fn Renderer2D::reset_frame_state(
   // the dedup map restart so matrices re-upload (and dedup) every frame.
   self.cf_slot_cursor = 0
   self.cf_slot_map.clear()
+  self.runtime_ubo_cursor = 0
   // Reclaim overflow prim buffers that have been idle for several frames (the
   // extra slack covers the 2-frames-in-flight submissions).
   while self.overflow_prim_ssbos.length() > 0 {
