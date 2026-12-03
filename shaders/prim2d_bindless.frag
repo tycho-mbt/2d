@@ -191,31 +191,31 @@ vec4 grad_mix(vec4 c0, vec4 c1, float f) {
     vec3 lin = oklab_to_linear_srgb(mix(lab0, lab1, f));
     return vec4(clamp(encode_srgb(lin), 0.0, 1.0), a);
   }
-  vec3 lch0 = lab0;
-  vec3 lch1 = lab1;
-  lch0.z = atan(lch0.z, lch0.y);
-  lch1.z = atan(lch1.z, lch1.y);
-  if (lch0.z < 0.0) lch0.z += 6.2831853;
-  if (lch1.z < 0.0) lch1.z += 6.2831853;
-  float ch0 = lch0.y;
-  float ch1 = lch1.y;
+  float b0 = lab0.z;
+  float b1 = lab1.z;
+  float ch0 = sqrt(lab0.y * lab0.y + b0 * b0);
+  float ch1 = sqrt(lab1.y * lab1.y + b1 * b1);
+  float h0 = atan(b0, lab0.y);
+  float h1 = atan(b1, lab1.y);
+  if (h0 < 0.0) h0 += 6.2831853;
+  if (h1 < 0.0) h1 += 6.2831853;
   float eps = 1e-5;
   float hf;
   float cf;
   if (ch0 < eps) {
-    hf = lch1.z;
+    hf = h1;
     cf = ch1 * f;
   } else if (ch1 < eps) {
-    hf = lch0.z;
+    hf = h0;
     cf = ch0 * (1.0 - f);
   } else {
-    float dh = lch1.z - lch0.z;
+    float dh = h1 - h0;
     if (dh > 3.14159265) dh -= 6.2831853;
     if (dh < -3.14159265) dh += 6.2831853;
-    hf = lch0.z + dh * f;
+    hf = h0 + dh * f;
     cf = mix(ch0, ch1, f);
   }
-  float lf = mix(lch0.x, lch1.x, f);
+  float lf = mix(lab0.x, lab1.x, f);
   vec3 lab = vec3(lf, cf * cos(hf), cf * sin(hf));
   vec3 lin = oklab_to_linear_srgb(lab);
   return vec4(clamp(encode_srgb(lin), 0.0, 1.0), a);
