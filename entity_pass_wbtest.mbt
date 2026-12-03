@@ -116,7 +116,7 @@ test "layers with filters keep their own pass and shrink to content" {
   let c = Canvas::new()
   let _ = c.save_layer(
     bounds=Rect::new((0.0 : Float), (0.0 : Float), (200.0 : Float), (200.0 : Float)),
-    paint=Paint::new(image_filter=ImageFilter::Blur((4.0 : Float), (4.0 : Float), TileMode::Clamp)),
+    paint=Paint::new(image_filter=ImageFilter::Blur((4.0 : Float), (4.0 : Float), TileMode::Clamp, None)),
   )
   c.draw_rect(Rect::new((40.0 : Float), (50.0 : Float), (20.0 : Float), (10.0 : Float)), wb_ok())
   c.restore()
@@ -156,7 +156,7 @@ test "layers outside the viewport are culled" {
   let c = Canvas::new()
   let _ = c.save_layer(
     bounds=Rect::new((500.0 : Float), (500.0 : Float), (50.0 : Float), (50.0 : Float)),
-    paint=Paint::new(image_filter=ImageFilter::Blur((2.0 : Float), (2.0 : Float), TileMode::Clamp)),
+    paint=Paint::new(image_filter=ImageFilter::Blur((2.0 : Float), (2.0 : Float), TileMode::Clamp, None)),
   )
   c.draw_rect(Rect::new((500.0 : Float), (500.0 : Float), (40.0 : Float), (40.0 : Float)), wb_ok())
   c.restore()
@@ -171,12 +171,12 @@ test "nested layer passes are scheduled children first" {
   let c = Canvas::new()
   let _ = c.save_layer(
     bounds=Rect::new((10.0 : Float), (10.0 : Float), (100.0 : Float), (100.0 : Float)),
-    paint=Paint::new(image_filter=ImageFilter::Blur((3.0 : Float), (3.0 : Float), TileMode::Clamp)),
+    paint=Paint::new(image_filter=ImageFilter::Blur((3.0 : Float), (3.0 : Float), TileMode::Clamp, None)),
   )
   c.draw_rect(Rect::new((20.0 : Float), (20.0 : Float), (30.0 : Float), (30.0 : Float)), wb_ok())
   let _ = c.save_layer(
     bounds=Rect::new((40.0 : Float), (40.0 : Float), (60.0 : Float), (60.0 : Float)),
-    paint=Paint::new(image_filter=ImageFilter::ColorMatrix(FixedArray::make(20, (0.0 : Float)))),
+    paint=Paint::new(image_filter=ImageFilter::color_matrix(FixedArray::make(20, (0.0 : Float)))),
   )
   c.draw_rect(Rect::new((50.0 : Float), (50.0 : Float), (20.0 : Float), (20.0 : Float)), wb_ok())
   c.restore()

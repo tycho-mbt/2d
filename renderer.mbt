@@ -1354,6 +1354,20 @@ fn tile_mode_int(t : TileMode) -> Int {
 }
 
 ///|
+/// Per-gradient interpolation-space code shared with `prim2d.frag`
+/// (`v_grad_extra.x` for gradient kinds 1..3):
+/// 0 = destination space, 1 = sRGB, 2 = linear sRGB, 3 = Oklab, 4 = Oklch.
+fn gradient_space_code(space : GradientColorSpace) -> Float {
+  match space {
+    GradientColorSpace::Destination => (0.0 : Float)
+    GradientColorSpace::SRGB => (1.0 : Float)
+    GradientColorSpace::SRGBLinear => (2.0 : Float)
+    GradientColorSpace::Oklab => (3.0 : Float)
+    GradientColorSpace::Oklch => (4.0 : Float)
+  }
+}
+
+///|
 fn Renderer2D::resolve_paint_shader(
   self : Renderer2D,
   paint : Paint,
@@ -1451,6 +1465,71 @@ fn Renderer2D::resolve_paint_shader(
         stop_off: soff,
         stop_cnt: scnt,
         extra0: (0.0 : Float),
+        extra1: (0.0 : Float),
+        u0: (0.0 : Float),
+        v0: (0.0 : Float),
+        u1: (0.0 : Float),
+        v1: (0.0 : Float),
+      }
+    }
+    Some(Shader2D::LinearGradientIn(space, p0, p1, stops, tile)) => {
+      let (soff, scnt) = self.push_gradient_stops(stops)
+      let c0 = if stops.length() > 0 { stops[0].color } else { paint.color }
+      {
+        fill: c0,
+        grad_type: (1.0 : Float),
+        tile_mode: tile_mode_float(tile),
+        gp0: p0.x,
+        gp1: p0.y,
+        gp2: p1.x,
+        gp3: p1.y,
+        stop_off: soff,
+        stop_cnt: scnt,
+        // extra0 carries the per-gradient interpolation-space code for the
+        // non-image shader kinds; prim2d.frag reads it from v_grad_extra.x.
+        extra0: gradient_space_code(space),
+        extra1: (0.0 : Float),
+        u0: (0.0 : Float),
+        v0: (0.0 : Float),
+        u1: (0.0 : Float),
+        v1: (0.0 : Float),
+      }
+    }
+    Some(Shader2D::RadialGradientIn(space, center, radius, stops, tile)) => {
+      let (soff, scnt) = self.push_gradient_stops(stops)
+      let c0 = if stops.length() > 0 { stops[0].color } else { paint.color }
+      {
+        fill: c0,
+        grad_type: (2.0 : Float),
+        tile_mode: tile_mode_float(tile),
+        gp0: center.x,
+        gp1: center.y,
+        gp2: radius,
+        gp3: (0.0 : Float),
+        stop_off: soff,
+        stop_cnt: scnt,
+        extra0: gradient_space_code(space),
+        extra1: (0.0 : Float),
+        u0: (0.0 : Float),
+        v0: (0.0 : Float),
+        u1: (0.0 : Float),
+        v1: (0.0 : Float),
+      }
+    }
+    Some(Shader2D::SweepGradientIn(space, center, a0, a1, stops, tile)) => {
+      let (soff, scnt) = self.push_gradient_stops(stops)
+      let c0 = if stops.length() > 0 { stops[0].color } else { paint.color }
+      {
+        fill: c0,
+        grad_type: (3.0 : Float),
+        tile_mode: tile_mode_float(tile),
+        gp0: center.x,
+        gp1: center.y,
+        gp2: a0,
+        gp3: a1,
+        stop_off: soff,
+        stop_cnt: scnt,
+        extra0: gradient_space_code(space),
         extra1: (0.0 : Float),
         u0: (0.0 : Float),
         v0: (0.0 : Float),
@@ -1620,29 +1699,14 @@ fn Renderer2D::emit_prim(
 }
 
 ///|
+/// Number of hardware-blendable pipeline variants in `blend_prims`. Advanced
+/// blend modes (15 of the 29) never enter the batched pipeline path; they are
+/// intercepted at the draw sites and routed through the advanced-blend pass.
 const BLEND_MODE_COUNT : Int = 17
 
 ///|
 fn blend_mode_index(b : BlendMode2D) -> Int {
-  match b {
-    BlendMode2D::SrcOver => 0
-    BlendMode2D::Src => 1
-    BlendMode2D::Dst => 2
-    BlendMode2D::DstOver => 3
-    BlendMode2D::SrcIn => 4
-    BlendMode2D::DstIn => 5
-    BlendMode2D::SrcOut => 6
-    BlendMode2D::DstOut => 7
-    BlendMode2D::SrcAtop => 8
-    BlendMode2D::DstAtop => 9
-    BlendMode2D::Xor => 10
-    BlendMode2D::Plus => 11
-    BlendMode2D::Multiply => 12
-    BlendMode2D::Screen => 13
-    BlendMode2D::Darken => 14
-    BlendMode2D::Lighten => 15
-    BlendMode2D::Clear => 16
-  }
+  b.index()
 }
 
 ///|
@@ -1665,6 +1729,14 @@ fn Renderer2D::prim_pipe_for(
   blend : BlendMode2D,
 ) -> @rhi.Pipeline raise @rhi.RhiError {
   let fi = color_format_index(self.cur_color_format)
+  // Advanced modes are intercepted at the draw sites; the batched path can
+  // only ever see hardware-blendable modes. The clamp keeps a stray advanced
+  // index from leaving the cache bounds.
+  let blend_idx = if blend.is_hardware_blended() {
+    blend_mode_index(blend)
+  } else {
+    blend_mode_index(BlendMode2D::SrcOver)
+  }
   if blend == BlendMode2D::SrcOver && fi == 0 {
     return match (has_clip, self.prim_bindless_clip_pipe, self.prim_bindless_pipe) {
       (true, Some(bcp), _) => bcp
@@ -1678,7 +1750,7 @@ fn Renderer2D::prim_pipe_for(
     _ => false
   }
   let variant = (if has_clip { 1 } else { 0 }) + (if use_bindless { 2 } else { 0 })
-  let idx = fi * (BLEND_MODE_COUNT * 4) + blend_mode_index(blend) * 4 + variant
+  let idx = fi * (BLEND_MODE_COUNT * 4) + blend_idx * 4 + variant
   match self.blend_prims[idx] {
     Some(p) => p
     None => {
@@ -3051,32 +3123,12 @@ fn Renderer2D::try_draw_coverage(
 }
 
 ///|
-// Map a Paint color filter onto the layer's color-matrix path. Blend filters
-// are supported for Multiply/Screen (both are affine for a constant color).
+// Map a Paint color filter onto the layer's color-matrix path. Any affine
+// chain (matrix / constant blend / luma / lerp, incl. merged Compose) folds
+// into one 4x5 matrix; non-affine leaves (Table, gamma) stay `None` and are
+// evaluated by the filter pass instead.
 fn color_filter_matrix(cf : ColorFilter) -> FixedArray[Float]? {
-  match cf {
-    ColorFilter::Matrix(m) => Some(m)
-    ColorFilter::Blend(c, BlendMode2D::Multiply) => {
-      let m : FixedArray[Float] = FixedArray::make(20, (0.0 : Float))
-      m[0] = c.r
-      m[6] = c.g
-      m[12] = c.b
-      m[18] = (1.0 : Float)
-      Some(m)
-    }
-    ColorFilter::Blend(c, BlendMode2D::Screen) => {
-      let m : FixedArray[Float] = FixedArray::make(20, (0.0 : Float))
-      m[0] = (1.0 : Float) - c.r
-      m[4] = c.r
-      m[6] = (1.0 : Float) - c.g
-      m[9] = c.g
-      m[12] = (1.0 : Float) - c.b
-      m[14] = c.b
-      m[18] = (1.0 : Float)
-      Some(m)
-    }
-    _ => None
-  }
+  cf.as_matrix()
 }
 
 ///|
@@ -3327,7 +3379,7 @@ fn Renderer2D::draw_path_gpu(
     let dst_r = Rect::new(bx, by, Float::from_int(bw), Float::from_int(bh))
 
     match paint.image_filter {
-      Some(ImageFilter::Blur(sx, sy, _)) => {
+      Some(ImageFilter::Blur(sx, sy, _, _)) => {
         let (btex, bbw, bbh) = self.run_blur_passes(
           cmd,
           res_col,
@@ -3345,7 +3397,7 @@ fn Renderer2D::draw_path_gpu(
         let bv1 = Float::from_int(bbh) / Float::from_int(btex.height())
         self.composite_texture(cmd, btex, (0.0 : Float), (0.0 : Float), bu1, bv1, dst_r, Color::white(), paint.blend_mode, self.cur_clip_rrect)
       }
-      Some(ImageFilter::DropShadow(dx, dy, sx, sy, scol)) => {
+      Some(ImageFilter::DropShadow(dx, dy, sx, sy, scol, shadow_only, _)) => {
         let (btex, bbw, bbh) = self.run_blur_passes(
           cmd,
           res_col,
@@ -3361,12 +3413,29 @@ fn Renderer2D::draw_path_gpu(
         self.begin_target_pass(cmd, otex, ods, ow, oh, @rhi.LoadOp::Load, Color::transparent(), @rhi.LoadOp::Load)
         let bu1 = Float::from_int(bbw) / Float::from_int(btex.width())
         let bv1 = Float::from_int(bbh) / Float::from_int(btex.height())
-        self.composite_texture(cmd, btex, (0.0 : Float), (0.0 : Float), bu1, bv1, dst_r.offset(dx, dy), scol, paint.blend_mode, self.cur_clip_rrect, mode=(3.0 : Float))
-        self.composite_texture(cmd, res_col, (0.0 : Float), (0.0 : Float), su1, sv1, dst_r, Color::white(), paint.blend_mode, self.cur_clip_rrect)
+        if shadow_only {
+          self.composite_texture(cmd, btex, (0.0 : Float), (0.0 : Float), bu1, bv1, dst_r.offset(dx, dy), scol, paint.blend_mode, self.cur_clip_rrect, mode=(3.0 : Float))
+        } else {
+          self.composite_texture(cmd, btex, (0.0 : Float), (0.0 : Float), bu1, bv1, dst_r.offset(dx, dy), scol, paint.blend_mode, self.cur_clip_rrect, mode=(3.0 : Float))
+          self.composite_texture(cmd, res_col, (0.0 : Float), (0.0 : Float), su1, sv1, dst_r, Color::white(), paint.blend_mode, self.cur_clip_rrect)
+        }
       }
-      Some(ImageFilter::ColorMatrix(mat)) => {
+      Some(ImageFilter::ColorFilterNode(cf, _)) =>
+        match color_filter_matrix(cf) {
+          Some(mat) => {
+            self.begin_target_pass(cmd, otex, ods, ow, oh, @rhi.LoadOp::Load, Color::transparent(), @rhi.LoadOp::Load)
+            self.composite_texture(cmd, res_col, (0.0 : Float), (0.0 : Float), su1, sv1, dst_r, Color::white(), paint.blend_mode, self.cur_clip_rrect, mode=(2.0 : Float), color_matrix=mat)
+          }
+          None => {
+            self.begin_target_pass(cmd, otex, ods, ow, oh, @rhi.LoadOp::Load, Color::transparent(), @rhi.LoadOp::Load)
+            self.composite_texture(cmd, res_col, (0.0 : Float), (0.0 : Float), su1, sv1, dst_r, Color::white(), paint.blend_mode, self.cur_clip_rrect)
+          }
+        }
+      Some(_) => {
+        // Other DAG nodes are evaluated by the layer path; the queue_path
+        // fast path only handles the simple direct nodes.
         self.begin_target_pass(cmd, otex, ods, ow, oh, @rhi.LoadOp::Load, Color::transparent(), @rhi.LoadOp::Load)
-        self.composite_texture(cmd, res_col, (0.0 : Float), (0.0 : Float), su1, sv1, dst_r, Color::white(), paint.blend_mode, self.cur_clip_rrect, mode=(2.0 : Float), color_matrix=mat)
+        self.composite_texture(cmd, res_col, (0.0 : Float), (0.0 : Float), su1, sv1, dst_r, Color::white(), paint.blend_mode, self.cur_clip_rrect)
       }
       None => {
         self.begin_target_pass(cmd, otex, ods, ow, oh, @rhi.LoadOp::Load, Color::transparent(), @rhi.LoadOp::Load)
@@ -4111,13 +4180,13 @@ fn Renderer2D::replay_op(
           Some(f) => Some(f)
           None =>
             match paint.mask_filter {
-              Some(MaskFilter::Blur(sx, sy)) =>
-                Some(ImageFilter::Blur(sx, sy, TileMode::Clamp))
+              Some(MaskFilter::Blur(sx, sy, _)) =>
+                Some(ImageFilter::Blur(sx, sy, TileMode::Clamp, None))
               None =>
                 match paint.color_filter {
                   Some(cf) =>
                     match color_filter_matrix(cf) {
-                      Some(m) => Some(ImageFilter::ColorMatrix(m))
+                      Some(m) => Some(ImageFilter::color_matrix(m))
                       None => None
                     }
                   None => None
@@ -4186,8 +4255,10 @@ fn Renderer2D::replay_op(
           .intersect(self.cur_scissor)
         if !screen_r.is_empty() {
           let (sx, sy) = match filter {
-            ImageFilter::Blur(bx, by, _) => (bx, by)
-            ImageFilter::DropShadow(_, _, bx, by, _) => (bx, by)
+            ImageFilter::Blur(bx, by, _, _) => (bx, by)
+            ImageFilter::DropShadow(_, _, bx, by, _, _, _) => (bx, by)
+            ImageFilter::Dilate(rx, ry, _) => (rx, ry)
+            ImageFilter::Erode(rx, ry, _) => (rx, ry)
             _ => ((4.0 : Float), (4.0 : Float))
           }
           cmd.end_render_pass()
@@ -4252,7 +4323,7 @@ fn Renderer2D::replay_op(
               let mut shadow_v1 = (1.0 : Float)
               if !st.layer_empty {
                 match st.layer_paint.image_filter {
-                  Some(ImageFilter::Blur(sx, sy, _)) => {
+                  Some(ImageFilter::Blur(sx, sy, _, _)) => {
                     let (btex, bw, bh) = self.run_blur_passes(
                       cmd,
                       ltex,
@@ -4269,7 +4340,7 @@ fn Renderer2D::replay_op(
                     src_u1 = Float::from_int(bw) / Float::from_int(btex.width())
                     src_v1 = Float::from_int(bh) / Float::from_int(btex.height())
                   }
-                  Some(ImageFilter::DropShadow(_, _, sx, sy, _)) => {
+                  Some(ImageFilter::DropShadow(_, _, sx, sy, _, _, _)) => {
                     let (btex, bw, bh) = self.run_blur_passes(
                       cmd,
                       ltex,
@@ -4307,7 +4378,7 @@ fn Renderer2D::replay_op(
               self.has_stencil_clip = st.has_stencil_clip
               if !st.layer_empty {
                 match (st.layer_paint.image_filter, shadow_tex) {
-                  (Some(ImageFilter::DropShadow(dx, dy, _, _, scol)), Some(stex)) =>
+                  (Some(ImageFilter::DropShadow(dx, dy, _, _, scol, _, _)), Some(stex)) =>
                     self.composite_texture(
                       cmd,
                       stex,
@@ -4324,21 +4395,37 @@ fn Renderer2D::replay_op(
                   _ => ()
                 }
                 match st.layer_paint.image_filter {
-                  Some(ImageFilter::ColorMatrix(mat)) =>
-                    self.composite_texture(
-                      cmd,
-                      draw_tex,
-                      (0.0 : Float),
-                      (0.0 : Float),
-                      src_u1,
-                      src_v1,
-                      st.layer_rect,
-                      st.layer_paint.color,
-                      st.layer_paint.blend_mode,
-                      None,
-                      mode=(2.0 : Float),
-                      color_matrix=mat,
-                    )
+                  Some(ImageFilter::ColorFilterNode(cf, _)) =>
+                    match color_filter_matrix(cf) {
+                      Some(mat) =>
+                        self.composite_texture(
+                          cmd,
+                          draw_tex,
+                          (0.0 : Float),
+                          (0.0 : Float),
+                          src_u1,
+                          src_v1,
+                          st.layer_rect,
+                          st.layer_paint.color,
+                          st.layer_paint.blend_mode,
+                          None,
+                          mode=(2.0 : Float),
+                          color_matrix=mat,
+                        )
+                      None =>
+                        self.composite_texture(
+                          cmd,
+                          draw_tex,
+                          (0.0 : Float),
+                          (0.0 : Float),
+                          src_u1,
+                          src_v1,
+                          st.layer_rect,
+                          st.layer_paint.color,
+                          st.layer_paint.blend_mode,
+                          None,
+                        )
+                    }
                   _ =>
                     self.composite_texture(
                       cmd,
@@ -5120,7 +5207,7 @@ fn Renderer2D::prepare_layer_post(
   let mut shadow_u1 = (1.0 : Float)
   let mut shadow_v1 = (1.0 : Float)
   match paint.image_filter {
-    Some(ImageFilter::Blur(sx, sy, _)) => {
+    Some(ImageFilter::Blur(sx, sy, _, _)) => {
       let (btex, bw, bh) = self.run_blur_passes(
         cmd,
         layer_tex,
@@ -5137,7 +5224,7 @@ fn Renderer2D::prepare_layer_post(
       src_u1 = Float::from_int(bw) / Float::from_int(btex.width())
       src_v1 = Float::from_int(bh) / Float::from_int(btex.height())
     }
-    Some(ImageFilter::DropShadow(_, _, sx, sy, _)) => {
+    Some(ImageFilter::DropShadow(_, _, sx, sy, _, _, _)) => {
       let (btex, bw, bh) = self.run_blur_passes(
         cmd,
         layer_tex,
@@ -5180,7 +5267,7 @@ fn Renderer2D::draw_layer_post(
   paint : Paint,
 ) -> Unit raise @rhi.RhiError {
   match (paint.image_filter, post.shadow) {
-    (Some(ImageFilter::DropShadow(dx, dy, _, _, scol)), Some(stex)) =>
+    (Some(ImageFilter::DropShadow(dx, dy, _, _, scol, _, _)), Some(stex)) =>
       self.composite_texture(
         cmd,
         stex,
@@ -5197,21 +5284,37 @@ fn Renderer2D::draw_layer_post(
     _ => ()
   }
   match paint.image_filter {
-    Some(ImageFilter::ColorMatrix(mat)) =>
-      self.composite_texture(
-        cmd,
-        post.tex,
-        post.u0,
-        post.v0,
-        post.u1,
-        post.v1,
-        layer_rect,
-        paint.color,
-        paint.blend_mode,
-        None,
-        mode=(2.0 : Float),
-        color_matrix=mat,
-      )
+    Some(ImageFilter::ColorFilterNode(cf, _)) =>
+      match color_filter_matrix(cf) {
+        Some(mat) =>
+          self.composite_texture(
+            cmd,
+            post.tex,
+            post.u0,
+            post.v0,
+            post.u1,
+            post.v1,
+            layer_rect,
+            paint.color,
+            paint.blend_mode,
+            None,
+            mode=(2.0 : Float),
+            color_matrix=mat,
+          )
+        None =>
+          self.composite_texture(
+            cmd,
+            post.tex,
+            post.u0,
+            post.v0,
+            post.u1,
+            post.v1,
+            layer_rect,
+            paint.color,
+            paint.blend_mode,
+            None,
+          )
+      }
     _ =>
       self.composite_texture(
         cmd,

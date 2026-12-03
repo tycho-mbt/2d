@@ -35,93 +35,6 @@ pub(all) enum TileMode {
 
 ///|
 #derive(Eq, Debug)
-pub(all) enum BlendMode2D {
-  SrcOver
-  Src
-  Dst
-  DstOver
-  SrcIn
-  DstIn
-  SrcOut
-  DstOut
-  SrcAtop
-  DstAtop
-  Xor
-  Plus
-  Multiply
-  Screen
-  Darken
-  Lighten
-  Clear
-}
-
-///|
-pub fn BlendMode2D::to_rhi(self : BlendMode2D) -> @rhi.BlendMode {
-  match self {
-    SrcOver => @rhi.BlendMode::Premultiplied
-    Src => @rhi.BlendMode::Opaque
-    Dst => @rhi.BlendMode::Opaque
-    DstOver => @rhi.BlendMode::Premultiplied
-    SrcIn => @rhi.BlendMode::SrcIn
-    DstIn => @rhi.BlendMode::DstIn
-    SrcOut => @rhi.BlendMode::Premultiplied
-    DstOut => @rhi.BlendMode::Premultiplied
-    SrcAtop => @rhi.BlendMode::Premultiplied
-    DstAtop => @rhi.BlendMode::Premultiplied
-    Xor => @rhi.BlendMode::Premultiplied
-    Plus => @rhi.BlendMode::Additive
-    Multiply => @rhi.BlendMode::Multiply
-    Screen => @rhi.BlendMode::Additive
-    Darken => @rhi.BlendMode::Opaque
-    Lighten => @rhi.BlendMode::Opaque
-    Clear => @rhi.BlendMode::Clear
-  }
-}
-
-///|
-// Explicit blend equations for modes the preset `BlendMode` values do not
-// cover. `None` means the preset is exact.
-pub fn BlendMode2D::to_blend_state(self : BlendMode2D) -> @rhi.BlendState? {
-  let one = @rhi.BlendFactor::One
-  let zero = @rhi.BlendFactor::Zero
-  let sa = @rhi.BlendFactor::SrcAlpha
-  let osa = @rhi.BlendFactor::OneMinusSrcAlpha
-  let da = @rhi.BlendFactor::DstAlpha
-  let oda = @rhi.BlendFactor::OneMinusDstAlpha
-  match self {
-    SrcOver => None
-    Src => None
-    Dst => Some(@rhi.BlendState::new(zero, one, zero, one))
-    DstOver => Some(@rhi.BlendState::new(oda, one, oda, one))
-    SrcIn => None
-    DstIn => None
-    SrcOut => Some(@rhi.BlendState::new(oda, zero, oda, zero))
-    DstOut => Some(@rhi.BlendState::new(zero, osa, zero, osa))
-    SrcAtop => Some(@rhi.BlendState::new(da, osa, da, osa))
-    DstAtop => Some(@rhi.BlendState::new(oda, sa, oda, sa))
-    Xor => Some(@rhi.BlendState::new(oda, osa, oda, osa))
-    Plus => Some(@rhi.BlendState::new(one, one, one, one))
-    Multiply => None
-    Screen => Some(
-      @rhi.BlendState::new(
-        @rhi.BlendFactor::OneMinusDstColor,
-        one,
-        one,
-        osa,
-      ),
-    )
-    Darken => Some(
-      @rhi.BlendState::new(one, one, one, osa, color_op=@rhi.BlendOp::Min),
-    )
-    Lighten => Some(
-      @rhi.BlendState::new(one, one, one, osa, color_op=@rhi.BlendOp::Max),
-    )
-    Clear => None
-  }
-}
-
-///|
-#derive(Eq, Debug)
 pub(all) struct GradientStop {
   offset : Float
   color : Color
@@ -213,26 +126,207 @@ pub(all) enum Shader2D {
   RadialGradient(Point, Float, Array[GradientStop], TileMode)
   SweepGradient(Point, Float, Float, Array[GradientStop], TileMode)
   ImagePattern(Image2D, Matrix3, @rhi.Filter, TileMode, TileMode)
+  // M3: gradients with an explicit interpolation space. The base variants
+  // interpolate in the destination space (sRGB channel lerp).
+  LinearGradientIn(GradientColorSpace, Point, Point, Array[GradientStop], TileMode)
+  RadialGradientIn(GradientColorSpace, Point, Float, Array[GradientStop], TileMode)
+  SweepGradientIn(GradientColorSpace, Point, Float, Float, Array[GradientStop], TileMode)
 }
 
 ///|
-pub(all) enum ImageFilter {
-  Blur(Float, Float, TileMode)
-  DropShadow(Float, Float, Float, Float, Color)
-  ColorMatrix(FixedArray[Float])
-}
-
-///|
-// Paint-level color filter, independent of ImageFilter. `Matrix` is a 4x5
-// row-major color matrix; `Blend` is reserved for a future shader path.
+/// Paint-level color filter tree, independent of ImageFilter.
+///
+/// `Matrix` is a 4x5 row-major color matrix (20 floats). `Compose` nests two
+/// filters (`outer(inner(c))`), `Lerp` interpolates two filter outputs, the
+/// gamma variants convert between sRGB and linear light, `LumaColor` turns RGB
+/// into a luminance mask and `Table` looks channels up in four 256-byte 1D
+/// LUTs.
+#derive(Eq, Debug)
 pub(all) enum ColorFilter {
   Matrix(FixedArray[Float])
   Blend(Color, BlendMode2D)
+  Compose(ColorFilter, ColorFilter) // outer(inner(c))
+  Lerp(Float, ColorFilter, ColorFilter) // t-lerp of two filter outputs
+  LinearToSrgbGamma
+  SrgbToLinearGamma
+  LumaColor // RGB folded into a luminance mask
+  Table(Bytes, Bytes, Bytes, Bytes) // 256B x 4 channel 1D LUT (R/G/B/A)
 }
 
 ///|
+/// Fold the filter into a single 4x5 row-major color matrix when the whole
+/// chain is affine (matrix / constant-color blend / luma / lerp of those).
+/// Consecutive matrices are pre-multiplied on the CPU exactly as the design
+/// doc prescribes, so an inlined chain costs one matrix application.
+///
+/// Non-affine leaves (`Table`, gamma filters) return `None` — the layer
+/// composite path evaluates those through the LUT shader instead.
+pub fn ColorFilter::as_matrix(self : ColorFilter) -> FixedArray[Float]? {
+  match self {
+    Matrix(m) => if m.length() >= 20 { Some(m) } else { None }
+    Blend(c, BlendMode2D::Multiply) => {
+      let m : FixedArray[Float] = FixedArray::make(20, (0.0 : Float))
+      m[0] = c.r
+      m[6] = c.g
+      m[12] = c.b
+      m[18] = (1.0 : Float)
+      Some(m)
+    }
+    Blend(c, BlendMode2D::Screen) => {
+      let m : FixedArray[Float] = FixedArray::make(20, (0.0 : Float))
+      m[0] = (1.0 : Float) - c.r
+      m[4] = c.r
+      m[6] = (1.0 : Float) - c.g
+      m[9] = c.g
+      m[12] = (1.0 : Float) - c.b
+      m[14] = c.b
+      m[18] = (1.0 : Float)
+      Some(m)
+    }
+    LumaColor => {
+      let m : FixedArray[Float] = FixedArray::make(20, (0.0 : Float))
+      m[0] = (0.2126 : Float)
+      m[1] = (0.7152 : Float)
+      m[2] = (0.0722 : Float)
+      m[6] = (0.2126 : Float)
+      m[7] = (0.7152 : Float)
+      m[8] = (0.0722 : Float)
+      m[12] = (0.2126 : Float)
+      m[13] = (0.7152 : Float)
+      m[14] = (0.0722 : Float)
+      m[18] = (1.0 : Float)
+      Some(m)
+    }
+    Compose(outer, inner) =>
+      match (outer.as_matrix(), inner.as_matrix()) {
+        (Some(a), Some(b)) => Some(color_matrix_concat(a, b))
+        _ => None
+      }
+    Lerp(t, a, b) =>
+      match (a.as_matrix(), b.as_matrix()) {
+        (Some(ma), Some(mb)) => {
+          let k = @tmath.clamp_f(t, (0.0 : Float), (1.0 : Float))
+          Some(FixedArray::makei(20, fn(i) { ma[i] + (mb[i] - ma[i]) * k }))
+        }
+        _ => None
+      }
+    _ => None
+  }
+}
+
+///|
+/// True when the whole filter chain can be folded into one affine matrix and
+/// therefore inlined into the source draw without an offscreen pass.
+pub fn ColorFilter::is_inline_capable(self : ColorFilter) -> Bool {
+  self.as_matrix() is Some(_)
+}
+
+///|
+/// Concatenate two 4x5 row-major color matrices: result applies `b` first,
+/// then `a` (`ColorFilter::Compose(a, b)`).
+fn color_matrix_concat(a : FixedArray[Float], b : FixedArray[Float]) -> FixedArray[Float] {
+  // R[i][j] = sum_k A[i][k] * B[k][j]  (+ A[i][4] for the bias column).
+  FixedArray::makei(20, fn(i) {
+    let r = i / 5
+    let c = i % 5
+    let mut s = (0.0 : Float)
+    for k = 0; k < 4; k = k + 1 {
+      s = s + a[r * 5 + k] * b[k * 5 + c]
+    }
+    if c == 4 {
+      s + a[r * 5 + 4]
+    } else {
+      s
+    }
+  })
+}
+
+///|
+/// Identity 4x5 color matrix.
+pub fn ColorFilter::identity_matrix() -> FixedArray[Float] {
+  let m : FixedArray[Float] = FixedArray::make(20, (0.0 : Float))
+  m[0] = (1.0 : Float)
+  m[6] = (1.0 : Float)
+  m[12] = (1.0 : Float)
+  m[18] = (1.0 : Float)
+  m
+}
+
+///|
+/// Brightness multiplier on straight RGB (k = 1 keeps colours, 0 blackens).
+pub fn ColorFilter::brightness_matrix(k : Float) -> FixedArray[Float] {
+  let m : FixedArray[Float] = FixedArray::make(20, (0.0 : Float))
+  m[0] = k
+  m[6] = k
+  m[12] = k
+  m[18] = (1.0 : Float)
+  m
+}
+
+///|
+/// Saturation matrix (k = 0 yields luminance grey, 1 identity, > 1 oversaturate).
+pub fn ColorFilter::saturation_matrix(k : Float) -> FixedArray[Float] {
+  let lum_r = (0.2126 : Float)
+  let lum_g = (0.7152 : Float)
+  let lum_b = (0.0722 : Float)
+  let s = k
+  let m : FixedArray[Float] = FixedArray::make(20, (0.0 : Float))
+  m[0] = lum_r * ((1.0 : Float) - s) + s
+  m[1] = lum_g * ((1.0 : Float) - s)
+  m[2] = lum_b * ((1.0 : Float) - s)
+  m[5] = lum_r * ((1.0 : Float) - s)
+  m[6] = lum_g * ((1.0 : Float) - s) + s
+  m[7] = lum_b * ((1.0 : Float) - s)
+  m[10] = lum_r * ((1.0 : Float) - s)
+  m[11] = lum_g * ((1.0 : Float) - s)
+  m[12] = lum_b * ((1.0 : Float) - s) + s
+  m[18] = (1.0 : Float)
+  m
+}
+
+///|
+/// Feather style for the blur mask filter (mirrors SkBlurStyle).
+#derive(Eq, Debug)
+pub(all) enum BlurStyle {
+  Normal // blur inside and outside the shape edge
+  Solid // keep the interior solid, feather only outward
+  Outer // feather outward, hollow out the interior
+  Inner // feather inward only
+}
+
+///|
+#derive(Eq, Debug)
 pub(all) enum MaskFilter {
-  Blur(Float, Float)
+  Blur(Float, Float, BlurStyle) // sigma_x, sigma_y, style
+}
+
+///|
+/// Back-compat constructor for the pre-M3 two-argument blur mask filter.
+pub fn MaskFilter::blur(sx : Float, sy : Float, style? : BlurStyle = BlurStyle::Normal) -> MaskFilter {
+  MaskFilter::Blur(sx, sy, style)
+}
+
+///|
+/// Renderer working-space configuration (see `color_space.mbt`).
+///
+/// `offscreen_format` selects the pooled offscreen `EntityPass` texture:
+/// `RGBA8` by default, `RGBA16F` for wide-gamut / HDR compositing where blur
+/// and blend run in 16-bit linear light.
+#derive(Eq, Debug)
+pub(all) struct ColorConfig {
+  working_space : ColorSpace
+  offscreen_format : @rhi.TextureFormat
+  linear_blending : Bool
+}
+
+///|
+/// Default configuration: plain sRGB pipeline, 8-bit offscreen targets.
+pub fn ColorConfig::new(
+  working_space? : ColorSpace = ColorSpace::SRGB,
+  offscreen_format? : @rhi.TextureFormat = @rhi.TextureFormat::RGBA8,
+  linear_blending? : Bool = false,
+) -> ColorConfig {
+  { working_space, offscreen_format, linear_blending }
 }
 
 ///|

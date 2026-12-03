@@ -68,7 +68,7 @@ fn wb_record_everything() -> Canvas {
   c.draw_display_list(inner.finish())
   let _ = c.save_backdrop_layer(
     Rect::new((0.0 : Float), (0.0 : Float), (20.0 : Float), (20.0 : Float)),
-    ImageFilter::Blur((2.0 : Float), (2.0 : Float), TileMode::Clamp),
+    ImageFilter::Blur((2.0 : Float), (2.0 : Float), TileMode::Clamp, None),
   )
   c.restore()
   let _ = c.save_layer(

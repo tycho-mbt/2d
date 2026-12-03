@@ -93,13 +93,13 @@ test "canvas records ImagePattern, ColorMatrix, DropShadow, and ClipOp::Differen
   mat[6] = (1.0 : Float)
   mat[12] = (1.0 : Float)
   mat[18] = (1.0 : Float)
-  let _ = c.save_layer(paint=Paint::new(image_filter=ImageFilter::ColorMatrix(mat)))
+  let _ = c.save_layer(paint=Paint::new(image_filter=ImageFilter::color_matrix(mat)))
   let p = PathBuilder::new().add_circle((20.0 : Float), (20.0 : Float), (12.0 : Float)).build()
   c.draw_path(
     p,
     Paint::new(
       color=Color::white(),
-      image_filter=ImageFilter::DropShadow((2.0 : Float), (2.0 : Float), (4.0 : Float), (4.0 : Float), Color::black()),
+      image_filter=ImageFilter::drop_shadow((2.0 : Float), (2.0 : Float), (4.0 : Float), (4.0 : Float), Color::black()),
     ),
   )
   c.restore()
@@ -367,14 +367,14 @@ test "paint color/mask filters are independent of image_filter" {
   let m : FixedArray[Float] = FixedArray::make(20, (0.0 : Float))
   let p = Paint::new(
     color_filter=ColorFilter::Matrix(m),
-    mask_filter=MaskFilter::Blur((2.0 : Float), (3.0 : Float)),
+    mask_filter=MaskFilter::blur((2.0 : Float), (3.0 : Float)),
   )
   match p.image_filter {
     None => assert_true(true)
     Some(_) => assert_true(false)
   }
   match p.mask_filter {
-    Some(MaskFilter::Blur(sx, sy)) => {
+    Some(MaskFilter::Blur(sx, sy, _)) => {
       assert_eq(sx, (2.0 : Float))
       assert_eq(sy, (3.0 : Float))
     }

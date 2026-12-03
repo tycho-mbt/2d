@@ -330,7 +330,7 @@ pub fn Canvas::draw_path_shadow(
   self.expand_bounds(b)
   let _ = self.save_layer(
     bounds=b,
-    paint=Paint::new(mask_filter=MaskFilter::Blur(shadow.blur, shadow.blur)),
+    paint=Paint::new(mask_filter=MaskFilter::blur(shadow.blur, shadow.blur)),
   )
   self.draw_path(shadow_path, paint)
   if grow {

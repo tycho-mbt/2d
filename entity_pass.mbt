@@ -625,18 +625,11 @@ fn EntityPassBuilder::apply_clip(self : EntityPassBuilder, op : DrawOp) -> Unit 
 }
 
 ///|
-// How far outside its geometry a layer filter writes. Three sigma covers the
-// Gaussian tail the nine-tap blur chain actually reaches; a drop shadow adds its
-// own offset. A colour matrix cannot move pixels, so it needs no slack.
-fn filter_reach(filter : ImageFilter?) -> Float {
-  match filter {
-    None => (0.0 : Float)
-    Some(ImageFilter::Blur(sx, sy, _)) => (3.0 : Float) * @tmath.max_f(sx, sy)
-    Some(ImageFilter::DropShadow(dx, dy, sx, sy, _)) =>
-      @tmath.max_f(@tmath.abs_f(dx), @tmath.abs_f(dy)) +
-      (3.0 : Float) * @tmath.max_f(sx, sy)
-    Some(ImageFilter::ColorMatrix(_)) => (0.0 : Float)
-  }
+// The region a layer filter writes, given its content occupies `content`.
+// The filter DAG's forward coverage propagation handles every node type
+// uniformly (blur halo, shadow offset, dilate radius, compose chains, ...).
+fn filter_output_bounds(filter : ImageFilter, content : Rect) -> Rect {
+  filter.output_bounds(content)
 }
 
 ///|
@@ -668,13 +661,13 @@ fn EntityPassBuilder::begin_layer(self : EntityPassBuilder, index : Int, op : Dr
         Some(f) => Some(f)
         None =>
           match paint.mask_filter {
-            Some(MaskFilter::Blur(sx, sy)) =>
-              Some(ImageFilter::Blur(sx, sy, TileMode::Clamp))
+            Some(MaskFilter::Blur(sx, sy, _)) =>
+            Some(ImageFilter::Blur(sx, sy, TileMode::Clamp, None))
             None =>
               match paint.color_filter {
                 Some(cf) =>
                   match color_filter_matrix(cf) {
-                    Some(m) => Some(ImageFilter::ColorMatrix(m))
+                    Some(m) => Some(ImageFilter::color_matrix(m))
                     None => None
                   }
                 None => None
@@ -688,11 +681,9 @@ fn EntityPassBuilder::begin_layer(self : EntityPassBuilder, index : Int, op : Dr
       // of its filter*: a blur or drop shadow writes outside the drawn geometry,
       // so clamping coverage to the content would slice the halo off (and a
       // caller-supplied `bounds` exists precisely to reserve room for it).
-      let reach = filter_reach(effective_filter)
-      let area = if reach > (0.0 : Float) {
-        info.content_bounds.inflate(reach)
-      } else {
-        info.content_bounds
+      let area = match effective_filter {
+        Some(f) => filter_output_bounds(f, info.content_bounds)
+        None => info.content_bounds
       }
       let content = match bounds_opt {
         Some(b) => area.intersect(self.transform.map_rect(b))

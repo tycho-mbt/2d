@@ -170,6 +170,31 @@ pub fn Rect::inflate(self : Rect, delta : Float) -> Rect {
 }
 
 ///|
+/// Grow (or shrink) by independent per-axis deltas, matching the per-axis
+/// coverage propagation of the filter DAG.
+pub fn Rect::inflate_xy(self : Rect, dx : Float, dy : Float) -> Rect {
+  self.inset(-dx, -dy)
+}
+
+///|
+pub fn Rect::inset_xy(self : Rect, dx : Float, dy : Float) -> Rect {
+  self.inset(dx, dy)
+}
+
+///|
+/// Snap outward to whole pixels (floor the origin, ceil the far edges).
+pub fn Rect::pixel_snapped(self : Rect) -> Rect {
+  if self.is_empty() {
+    return Rect::zero()
+  }
+  let x = self.x.floor()
+  let y = self.y.floor()
+  let r = self.right().ceil()
+  let b = self.bottom().ceil()
+  Rect::from_ltrb(x, y, r, b)
+}
+
+///|
 // Per-corner radii are stored as (x, y) pairs so elliptical corners (e.g. a
 // 24x12 capsule corner) can be represented. `tl..bl` keep the horizontal (x)
 // radius for source compatibility; `tl_y..bl_y` are the vertical radii.

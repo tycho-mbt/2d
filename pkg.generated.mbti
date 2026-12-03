@@ -10,6 +10,8 @@ import {
 }
 
 // Values
+pub const BLEND_MODES : Int32 = 29
+
 pub fn build_pass_graph(DisplayList, Rect, damage? : Rect) -> PassGraph
 
 pub fn conic_eval(Point, Point, Point, Float, Float) -> Point
@@ -30,7 +32,21 @@ pub fn fill_patch_template_vertices(Int32) -> Int32
 
 pub fn flatten_path_contours(Path, Matrix3, tolerance? : Float) -> Array[(Array[Point], Bool)]
 
+pub fn gamut_convert_linear(Gamut, Gamut, Float, Float, Float) -> (Float, Float, Float)
+
+pub fn linear_channel_to_srgb(Float) -> Float
+
+pub fn linear_srgb_to_oklab(Float, Float, Float) -> (Float, Float, Float)
+
+pub fn map_rect_aabb(Matrix3, Rect) -> Rect
+
 pub fn middle_out_indices(Int32) -> Array[Int32]
+
+pub fn oklab_to_linear_srgb(Float, Float, Float) -> (Float, Float, Float)
+
+pub fn oklab_to_oklch(Float, Float, Float) -> (Float, Float, Float)
+
+pub fn oklch_to_oklab(Float, Float, Float) -> (Float, Float, Float)
 
 pub fn pack_curve_patch_floats(Array[CurvePatch]) -> Array[Float]
 
@@ -47,6 +63,8 @@ pub fn rasterize_coverage(Path, Matrix3, fill_rule? : FillRule, tolerance? : Flo
 pub fn route_path(Path, Paint, clip_complex? : Bool) -> PathRouteDecision
 
 pub fn scale_bucket(Float) -> Int32
+
+pub fn srgb_channel_to_linear(Float) -> Float
 
 pub fn stroke_needs_dedup(Paint) -> Bool
 
@@ -232,9 +250,33 @@ pub(all) enum BlendMode2D {
   Darken
   Lighten
   Clear
+  Overlay
+  ColorDodge
+  ColorBurn
+  HardLight
+  SoftLight
+  Difference
+  Exclusion
+  Modulate
+  Hue
+  Saturation
+  Color
+  Luminosity
 }
+pub fn BlendMode2D::blend_function(Self, (Float, Float, Float), (Float, Float, Float)) -> (Float, Float, Float)
+pub fn BlendMode2D::blend_premul(Self, Color, Color) -> Color
+pub fn BlendMode2D::index(Self) -> Int32
+pub fn BlendMode2D::is_hardware_blended(Self) -> Bool
 pub fn BlendMode2D::to_blend_state(Self) -> @types.BlendState?
 pub fn BlendMode2D::to_rhi(Self) -> @types.BlendMode
+
+#derive(Eq, @debug.Debug)
+pub(all) enum BlurStyle {
+  Normal
+  Solid
+  Outer
+  Inner
+}
 
 pub(all) struct BoxShadow {
   dx : Float
@@ -359,10 +401,42 @@ pub(all) struct ColorBitmap {
   png : Bytes
 }
 
+#derive(Eq, @debug.Debug)
+pub(all) struct ColorConfig {
+  working_space : ColorSpace
+  offscreen_format : @types.TextureFormat
+  linear_blending : Bool
+}
+pub fn ColorConfig::new(working_space? : ColorSpace, offscreen_format? : @types.TextureFormat, linear_blending? : Bool) -> Self
+
+#derive(Eq, @debug.Debug)
 pub(all) enum ColorFilter {
   Matrix(FixedArray[Float])
   Blend(Color, BlendMode2D)
+  Compose(ColorFilter, ColorFilter)
+  Lerp(Float, ColorFilter, ColorFilter)
+  LinearToSrgbGamma
+  SrgbToLinearGamma
+  LumaColor
+  Table(Bytes, Bytes, Bytes, Bytes)
 }
+pub fn ColorFilter::as_matrix(Self) -> FixedArray[Float]?
+pub fn ColorFilter::is_inline_capable(Self) -> Bool
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ColorSpace {
+  SRGB
+  LinearSRGB
+  DisplayP3
+  LinearDisplayP3
+  ExtendedSRGB
+  Rec2020
+}
+pub fn ColorSpace::convert_rgb(Self, Self, Float, Float, Float) -> (Float, Float, Float)
+pub fn ColorSpace::decode_to_linear(Self, Float, Float, Float) -> (Float, Float, Float)
+pub fn ColorSpace::encode_from_linear(Self, Float, Float, Float) -> (Float, Float, Float)
+pub fn ColorSpace::is_extended(Self) -> Bool
+pub fn ColorSpace::is_linear_transfer(Self) -> Bool
 
 pub(all) struct ConvexAaMesh {
   vertices : Array[Float]
@@ -549,6 +623,16 @@ pub(all) enum FillRule {
   EvenOdd
 }
 
+#derive(Eq, @debug.Debug)
+pub(all) enum FilterInput {
+  SourceGraphic
+  Backdrop
+  Filter(ImageFilter)
+}
+pub fn FilterInput::input_bounds(Self, Rect) -> Rect
+pub fn FilterInput::output_bounds(Self, Rect) -> Rect
+pub fn FilterInput::resolve(input? : Self) -> Self
+
 pub struct FontFace {
   // private fields
 }
@@ -595,6 +679,13 @@ pub(all) struct FontVariationAxis {
   max_value : Float
 }
 
+#derive(Eq)
+pub(all) enum Gamut {
+  SRGBPrimaries
+  P3Primaries
+  Rec2020Primaries
+}
+
 pub struct GlyphCache {
   atlas : DynamicAtlas
   msdf_atlas : DynamicAtlas
@@ -633,6 +724,17 @@ pub(all) struct GlyphEntry {
 }
 
 #derive(Eq, @debug.Debug)
+pub(all) enum GradientColorSpace {
+  Destination
+  SRGB
+  SRGBLinear
+  Oklab
+  Oklch
+}
+pub fn GradientColorSpace::interpolate(Self, ColorSpace, Float, Float, Float, Float, Float, Float, Float, Float, Float) -> (Float, Float, Float, Float)
+pub fn GradientColorSpace::interpolate_color(Self, ColorSpace, Color, Color, Float) -> Color
+
+#derive(Eq, @debug.Debug)
 pub(all) struct GradientStop {
   offset : Float
   color : Color
@@ -652,11 +754,32 @@ pub fn Image2D::from_bytes(Int32, Int32, Bytes, srgb? : Bool, premultiplied? : B
 pub fn Image2D::from_texture(@rhi.Texture) -> Self
 pub fn Image2D::id(Self) -> Int32
 
+#derive(Eq, @debug.Debug)
 pub(all) enum ImageFilter {
-  Blur(Float, Float, TileMode)
-  DropShadow(Float, Float, Float, Float, Color)
-  ColorMatrix(FixedArray[Float])
+  Blur(Float, Float, TileMode, FilterInput?)
+  DropShadow(Float, Float, Float, Float, Color, Bool, FilterInput?)
+  ColorFilterNode(ColorFilter, FilterInput?)
+  Offset(Float, Float, FilterInput?)
+  MatrixTransform(Matrix3, @types.Filter, FilterInput?)
+  Dilate(Float, Float, FilterInput?)
+  Erode(Float, Float, FilterInput?)
+  Blend(BlendMode2D, FilterInput, FilterInput)
+  Arithmetic(Float, Float, Float, Float, Bool, FilterInput, FilterInput)
+  Crop(Rect, TileMode, FilterInput?)
+  Compose(ImageFilter, ImageFilter)
 }
+pub fn ImageFilter::blur(Float, Float, tile? : TileMode, input? : FilterInput) -> Self
+pub fn ImageFilter::color_filter(ColorFilter, input? : FilterInput) -> Self
+pub fn ImageFilter::color_matrix(FixedArray[Float], input? : FilterInput) -> Self
+pub fn ImageFilter::dilate(Float, Float, input? : FilterInput) -> Self
+pub fn ImageFilter::drop_shadow(Float, Float, Float, Float, Color, shadow_only? : Bool, input? : FilterInput) -> Self
+pub fn ImageFilter::erode(Float, Float, input? : FilterInput) -> Self
+pub fn ImageFilter::flatten(Self) -> Array[Self]
+pub fn ImageFilter::input_bounds(Self, Rect) -> Rect
+pub fn ImageFilter::is_color_only(Self) -> Bool
+pub fn ImageFilter::offset(Float, Float, input? : FilterInput) -> Self
+pub fn ImageFilter::output_bounds(Self, Rect) -> Rect
+pub fn ImageFilter::reach(Self) -> Float
 
 pub(all) struct LineMetrics {
   start_index : Int32
@@ -667,9 +790,11 @@ pub(all) struct LineMetrics {
   width : Float
 }
 
+#derive(Eq, @debug.Debug)
 pub(all) enum MaskFilter {
-  Blur(Float, Float)
+  Blur(Float, Float, BlurStyle)
 }
+pub fn MaskFilter::blur(Float, Float, style? : BlurStyle) -> Self
 
 #derive(Eq, @debug.Debug)
 pub(all) struct Matrix3 {
@@ -1050,11 +1175,14 @@ pub fn Rect::contains(Self, Point) -> Bool
 pub fn Rect::from_ltrb(Float, Float, Float, Float) -> Self
 pub fn Rect::from_size(Size) -> Self
 pub fn Rect::inflate(Self, Float) -> Self
+pub fn Rect::inflate_xy(Self, Float, Float) -> Self
 pub fn Rect::inset(Self, Float, Float) -> Self
+pub fn Rect::inset_xy(Self, Float, Float) -> Self
 pub fn Rect::intersect(Self, Self) -> Self
 pub fn Rect::is_empty(Self) -> Bool
 pub fn Rect::new(Float, Float, Float, Float) -> Self
 pub fn Rect::offset(Self, Float, Float) -> Self
+pub fn Rect::pixel_snapped(Self) -> Self
 pub fn Rect::right(Self) -> Float
 pub fn Rect::union(Self, Self) -> Self
 pub fn Rect::zero() -> Self
@@ -1104,6 +1232,9 @@ pub(all) enum Shader2D {
   RadialGradient(Point, Float, Array[GradientStop], TileMode)
   SweepGradient(Point, Float, Float, Array[GradientStop], TileMode)
   ImagePattern(Image2D, Matrix3, @types.Filter, TileMode, TileMode)
+  LinearGradientIn(GradientColorSpace, Point, Point, Array[GradientStop], TileMode)
+  RadialGradientIn(GradientColorSpace, Point, Float, Array[GradientStop], TileMode)
+  SweepGradientIn(GradientColorSpace, Point, Float, Float, Array[GradientStop], TileMode)
 }
 
 #derive(Eq, @debug.Debug)
