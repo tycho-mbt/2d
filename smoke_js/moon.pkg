@@ -2,7 +2,7 @@ import {
   "moonbitlang/core/async" @async,
   "laplaceliu/tycho/rhi" @rhi,
   "laplaceliu/tycho/app" @app,
-  "laplaceliu/tycho_2d" @g2d,
+  "laplaceliu/tycho_2d" @t2d,
 }
 
 pkgtype(kind: "executable")

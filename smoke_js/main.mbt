@@ -217,8 +217,8 @@ async fn prim2d_probe(
   // separated "the backend cannot draw" from "the renderer fills something
   // wrong" -- the answer (in ADR-005 7.7) is the latter's opposite: the renderer
   // was right and this probe's instance carried a UV rect into an empty atlas.
-  let frag_wgsl = @g2d.wgsl_prim2d_frag
-  let vert_wgsl = @g2d.wgsl_prim2d_vert
+  let frag_wgsl = @t2d.wgsl_prim2d_frag
+  let vert_wgsl = @t2d.wgsl_prim2d_vert
   let desc = @rhi.PipelineDesc::new(
     js_wgsl_words(vert_wgsl),
     js_wgsl_words(frag_wgsl),
@@ -234,11 +234,11 @@ async fn prim2d_probe(
   let pipe = dev.create_graphics_pipeline({
     ..desc,
     layout: {
-      texture_base: @g2d.wgsl_prim2d_texture_base,
-      sampler_base: @g2d.wgsl_prim2d_sampler_base,
-      storage_base: @g2d.wgsl_prim2d_storage_base,
+      texture_base: @t2d.wgsl_prim2d_texture_base,
+      sampler_base: @t2d.wgsl_prim2d_sampler_base,
+      storage_base: @t2d.wgsl_prim2d_storage_base,
       uniform_base: 0,
-      push: @g2d.wgsl_prim2d_push_binding,
+      push: @t2d.wgsl_prim2d_push_binding,
     },
   })
   // One Prim2D: a full-target green fill, kind 0 (rounded rect), identity transform.
@@ -432,26 +432,26 @@ async fn main {
       report("2d js smoke: OK")
       return
     }
-    let renderer = @g2d.Renderer2D::new(dev)
-    let bg = @g2d.Color::from_rgba8(18, 22, 34)
-    let c = @g2d.Canvas::new()
+    let renderer = @t2d.Renderer2D::new(dev)
+    let bg = @t2d.Color::from_rgba8(18, 22, 34)
+    let c = @t2d.Canvas::new()
     c.clear(bg)
     c.draw_rect(
-      @g2d.Rect::from_ltrb(16.0, 16.0, 144.0, 96.0),
-      @g2d.Paint::fill(@g2d.Color::from_rgba8(220, 80, 60)),
+      @t2d.Rect::from_ltrb(16.0, 16.0, 144.0, 96.0),
+      @t2d.Paint::fill(@t2d.Color::from_rgba8(220, 80, 60)),
     )
     c.draw_circle(
-      @g2d.Point::new(230.0, 70.0),
+      @t2d.Point::new(230.0, 70.0),
       40.0,
-      @g2d.Paint::fill(@g2d.Color::from_rgba8(60, 160, 220)),
+      @t2d.Paint::fill(@t2d.Color::from_rgba8(60, 160, 220)),
     )
-    let path = @g2d.PathBuilder::new()
+    let path = @t2d.PathBuilder::new()
       .move_to(40.0, 130.0)
       .line_to(140.0, 130.0)
       .line_to(90.0, 180.0)
       .close()
       .build()
-    c.draw_path(path, @g2d.Paint::fill(@g2d.Color::from_rgba8(240, 200, 60)))
+    c.draw_path(path, @t2d.Paint::fill(@t2d.Color::from_rgba8(240, 200, 60)))
     let dl = c.finish()
 
     let mut frames = 0
