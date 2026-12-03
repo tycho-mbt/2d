@@ -121,9 +121,14 @@ test "layers with filters keep their own pass and shrink to content" {
   assert_eq(graph.elided_layers(), 0)
   assert_eq(graph.offscreen_pass_count(), 1)
   let child = graph.pass(1)
-  // Coverage is the content rect snapped outwards, not the whole viewport.
-  assert_eq(child.coverage_rect(), Rect::new((40.0 : Float), (50.0 : Float), (20.0 : Float), (10.0 : Float)))
-  assert_eq(child.origin(), Point::new((40.0 : Float), (50.0 : Float)))
+  // Coverage is the content grown by the filter's reach (3 sigma = 12px for a
+  // sigma-4 blur), not the whole viewport and not the bare content rect: a blur
+  // writes outside its geometry, so trimming to the content would clip the halo.
+  assert_eq(
+    child.coverage_rect(),
+    Rect::new((28.0 : Float), (38.0 : Float), (44.0 : Float), (34.0 : Float)),
+  )
+  assert_eq(child.origin(), Point::new((28.0 : Float), (38.0 : Float)))
 }
 
 ///|

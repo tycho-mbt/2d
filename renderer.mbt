@@ -4558,16 +4558,29 @@ fn Renderer2D::reset_frame_state(
 }
 
 ///|
-// Composite an offscreen pass texture into the current pass. `layer_rect` is the
-// pass' coverage in the parent's device space, so the sampled sub-rect and the
-// destination line up even when the pooled texture is bucket-padded.
-fn Renderer2D::composite_layer_texture(
+// A layer's texture after its filter chain has been applied. Blur and drop
+// shadow run their own render passes, so they are executed while *no* pass is
+// open -- right after the child pass that produced the texture -- and the
+// composite itself stays a plain textured draw inside the parent pass.
+priv struct LayerPost {
+  tex : @rhi.Texture
+  u0 : Float
+  v0 : Float
+  u1 : Float
+  v1 : Float
+  shadow : @rhi.Texture?
+  shadow_u1 : Float
+  shadow_v1 : Float
+}
+
+///|
+fn Renderer2D::prepare_layer_post(
   self : Renderer2D,
   cmd : @rhi.CommandBuffer,
   layer_tex : @rhi.Texture,
   layer_rect : Rect,
   paint : Paint,
-) -> Unit raise @rhi.RhiError {
+) -> LayerPost raise @rhi.RhiError {
   let tex_w = Float::from_int(layer_tex.width())
   let tex_h = Float::from_int(layer_tex.height())
   let base_u1 = if tex_w > (0.0 : Float) {
@@ -4623,15 +4636,38 @@ fn Renderer2D::composite_layer_texture(
     }
     _ => ()
   }
-  match (paint.image_filter, shadow_tex) {
+  {
+    tex: draw_tex,
+    u0: (0.0 : Float),
+    v0: (0.0 : Float),
+    u1: src_u1,
+    v1: src_v1,
+    shadow: shadow_tex,
+    shadow_u1,
+    shadow_v1,
+  }
+}
+
+///|
+// Draw a prepared layer into the current pass. `layer_rect` is the pass'
+// coverage in the parent's device space, so the sampled sub-rect and the
+// destination line up even when the pooled texture is bucket-padded.
+fn Renderer2D::draw_layer_post(
+  self : Renderer2D,
+  cmd : @rhi.CommandBuffer,
+  post : LayerPost,
+  layer_rect : Rect,
+  paint : Paint,
+) -> Unit raise @rhi.RhiError {
+  match (paint.image_filter, post.shadow) {
     (Some(ImageFilter::DropShadow(dx, dy, _, _, scol)), Some(stex)) =>
       self.composite_texture(
         cmd,
         stex,
         (0.0 : Float),
         (0.0 : Float),
-        shadow_u1,
-        shadow_v1,
+        post.shadow_u1,
+        post.shadow_v1,
         layer_rect.offset(dx, dy),
         scol,
         paint.blend_mode,
@@ -4644,11 +4680,11 @@ fn Renderer2D::composite_layer_texture(
     Some(ImageFilter::ColorMatrix(mat)) =>
       self.composite_texture(
         cmd,
-        draw_tex,
-        (0.0 : Float),
-        (0.0 : Float),
-        src_u1,
-        src_v1,
+        post.tex,
+        post.u0,
+        post.v0,
+        post.u1,
+        post.v1,
         layer_rect,
         paint.color,
         paint.blend_mode,
@@ -4659,11 +4695,11 @@ fn Renderer2D::composite_layer_texture(
     _ =>
       self.composite_texture(
         cmd,
-        draw_tex,
-        (0.0 : Float),
-        (0.0 : Float),
-        src_u1,
-        src_v1,
+        post.tex,
+        post.u0,
+        post.v0,
+        post.u1,
+        post.v1,
         layer_rect,
         paint.color,
         paint.blend_mode,
@@ -4690,7 +4726,7 @@ fn Renderer2D::replay_pass(
   self : Renderer2D,
   cmd : @rhi.CommandBuffer,
   pass : EntityPass,
-  textures : Array[@rhi.Texture?],
+  posts : Array[LayerPost?],
 ) -> Unit raise @rhi.RhiError {
   let ops = pass.ops()
   for step in pass.steps() {
@@ -4702,8 +4738,8 @@ fn Renderer2D::replay_pass(
           match entity.content {
             EntityContent::SubpassComposite(child, rect, paint) => {
               self.flush_prims(cmd)
-              match textures[child] {
-                Some(tex) => self.composite_layer_texture(cmd, tex, rect, paint)
+              match posts[child] {
+                Some(post) => self.draw_layer_post(cmd, post, rect, paint)
                 None => ()
               }
             }
@@ -4742,7 +4778,7 @@ fn Renderer2D::execute_pass_graph(
   self.graph_elided = graph.elided_layers()
   self.graph_culled = graph.culled_passes()
   self.graph_reordered = graph.reordered_entities()
-  let textures : Array[@rhi.Texture?] = Array::makei(graph.pass_count(), fn(_i) { None })
+  let posts : Array[LayerPost?] = Array::makei(graph.pass_count(), fn(_i) { None })
   let root = graph.root_id()
   for pid in graph.execution_order() {
     let pass = graph.pass(pid)
@@ -4849,10 +4885,24 @@ fn Renderer2D::execute_pass_graph(
       )
       pass_tex = Some(ctex)
     }
-    self.replay_pass(cmd, pass, textures)
+    self.replay_pass(cmd, pass, posts)
     if pid != root {
       cmd.end_render_pass()
-      textures[pid] = pass_tex
+      // The pass is closed, so the filter chain (downsample + blur H/V) can open
+      // its own render passes without nesting inside the parent's.
+      match pass_tex {
+        Some(tex) => {
+          let paint = match pass.kind {
+            PassKind::OffscreenLayer(p) => p
+            PassKind::BackdropLayer(_, p) => p
+            PassKind::Root => Paint::new()
+          }
+          posts[pid] = Some(
+            self.prepare_layer_post(cmd, tex, pass.coverage_rect(), paint),
+          )
+        }
+        None => ()
+      }
     }
   }
   // The root pass stays open across all sub-passes so the main target is bound
@@ -5051,7 +5101,6 @@ pub fn Renderer2D::render_offscreen(
   self.dev.wait_idle()
   let w = target.width()
   let h = target.height()
-  let cmd = self.dev.begin_commands()
   // Render straight into the caller's target: the previous implementation
   // rendered into a pooled scene texture and then blitted it, costing one full
   // extra color target plus a full-screen sample+write per offscreen render.
@@ -5068,6 +5117,8 @@ pub fn Renderer2D::render_offscreen(
         ),
       )
       if clipped.is_empty() {
+        // Fully outside the target: nothing to repaint. Bail out *before*
+        // opening a command buffer, otherwise it would never be ended.
         self.rt_pool.release_slot(2)
         return
       }
@@ -5075,6 +5126,7 @@ pub fn Renderer2D::render_offscreen(
     }
     None => None
   }
+  let cmd = self.dev.begin_commands()
   let ds = self.rt_pool.acquire_depth(w, h, slot=2)
   // Load keeps the existing pixels (3D scene underneath); a damage rect
   // additionally repaints only its clipped region.

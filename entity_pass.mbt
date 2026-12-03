@@ -625,6 +625,21 @@ fn EntityPassBuilder::apply_clip(self : EntityPassBuilder, op : DrawOp) -> Unit 
 }
 
 ///|
+// How far outside its geometry a layer filter writes. Three sigma covers the
+// Gaussian tail the nine-tap blur chain actually reaches; a drop shadow adds its
+// own offset. A colour matrix cannot move pixels, so it needs no slack.
+fn filter_reach(filter : ImageFilter?) -> Float {
+  match filter {
+    None => (0.0 : Float)
+    Some(ImageFilter::Blur(sx, sy, _)) => (3.0 : Float) * @tmath.max_f(sx, sy)
+    Some(ImageFilter::DropShadow(dx, dy, sx, sy, _)) =>
+      @tmath.max_f(@tmath.abs_f(dx), @tmath.abs_f(dy)) +
+      (3.0 : Float) * @tmath.max_f(sx, sy)
+    Some(ImageFilter::ColorMatrix(_)) => (0.0 : Float)
+  }
+}
+
+///|
 fn EntityPassBuilder::begin_layer(self : EntityPassBuilder, index : Int, op : DrawOp) -> Unit {
   match op {
     DrawOp::SaveLayer(bounds_opt, paint) => {
@@ -669,11 +684,19 @@ fn EntityPassBuilder::begin_layer(self : EntityPassBuilder, index : Int, op : Dr
       let layer_paint = { ..paint, image_filter: effective_filter }
       let child = self.new_pass(PassKind::OffscreenLayer(layer_paint), Some(parent))
       self.passes[child].initial_transform = self.transform
-      // Content only has to cover what the caller asked for; the rest is
-      // trimmed once the children have been recorded.
+      // The area a layer can actually paint is its content *grown by the reach
+      // of its filter*: a blur or drop shadow writes outside the drawn geometry,
+      // so clamping coverage to the content would slice the halo off (and a
+      // caller-supplied `bounds` exists precisely to reserve room for it).
+      let reach = filter_reach(effective_filter)
+      let area = if reach > (0.0 : Float) {
+        info.content_bounds.inflate(reach)
+      } else {
+        info.content_bounds
+      }
       let content = match bounds_opt {
-        Some(b) => info.content_bounds.intersect(self.transform.map_rect(b))
-        None => info.content_bounds
+        Some(b) => area.intersect(self.transform.map_rect(b))
+        None => area
       }
       let clip_bounds = self.clip.current_bounds()
       let cov = snap_coverage(content, clip_bounds, self.viewport)
