@@ -953,7 +953,13 @@ pub fn PassGraph::schedule(self : PassGraph) -> Int {
       match step {
         PassStep::Draw(ei) => {
           order_no = order_no + 1
-          pass.entities[ei].paint_order = order_no.to_uint16()
+          // Saturate rather than wrap: a pass with more than 65535 entities
+          // keeps a valid monotonic order instead of aliasing back to zero.
+          pass.entities[ei].paint_order = (if order_no > 65535 {
+            65535
+          } else {
+            order_no
+          }).to_uint16()
         }
         PassStep::State(_) => ()
       }
