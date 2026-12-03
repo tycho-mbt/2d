@@ -12,15 +12,45 @@ import {
 // Values
 pub fn build_pass_graph(DisplayList, Rect, damage? : Rect) -> PassGraph
 
+pub fn conic_eval(Point, Point, Point, Float, Float) -> Point
+
+pub fn conic_to_quads(Point, Point, Point, Float, tolerance? : Float) -> Array[(Point, Point, Point)]
+
+pub fn curve_patch_ribbon_indices(Int32) -> Array[Int32]
+
 pub fn flatten_path_contours(Path, Matrix3, tolerance? : Float) -> Array[(Array[Point], Bool)]
+
+pub fn middle_out_indices(Int32) -> Array[Int32]
+
+pub fn pack_curve_patch_floats(Array[CurvePatch]) -> Array[Float]
+
+pub fn pack_curve_patches(Path, Matrix3, tolerance? : Float) -> Array[CurvePatch]
 
 pub fn paint_order_to_z(Int32, Int32) -> Float
 
 pub fn rasterize_coverage(Path, Matrix3, fill_rule? : FillRule, tolerance? : Float, max_area? : Int32) -> CoverageBitmap?
 
+pub fn route_path(Path, Paint, clip_complex? : Bool) -> PathRouteDecision
+
+pub fn scale_bucket(Float) -> Int32
+
+pub fn stroke_needs_dedup(Paint) -> Bool
+
+pub fn tessellate_convex_aa(Path, Matrix3, prim_index? : UInt32, feather? : Float, tolerance? : Float) -> ConvexAaMesh?
+
 pub fn tessellate_fill_fan(Path, Matrix3, tolerance? : Float) -> (Array[Float], Rect)
 
+pub fn tessellate_hairline(Path, Matrix3, width? : Float, tolerance? : Float) -> Array[Float]
+
 pub fn tessellate_stroke(Path, Matrix3, Float, StrokeCap, StrokeJoin, Float, tolerance? : Float) -> Array[Float]
+
+pub fn tessellate_stroke_aa(Path, Matrix3, Paint, tolerance? : Float) -> StrokeMesh
+
+pub fn wang_conic_segments(Point, Point, Point, Float, Float) -> Int32
+
+pub fn wang_cubic_segments(Point, Point, Point, Point, Float) -> Int32
+
+pub fn wang_quad_segments(Point, Point, Point, Float) -> Int32
 
 pub let wgsl_blur_frag : String
 
@@ -121,6 +151,22 @@ pub let wgsl_vertices_vert : String
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum AaMode {
+  None_
+  AnalyticAA
+  StencilCurvePatch
+}
+
+pub(all) struct AaVertex {
+  x : Float
+  y : Float
+  coverage : Float
+  prim : UInt32
+}
+pub fn AaVertex::new(Float, Float, Float, UInt32) -> Self
+pub fn AaVertex::to_floats(Self) -> Array[Float]
+
 #derive(Eq, @debug.Debug)
 pub(all) enum BlendMode2D {
   SrcOver
@@ -272,12 +318,30 @@ pub(all) enum ColorFilter {
   Blend(Color, BlendMode2D)
 }
 
+pub(all) struct ConvexAaMesh {
+  vertices : Array[Float]
+  indices : Array[Int32]
+  bounds : Rect
+  fringe_vertices : Int32
+}
+pub fn ConvexAaMesh::triangle_count(Self) -> Int32
+pub fn ConvexAaMesh::vertex_count(Self) -> Int32
+
 pub(all) struct CoverageBitmap {
   width : Int32
   height : Int32
   origin_x : Int32
   origin_y : Int32
   pixels : Bytes
+}
+
+pub(all) struct CurvePatch {
+  p0 : Point
+  p1 : Point
+  p2 : Point
+  p3 : Point
+  weight : Float
+  kind : Int32
 }
 
 pub(all) struct DecodedImage {
@@ -559,14 +623,22 @@ pub(all) struct Matrix3 {
   b : Float
   d : Float
   ty : Float
+  p0 : Float
+  p1 : Float
+  p2 : Float
 }
+pub fn Matrix3::affine(Float, Float, Float, Float, Float, Float) -> Self
 pub fn Matrix3::concat(Self, Self) -> Self
 pub fn Matrix3::from_affine2(@tycho_math.Affine2) -> Self
+pub fn Matrix3::from_perspective(@tycho_math.Mat4) -> Self
+pub fn Matrix3::has_perspective(Self) -> Bool
 pub fn Matrix3::identity() -> Self
 pub fn Matrix3::invert(Self) -> Self?
+pub fn Matrix3::is_affine(Self) -> Bool
 pub fn Matrix3::is_axis_aligned(Self) -> Bool
 pub fn Matrix3::is_pure_translation(Self) -> Bool
 pub fn Matrix3::map_point(Self, Point) -> Point
+pub fn Matrix3::map_point_homogeneous(Self, Point) -> (Float, Float, Float)
 pub fn Matrix3::map_rect(Self, Rect) -> Rect
 pub fn Matrix3::rotate(Float) -> Self
 pub fn Matrix3::scale(Float, Float) -> Self
@@ -616,9 +688,10 @@ pub(all) struct Paint {
   color_filter : ColorFilter?
   mask_filter : MaskFilter?
   anti_alias : Bool
+  path_effect : PathEffect?
 }
 pub fn Paint::fill(Color) -> Self
-pub fn Paint::new(color? : Color, style? : PaintStyle, stroke_width? : Float, stroke_cap? : StrokeCap, stroke_join? : StrokeJoin, stroke_miter? : Float, blend_mode? : BlendMode2D, shader? : Shader2D, image_filter? : ImageFilter, color_filter? : ColorFilter, mask_filter? : MaskFilter, anti_alias? : Bool) -> Self
+pub fn Paint::new(color? : Color, style? : PaintStyle, stroke_width? : Float, stroke_cap? : StrokeCap, stroke_join? : StrokeJoin, stroke_miter? : Float, blend_mode? : BlendMode2D, shader? : Shader2D, image_filter? : ImageFilter, color_filter? : ColorFilter, mask_filter? : MaskFilter, anti_alias? : Bool, path_effect? : PathEffect) -> Self
 pub fn Paint::stroke(Color, Float, cap? : StrokeCap, join? : StrokeJoin) -> Self
 
 #derive(Eq, @debug.Debug)
@@ -687,18 +760,39 @@ pub(all) enum PassStep {
 pub struct Path {
   // private fields
 }
+pub fn Path::as_winding(Self) -> Self?
 pub fn Path::bounds(Self) -> Rect
 pub fn Path::compute_tight_bounds(Self, tolerance? : Float) -> Rect
 pub fn Path::contains(Self, Float, Float, fill_rule? : FillRule) -> Bool
+pub fn Path::convexity(Self) -> PathConvexity
 pub fn Path::dashed(Self, Array[Float], phase? : Float) -> Self
 pub fn Path::fill_rule(Self) -> FillRule
+pub fn Path::from_svg(String) -> Self?
+pub fn Path::has_geometry(Self) -> Bool
+pub fn Path::has_self_intersection(Self) -> Bool
 pub fn Path::id(Self) -> UInt64
+pub fn Path::is_convex(Self) -> Bool
 pub fn Path::is_empty(Self) -> Bool
 pub fn Path::measure(Self, force_closed? : Bool, tolerance? : Float) -> PathMeasure
 pub fn Path::op(Self, Self, PathOp) -> Self?
+pub fn Path::op_with_tolerance(Self, Self, PathOp, tolerance? : Float) -> Self?
+pub fn Path::point_at(Self, Int32) -> Point
+pub fn Path::point_count(Self) -> Int32
 pub fn Path::revision(Self) -> Int32
+pub fn Path::simplify(Self) -> Self?
+pub fn Path::to_svg(Self) -> String
 pub fn Path::transform(Self, Matrix3) -> Self
 pub fn Path::translated(Self, Float, Float) -> Self
+pub fn Path::verb_at(Self, Int32) -> PathVerb
+pub fn Path::verb_count(Self) -> Int32
+pub fn Path::verb_weight(Self, Int32) -> Float
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Path1DStyle {
+  Translate
+  Rotate
+  Morph
+}
 
 pub struct PathBuilder {
   // private fields
@@ -721,6 +815,26 @@ pub fn PathBuilder::move_to(Self, Float, Float) -> Self
 pub fn PathBuilder::new() -> Self
 pub fn PathBuilder::quad_to(Self, Float, Float, Float, Float) -> Self
 
+#derive(Eq, @debug.Debug)
+pub(all) struct PathCacheKey {
+  path_id : UInt64
+  revision : Int32
+  scale_bucket : Int32
+  is_stroke : Bool
+  stroke_hash : UInt64
+  aa_mode : AaMode
+}
+pub fn PathCacheKey::for_draw(Path, Paint, Float, AaMode) -> Self
+pub fn PathCacheKey::hash(Self) -> UInt64
+pub fn PathCacheKey::same(Self, Self) -> Bool
+
+#derive(Eq, @debug.Debug)
+pub(all) enum PathConvexity {
+  Unknown
+  Convex
+  Concave
+}
+
 pub(all) struct PathDrawItem {
   op_index : Int32
   path : Path
@@ -729,6 +843,45 @@ pub(all) struct PathDrawItem {
   coverage : Rect
   stroke : Bool
 }
+
+pub(all) enum PathEffect {
+  Dash(Array[Float], Float)
+  Corner(Float)
+  Discrete(Float, Float, UInt32)
+  Trim(Float, Float, Bool)
+  Path1D(Path, Float, Float, Path1DStyle)
+  Compose(PathEffect, PathEffect)
+  Sum(PathEffect, PathEffect)
+}
+pub fn PathEffect::apply(Self, Path) -> Path
+pub fn PathEffect::expansion(Self) -> Float
+
+pub struct PathGeometryCache {
+  // private fields
+}
+pub fn PathGeometryCache::begin_frame(Self, Int32) -> Unit
+pub fn PathGeometryCache::bytes_used(Self) -> Int32
+pub fn PathGeometryCache::clear(Self) -> Unit
+pub fn PathGeometryCache::entry_count(Self) -> Int32
+pub fn PathGeometryCache::evict_lru(Self) -> Bool
+pub fn PathGeometryCache::get(Self, PathCacheKey) -> PathGeometryEntry?
+pub fn PathGeometryCache::hit_rate(Self) -> Float
+pub fn PathGeometryCache::hits(Self) -> Int32
+pub fn PathGeometryCache::insert(Self, PathGeometryEntry) -> Unit
+pub fn PathGeometryCache::misses(Self) -> Int32
+pub fn PathGeometryCache::new(max_entries? : Int32, max_bytes? : Int32) -> Self
+
+pub(all) struct PathGeometryEntry {
+  key : PathCacheKey
+  vb_offset : Int32
+  vb_count : Int32
+  ib_offset : Int32
+  ib_count : Int32
+  local_bounds : Rect
+  byte_size : Int32
+  mut last_frame : Int32
+}
+pub fn PathGeometryEntry::new(PathCacheKey, Int32, Int32, Int32, Int32, Rect) -> Self
 
 pub struct PathMeasure {
   // private fields
@@ -744,6 +897,20 @@ pub(all) enum PathOp {
   Intersect
   Difference
   Xor
+  ReverseDifference
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum PathRoute {
+  ConvexAnalyticAa
+  CurveTessellation
+  StrokeExpand
+}
+pub fn PathRoute::aa_mode(Self, Bool) -> AaMode
+
+pub(all) struct PathRouteDecision {
+  route : PathRoute
+  path : Path
 }
 
 #derive(Eq, @debug.Debug)
@@ -751,6 +918,7 @@ pub(all) enum PathVerb {
   Move
   Line
   Quad
+  Conic
   Cubic
   Close
 }
@@ -911,6 +1079,13 @@ pub(all) enum StrokeJoin {
   Miter
   Round
   Bevel
+}
+
+pub(all) struct StrokeMesh {
+  vertices : Array[Float]
+  needs_stencil_dedup : Bool
+  hairline : Bool
+  aa_fringe : Bool
 }
 
 #derive(Eq, @debug.Debug)

@@ -278,14 +278,24 @@ pub fn Canvas::draw_rrect_shadow(
 
 ///|
 pub fn Canvas::draw_path(self : Canvas, path : Path, paint : Paint) -> Unit {
-  let pad = if paint.style == PaintStyle::Fill {
+  // Path effects rewrite geometry once, at record time, so the display list
+  // only ever holds final geometry and replay stays trivially cheap.
+  let (geom, expanded, resolved) = match paint.path_effect {
+    Some(effect) => (
+      effect.apply(path),
+      effect.expansion(),
+      { ..paint, path_effect: None },
+    )
+    None => (path, (0.0 : Float), paint)
+  }
+  let pad = if resolved.style == PaintStyle::Fill {
     (0.0 : Float)
   } else {
-    paint.stroke_width * (0.5 : Float)
+    resolved.stroke_width * (0.5 : Float)
   }
-  let bounds = path.bounds().inflate(pad)
-  let (p, layered) = self.begin_filtered(bounds, paint)
-  self.emit(DrawOp::DrawPath(path, p), bounds)
+  let bounds = geom.bounds().inflate(pad + expanded)
+  let (p, layered) = self.begin_filtered(bounds, resolved)
+  self.emit(DrawOp::DrawPath(geom, p), bounds)
   self.end_filtered(layered)
 }
 

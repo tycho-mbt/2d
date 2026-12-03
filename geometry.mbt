@@ -303,6 +303,12 @@ pub(all) struct Matrix3 {
   b : Float
   d : Float
   ty : Float
+  // Projective (third) row. Stays (0, 0, 1) for affine transforms, which is
+  // exactly the state `has_perspective()` reports as false so 2D fast paths
+  // keep their original cost.
+  p0 : Float
+  p1 : Float
+  p2 : Float
 }
 
 ///|
@@ -314,7 +320,50 @@ pub fn Matrix3::identity() -> Matrix3 {
     b: (0.0 : Float),
     d: (1.0 : Float),
     ty: (0.0 : Float),
+    p0: (0.0 : Float),
+    p1: (0.0 : Float),
+    p2: (1.0 : Float),
   }
+}
+
+///|
+// Build an affine transform from the six historical 2D components without
+// spelling out the projective row at every call site.
+pub fn Matrix3::affine(
+  a : Float,
+  c : Float,
+  tx : Float,
+  b : Float,
+  d : Float,
+  ty : Float,
+) -> Matrix3 {
+  {
+    a,
+    c,
+    tx,
+    b,
+    d,
+    ty,
+    p0: (0.0 : Float),
+    p1: (0.0 : Float),
+    p2: (1.0 : Float),
+  }
+}
+
+///|
+// True when the third row differs from `(0, 0, 1)`, i.e. when mapping a point
+// needs the perspective divide. Affine callers use `is_affine()` to stay on the
+// original two-multiply-add fast path.
+pub fn Matrix3::has_perspective(self : Matrix3) -> Bool {
+  let eps = (1.0e-6 : Float)
+  @tmath.abs_f(self.p0) > eps ||
+  @tmath.abs_f(self.p1) > eps ||
+  @tmath.abs_f(self.p2 - (1.0 : Float)) > eps
+}
+
+///|
+pub fn Matrix3::is_affine(self : Matrix3) -> Bool {
+  !self.has_perspective()
 }
 
 ///|
@@ -326,6 +375,9 @@ pub fn Matrix3::translate(dx : Float, dy : Float) -> Matrix3 {
     b: (0.0 : Float),
     d: (1.0 : Float),
     ty: dy,
+    p0: (0.0 : Float),
+    p1: (0.0 : Float),
+    p2: (1.0 : Float),
   }
 }
 
@@ -338,6 +390,9 @@ pub fn Matrix3::scale(sx : Float, sy : Float) -> Matrix3 {
     b: (0.0 : Float),
     d: sy,
     ty: (0.0 : Float),
+    p0: (0.0 : Float),
+    p1: (0.0 : Float),
+    p2: (1.0 : Float),
   }
 }
 
@@ -351,44 +406,129 @@ pub fn Matrix3::rotate(radians : Float) -> Matrix3 {
     b: s,
     d: c,
     ty: (0.0 : Float),
+    p0: (0.0 : Float),
+    p1: (0.0 : Float),
+    p2: (1.0 : Float),
   }
 }
 
 ///|
+// Full 3x3 product. Affine operands leave the third row at `(0, 0, 1)` exactly,
+// so the affine path produces bit-identical results to the 6-field version.
 pub fn Matrix3::concat(self : Matrix3, other : Matrix3) -> Matrix3 {
   {
-    a: self.a * other.a + self.c * other.b,
-    c: self.a * other.c + self.c * other.d,
-    tx: self.a * other.tx + self.c * other.ty + self.tx,
-    b: self.b * other.a + self.d * other.b,
-    d: self.b * other.c + self.d * other.d,
-    ty: self.b * other.tx + self.d * other.ty + self.ty,
+    a: self.a * other.a + self.c * other.b + self.tx * other.p0,
+    c: self.a * other.c + self.c * other.d + self.tx * other.p1,
+    tx: self.a * other.tx + self.c * other.ty + self.tx * other.p2,
+    b: self.b * other.a + self.d * other.b + self.ty * other.p0,
+    d: self.b * other.c + self.d * other.d + self.ty * other.p1,
+    ty: self.b * other.tx + self.d * other.ty + self.ty * other.p2,
+    p0: self.p0 * other.a + self.p1 * other.b + self.p2 * other.p0,
+    p1: self.p0 * other.c + self.p1 * other.d + self.p2 * other.p1,
+    p2: self.p0 * other.tx + self.p1 * other.ty + self.p2 * other.p2,
   }
 }
 
 ///|
 pub fn Matrix3::invert(self : Matrix3) -> Matrix3? {
-  let det = self.a * self.d - self.c * self.b
-  if @tmath.abs_f(det) < (1.0e-7 : Float) {
+  if self.is_affine() {
+    let det = self.a * self.d - self.c * self.b
+    if @tmath.abs_f(det) < (1.0e-7 : Float) {
+      return None
+    }
+    let inv = (1.0 : Float) / det
+    return Some({
+      a: self.d * inv,
+      c: -self.c * inv,
+      tx: (self.c * self.ty - self.d * self.tx) * inv,
+      b: -self.b * inv,
+      d: self.a * inv,
+      ty: (self.b * self.tx - self.a * self.ty) * inv,
+      p0: (0.0 : Float),
+      p1: (0.0 : Float),
+      p2: (1.0 : Float),
+    })
+  }
+  // Adjugate inverse in f64: strongly projective matrices have a w-row that
+  // would otherwise lose the sign of small cofactors in f32.
+  let a = self.a.to_double()
+  let b = self.b.to_double()
+  let c = self.c.to_double()
+  let d = self.d.to_double()
+  let tx = self.tx.to_double()
+  let ty = self.ty.to_double()
+  let p0 = self.p0.to_double()
+  let p1 = self.p1.to_double()
+  let p2 = self.p2.to_double()
+  let c00 = d * p2 - ty * p1
+  let c01 = ty * p0 - b * p2
+  let c02 = b * p1 - d * p0
+  let det = a * c00 + c * c01 + tx * c02
+  if det.abs() < 1.0e-14 {
     return None
   }
-  let inv = (1.0 : Float) / det
+  let inv = 1.0 / det
+  let c10 = tx * p1 - c * p2
+  let c11 = a * p2 - tx * p0
+  let c12 = c * p0 - a * p1
+  let c20 = c * ty - tx * d
+  let c21 = tx * b - a * ty
+  let c22 = a * d - c * b
   Some({
-    a: self.d * inv,
-    c: -self.c * inv,
-    tx: (self.c * self.ty - self.d * self.tx) * inv,
-    b: -self.b * inv,
-    d: self.a * inv,
-    ty: (self.b * self.tx - self.a * self.ty) * inv,
+    a: Float::from_double(c00 * inv),
+    c: Float::from_double(c10 * inv),
+    tx: Float::from_double(c20 * inv),
+    b: Float::from_double(c01 * inv),
+    d: Float::from_double(c11 * inv),
+    ty: Float::from_double(c21 * inv),
+    p0: Float::from_double(c02 * inv),
+    p1: Float::from_double(c12 * inv),
+    p2: Float::from_double(c22 * inv),
   })
 }
 
 ///|
-pub fn Matrix3::map_point(self : Matrix3, pt : Point) -> Point {
+// Build a 2D projective transform from a 4x4: the upper 2x3 block maps x/y, and
+// the third row of the 4x4 supplies the w-plane. Layer z = 0, which is what a
+// 2D scene embedded in a 3D transform (card flip, CSS `matrix3d`) uses.
+pub fn Matrix3::from_perspective(m : @tmath.Mat4) -> Matrix3 {
   {
-    x: self.a * pt.x + self.c * pt.y + self.tx,
-    y: self.b * pt.x + self.d * pt.y + self.ty,
+    a: m.at(0, 0),
+    c: m.at(0, 1),
+    tx: m.at(0, 3),
+    b: m.at(1, 0),
+    d: m.at(1, 1),
+    ty: m.at(1, 3),
+    p0: m.at(3, 0),
+    p1: m.at(3, 1),
+    p2: m.at(3, 3),
   }
+}
+
+///|
+pub fn Matrix3::map_point_homogeneous(self : Matrix3, pt : Point) -> (Float, Float, Float) {
+  (
+    self.a * pt.x + self.c * pt.y + self.tx,
+    self.b * pt.x + self.d * pt.y + self.ty,
+    self.p0 * pt.x + self.p1 * pt.y + self.p2,
+  )
+}
+
+///|
+pub fn Matrix3::map_point(self : Matrix3, pt : Point) -> Point {
+  if self.is_affine() {
+    return {
+      x: self.a * pt.x + self.c * pt.y + self.tx,
+      y: self.b * pt.x + self.d * pt.y + self.ty,
+    }
+  }
+  let (x, y, w) = self.map_point_homogeneous(pt)
+  if @tmath.abs_f(w) < (1.0e-9 : Float) {
+    // Maps to infinity: keep the finite part rather than emitting a NaN that
+    // would poison scissor and bounds math downstream.
+    return { x: x, y: y }
+  }
+  { x: x / w, y: y / w }
 }
 
 ///|
@@ -406,6 +546,7 @@ pub fn Matrix3::map_rect(self : Matrix3, rect : Rect) -> Rect {
 
 ///|
 pub fn Matrix3::is_axis_aligned(self : Matrix3) -> Bool {
+  self.is_affine() &&
   @tmath.abs_f(self.b) < (1.0e-5 : Float) &&
   @tmath.abs_f(self.c) < (1.0e-5 : Float) &&
   self.a >= (0.0 : Float) &&
@@ -414,6 +555,7 @@ pub fn Matrix3::is_axis_aligned(self : Matrix3) -> Bool {
 
 ///|
 pub fn Matrix3::is_pure_translation(self : Matrix3) -> Bool {
+  self.is_affine() &&
   @tmath.abs_f(self.a - (1.0 : Float)) < (1.0e-5 : Float) &&
   @tmath.abs_f(self.d - (1.0 : Float)) < (1.0e-5 : Float) &&
   @tmath.abs_f(self.b) < (1.0e-5 : Float) &&
@@ -440,6 +582,9 @@ pub fn Matrix3::from_affine2(affine : @tmath.Affine2) -> Matrix3 {
     b: affine.x_axis.y,
     d: affine.y_axis.y,
     ty: affine.translation.y,
+    p0: (0.0 : Float),
+    p1: (0.0 : Float),
+    p2: (1.0 : Float),
   }
 }
 

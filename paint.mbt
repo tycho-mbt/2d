@@ -249,6 +249,10 @@ pub(all) struct Paint {
   color_filter : ColorFilter?
   mask_filter : MaskFilter?
   anti_alias : Bool
+  // Geometry rewritten before tessellation (dash / corner / stamp / ...).
+  // `Canvas::draw_path` bakes this into the recorded path, so the display list
+  // only ever holds final geometry.
+  path_effect : PathEffect?
 }
 
 ///|
@@ -265,6 +269,7 @@ pub fn Paint::new(
   color_filter? : ColorFilter,
   mask_filter? : MaskFilter,
   anti_alias? : Bool = true,
+  path_effect? : PathEffect,
 ) -> Paint {
   {
     color,
@@ -279,6 +284,7 @@ pub fn Paint::new(
     color_filter,
     mask_filter,
     anti_alias,
+    path_effect,
   }
 }
 

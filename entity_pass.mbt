@@ -809,20 +809,40 @@ fn EntityPassBuilder::emit_draw(
   self.passes[pid].ops.push(emitted)
   let clip_depth = self.clip.depth().to_uint16()
   let content = if tag == 14 {
-    self.passes[pid].requires_msaa = self.passes[pid].requires_msaa ||
-      paint.anti_alias
+    let item_path = match op {
+      DrawOp::DrawPath(p, _) => p
+      _ => PathBuilder::new().build()
+    }
+    let solid_fill = paint.style == PaintStyle::Fill &&
+      (match paint.shader {
+        None => true
+        Some(Shader2D::Solid(_)) => true
+        _ => false
+      })
+    // A solid, convex, NonZero fill is AA'd by the CPU coverage atlas or by the
+    // direct convex draw, so it does not need an MSAA pass. Anything else keeps
+    // the old requirement.
+    let convex_fast = solid_fill &&
+      paint.anti_alias &&
+      item_path.fill_rule() == FillRule::NonZero &&
+      item_path.is_convex()
+    if !convex_fast {
+      self.passes[pid].requires_msaa = self.passes[pid].requires_msaa ||
+        paint.anti_alias
+    }
     let item = {
       op_index,
-      path: match op {
-        DrawOp::DrawPath(p, _) => p
-        _ => PathBuilder::new().build()
-      },
+      path: item_path,
       paint,
       transform: self.transform,
       coverage,
       stroke: paint.style != PaintStyle::Fill,
     }
-    EntityContent::StencilCoverPath(item)
+    if convex_fast {
+      EntityContent::ConvexPath(item)
+    } else {
+      EntityContent::StencilCoverPath(item)
+    }
   } else if tag == 16 {
     EntityContent::VerticesMesh({ op_index, coverage, paint })
   } else {

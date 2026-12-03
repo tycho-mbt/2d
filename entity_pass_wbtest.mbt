@@ -102,8 +102,11 @@ test "opaque layer degrades to save restore without touching paints" {
   assert_eq(graph.elided_layers(), 1)
   assert_eq(graph.offscreen_pass_count(), 0)
   let root = graph.pass(graph.root_id())
+  // A solid convex fill routes to the analytic-AA/direct path, so either entity
+  // kind is valid here; the assertion under test is the paint alpha.
   match root.entities[0].content {
     EntityContent::StencilCoverPath(item) => assert_eq(item.paint.color.a, (1.0 : Float))
+    EntityContent::ConvexPath(item) => assert_eq(item.paint.color.a, (1.0 : Float))
     _ => fail("expected a path entity")
   }
 }

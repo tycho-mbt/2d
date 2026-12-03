@@ -1,7 +1,16 @@
-// Boolean path operations. This first implementation handles a convex clip
-// polygon exactly (Sutherland-Hodgman) and represents Union as same-winding
-// contours under NonZero. Non-convex clips return None; callers can fall back
-// to coverage compositing.
+// Robust boolean path operations.
+//
+// The engine works on flattened polygons in f64 and is fully general: concave
+// and self-intersecting inputs are fine, because membership is decided by
+// winding number rather than by an "is this contour convex" special case.
+//
+//   1. Every edge of both operands is split at all segment-segment
+//      intersections (f64 math, so shared endpoints stay bit-identical).
+//   2. Each sub-edge is classified by sampling the op predicate on both sides
+//      of it; sub-edges that do not change inside-ness are dropped.
+//   3. Surviving sub-edges are oriented so the filled region is on their left.
+//   4. They are stitched head-to-tail into simple closed contours, which a
+//      NonZero fill renders correctly (holes come out clockwise for free).
 
 ///|
 #derive(Eq, Debug)
@@ -10,136 +19,120 @@ pub(all) enum PathOp {
   Intersect
   Difference
   Xor
+  // B - A. Included for symmetry with `SkPathOp::kReverseDifference_PathOp`.
+  ReverseDifference
 }
 
-///|
-fn polygon_signed_area(pts : Array[Point]) -> Float {
-  let n = pts.length()
-  let mut acc = (0.0 : Float)
-  for i = 0; i < n; i = i + 1 {
-    let p = pts[i]
-    let q = pts[(i + 1) % n]
-    acc = acc + p.x * q.y - q.x * p.y
+// --------------------------------------------------------------------------- //
+// Membership tests
+// --------------------------------------------------------------------------- //
+
+fn is_left(a : Point, b : Point, px : Double, py : Double) -> Double {
+  (b.x - a.x).to_double() * (py - a.y.to_double()) -
+  (px - a.x.to_double()) * (b.y - a.y).to_double()
+}
+
+fn winding_number(polys : Array[Array[Point]], px : Double, py : Double) -> Int {
+  let mut w = 0
+  for pts in polys {
+    let n = pts.length()
+    for i = 0; i < n; i = i + 1 {
+      let a = pts[i]
+      let b = pts[(i + 1) % n]
+      let ay = a.y.to_double()
+      let by = b.y.to_double()
+      if ay <= py {
+        if by > py && is_left(a, b, px, py) > 0.0 {
+          w = w + 1
+        }
+      } else if by <= py && is_left(a, b, px, py) < 0.0 {
+        w = w - 1
+      }
+    }
   }
-  acc * (0.5 : Float)
+  w
 }
 
-///|
-fn polygon_is_convex(pts : Array[Point]) -> Bool {
-  let n = pts.length()
-  if n < 3 {
+fn crossing_count(polys : Array[Array[Point]], px : Double, py : Double) -> Int {
+  let mut c = 0
+  for pts in polys {
+    let n = pts.length()
+    for i = 0; i < n; i = i + 1 {
+      let a = pts[i]
+      let b = pts[(i + 1) % n]
+      let ay = a.y.to_double()
+      let by = b.y.to_double()
+      let upward = ay <= py && by > py
+      let downward = by <= py && ay > py
+      if upward || downward {
+        let t = (py - ay) / (by - ay)
+        let x = a.x.to_double() + (b.x - a.x).to_double() * t
+        if px < x {
+          c = c + 1
+        }
+      }
+    }
+  }
+  c
+}
+
+fn inside_polys(
+  polys : Array[Array[Point]],
+  rule : FillRule,
+  px : Double,
+  py : Double,
+) -> Bool {
+  if polys.length() == 0 {
     return false
   }
-  let mut sign = 0
-  for i = 0; i < n; i = i + 1 {
-    let a = pts[i]
-    let b = pts[(i + 1) % n]
-    let c = pts[(i + 2) % n]
-    let cross = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x)
-    if @tmath.abs_f(cross) > (1.0e-6 : Float) {
-      let s = if cross > (0.0 : Float) { 1 } else { -1 }
-      if sign == 0 {
-        sign = s
-      } else if sign != s {
-        return false
-      }
-    }
+  match rule {
+    FillRule::NonZero => winding_number(polys, px, py) != 0
+    FillRule::EvenOdd => crossing_count(polys, px, py) % 2 == 1
   }
-  sign != 0
 }
 
-///|
-fn edge_side(a : Point, b : Point, p : Point) -> Float {
-  (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)
+fn op_inside(
+  in_a : Bool,
+  in_b : Bool,
+  op : PathOp,
+) -> Bool {
+  match op {
+    PathOp::Union => in_a || in_b
+    PathOp::Intersect => in_a && in_b
+    PathOp::Difference => in_a && !in_b
+    PathOp::Xor => in_a != in_b
+    PathOp::ReverseDifference => in_b && !in_a
+  }
 }
 
-///|
-fn edge_intersection(p0 : Point, p1 : Point, a : Point, b : Point) -> Point {
-  let d0 = edge_side(a, b, p0)
-  let d1 = edge_side(a, b, p1)
-  let denom = d0 - d1
-  if @tmath.abs_f(denom) < (1.0e-9 : Float) {
-    return p1
-  }
-  let t = d0 / denom
+// --------------------------------------------------------------------------- //
+// Edge harvesting and splitting
+// --------------------------------------------------------------------------- //
+
+priv struct SplitSeg {
+  ax : Double
+  ay : Double
+  bx : Double
+  by : Double
+  // (parameter, point) pairs; always contains t = 0 and t = 1.
+  splits : Array[(Double, Double, Double)]
+}
+
+fn dseg_new(a : Point, b : Point) -> SplitSeg {
   {
-    x: p0.x + (p1.x - p0.x) * t,
-    y: p0.y + (p1.y - p0.y) * t,
+    ax: a.x.to_double(),
+    ay: a.y.to_double(),
+    bx: b.x.to_double(),
+    by: b.y.to_double(),
+    splits: [(0.0, a.x.to_double(), a.y.to_double()), (1.0, b.x.to_double(), b.y.to_double())],
   }
 }
 
-///|
-fn clip_polygon(
-  subject : Array[Point],
-  clip : Array[Point],
-  keep_inside : Bool,
-) -> Array[Point] {
-  let n = clip.length()
-  if n < 3 || subject.length() < 3 {
-    return []
-  }
-  let mut output = subject
-  for i = 0; i < n; i = i + 1 {
-    if output.length() == 0 {
-      break
-    }
-    let a = clip[i]
-    let b = clip[(i + 1) % n]
-    let input = output
-    output = []
-    let mut prev = input[input.length() - 1]
-    let prev_side = edge_side(a, b, prev)
-    let mut prev_in = if keep_inside {
-      prev_side >= (-1.0e-6 : Float)
-    } else {
-      prev_side <= (1.0e-6 : Float)
-    }
-    for cur in input {
-      let cur_side = edge_side(a, b, cur)
-      let cur_in = if keep_inside {
-        cur_side >= (-1.0e-6 : Float)
-      } else {
-        cur_side <= (1.0e-6 : Float)
-      }
-      if cur_in {
-        if !prev_in {
-          output.push(edge_intersection(prev, cur, a, b))
-        }
-        output.push(cur)
-      } else if prev_in {
-        output.push(edge_intersection(prev, cur, a, b))
-      }
-      prev = cur
-      prev_in = cur_in
-    }
-  }
-  output
-}
-
-///|
-fn add_polygon(b : PathBuilder, pts : Array[Point]) -> Unit {
-  let n = pts.length()
-  if n < 3 {
-    return
-  }
-  let _ = b.move_to(pts[0].x, pts[0].y)
-  for i = 1; i < n; i = i + 1 {
-    let _ = b.line_to(pts[i].x, pts[i].y)
-  }
-  let _ = b.close()
-}
-
-///|
-fn path_polygons(path : Path) -> Array[Array[Point]] {
+fn path_polys(path : Path, tolerance : Float) -> Array[Array[Point]] {
   let out : Array[Array[Point]] = []
-  let contours = flatten_path_contours(
-    path,
-    Matrix3::identity(),
-    tolerance=(0.5 : Float),
-  )
+  let contours = flatten_path_contours(path, Matrix3::identity(), tolerance~)
   for pair in contours {
     let pts = pair.0
-    // Drop a duplicated closing point and degenerate contours.
     if pts.length() > 1 && pts[0].distance_to(pts[pts.length() - 1]) < (1.0e-5 : Float) {
       let _ = pts.pop()
     }
@@ -150,329 +143,412 @@ fn path_polygons(path : Path) -> Array[Array[Point]] {
   out
 }
 
-///|
-// Boolean op with a convex `other`. Returns None when `other` is not convex
-// or the result is unsupported; `Path::op` then falls back to scanline
-// compositing.
-fn Path::op_convex(self : Path, other : Path, op : PathOp) -> Path? {
-  let a_polys = path_polygons(self)
-  let b_polys = path_polygons(other)
-  if a_polys.length() == 0 || b_polys.length() != 1 {
-    return None
-  }
-  if op != PathOp::Union && a_polys.length() != 1 {
-    return None
-  }
-  let b_raw = b_polys[0]
-  if !polygon_is_convex(b_raw) {
-    return None
-  }
-  let b = if polygon_signed_area(b_raw) < (0.0 : Float) {
-    let rev : Array[Point] = []
-    for i = b_raw.length() - 1; i >= 0; i = i - 1 {
-      rev.push(b_raw[i])
-    }
-    rev
-  } else {
-    b_raw
-  }
-  match op {
-    PathOp::Union => {
-      let pb = PathBuilder::new()
-      for poly in a_polys {
-        if polygon_signed_area(poly) < (0.0 : Float) {
-          let rev : Array[Point] = []
-          for i = poly.length() - 1; i >= 0; i = i - 1 {
-            rev.push(poly[i])
-          }
-          add_polygon(pb, rev)
-        } else {
-          add_polygon(pb, poly)
-        }
-      }
-      add_polygon(pb, b)
-      Some(pb.build(fill_rule=FillRule::NonZero))
-    }
-    PathOp::Intersect => {
-      let pb = PathBuilder::new()
-      for poly in a_polys {
-        add_polygon(pb, clip_polygon(poly, b, true))
-      }
-      Some(pb.build())
-    }
-    PathOp::Difference => {
-      // A - B = A with the convex intersection punched out (EvenOdd hole).
-      let pb = PathBuilder::new()
-      for poly in a_polys {
-        add_polygon(pb, poly)
-        add_polygon(pb, clip_polygon(poly, b, true))
-      }
-      Some(pb.build(fill_rule=FillRule::EvenOdd))
-    }
-    PathOp::Xor => {
-      // EvenOdd winding over both contours is exactly the symmetric
-      // difference: overlaps cross twice and cancel.
-      let pb = PathBuilder::new()
-      for poly in a_polys {
-        add_polygon(pb, poly)
-      }
-      add_polygon(pb, b)
-      Some(pb.build(fill_rule=FillRule::EvenOdd))
-    }
-  }
-}
-
-///|
-fn interval_sort(xs : Array[Float], dirs : Array[Int]) -> Unit {
-  for i = 1; i < xs.length(); i = i + 1 {
-    let kx = xs[i]
-    let kd = dirs[i]
-    let mut j = i - 1
-    while j >= 0 && xs[j] > kx {
-      xs[j + 1] = xs[j]
-      dirs[j + 1] = dirs[j]
-      j = j - 1
-    }
-    xs[j + 1] = kx
-    dirs[j + 1] = kd
-  }
-}
-
-///|
-fn scanline_intervals(
-  polys : Array[Array[Point]],
-  y : Float,
-  rule : FillRule,
-) -> Array[(Float, Float)] {
-  let xs : Array[Float] = []
-  let dirs : Array[Int] = []
+fn segs_from_polys(polys : Array[Array[Point]]) -> Array[SplitSeg] {
+  let out : Array[SplitSeg] = []
   for pts in polys {
     let n = pts.length()
-    if n < 2 {
-      continue
-    }
     for i = 0; i < n; i = i + 1 {
       let a = pts[i]
       let b = pts[(i + 1) % n]
-      let up = a.y <= y && b.y > y
-      let dn = b.y <= y && a.y > y
-      if up || dn {
-        let t = (y - a.y) / (b.y - a.y)
-        xs.push(a.x + (b.x - a.x) * t)
-        dirs.push(if up { 1 } else { -1 })
-      }
-    }
-  }
-  interval_sort(xs, dirs)
-  let out : Array[(Float, Float)] = []
-  match rule {
-    FillRule::EvenOdd => {
-      let mut i = 0
-      while i + 1 < xs.length() {
-        if xs[i + 1] - xs[i] > (1.0e-5 : Float) {
-          out.push((xs[i], xs[i + 1]))
-        }
-        i = i + 2
-      }
-    }
-    FillRule::NonZero => {
-      let mut w = 0
-      let mut start = (0.0 : Float)
-      for i = 0; i < xs.length(); i = i + 1 {
-        let before = w
-        w = w + dirs[i]
-        if before == 0 && w != 0 {
-          start = xs[i]
-        } else if before != 0 && w == 0 {
-          if xs[i] - start > (1.0e-5 : Float) {
-            out.push((start, xs[i]))
-          }
-        }
+      if a.distance_to(b) > (1.0e-7 : Float) {
+        out.push(dseg_new(a, b))
       }
     }
   }
   out
 }
 
-///|
-fn merge_intervals(
-  a : Array[(Float, Float)],
-  b : Array[(Float, Float)],
-) -> Array[(Float, Float)] {
-  let all : Array[(Float, Float)] = []
-  for v in a {
-    all.push(v)
+fn push_split(seg : SplitSeg, t : Double, px : Double, py : Double) -> Unit {
+  if t < -1.0e-9 || t > 1.0 + 1.0e-9 {
+    return
   }
-  for v in b {
-    all.push(v)
-  }
-  for i = 1; i < all.length(); i = i + 1 {
-    let kv = all[i]
+  let tc = if t < 0.0 { 0.0 } else if t > 1.0 { 1.0 } else { t }
+  seg.splits.push((tc, px, py))
+}
+
+fn sort_splits(sp : Array[(Double, Double, Double)]) -> Unit {
+  for i = 1; i < sp.length(); i = i + 1 {
+    let key = sp[i]
     let mut j = i - 1
-    while j >= 0 && all[j].0 > kv.0 {
-      all[j + 1] = all[j]
+    while j >= 0 && sp[j].0 > key.0 {
+      sp[j + 1] = sp[j]
       j = j - 1
     }
-    all[j + 1] = kv
+    sp[j + 1] = key
   }
-  let out : Array[(Float, Float)] = []
-  for v in all {
-    let n = out.length()
-    if n > 0 && v.0 <= out[n - 1].1 + (1.0e-4 : Float) {
-      let last = out[n - 1]
-      out[n - 1] = (last.0, @tmath.max_f(last.1, v.1))
-    } else {
-      out.push(v)
-    }
-  }
-  out
 }
 
-///|
-fn intersect_intervals(
-  a : Array[(Float, Float)],
-  b : Array[(Float, Float)],
-) -> Array[(Float, Float)] {
-  let out : Array[(Float, Float)] = []
-  for x in a {
-    for y in b {
-      let lo = @tmath.max_f(x.0, y.0)
-      let hi = @tmath.min_f(x.1, y.1)
-      if hi - lo > (1.0e-5 : Float) {
-        out.push((lo, hi))
+fn sub_edges(segs : Array[SplitSeg]) -> Array[(Point, Point)] {
+  let out : Array[(Point, Point)] = []
+  for seg in segs {
+    sort_splits(seg.splits)
+    for i = 0; i + 1 < seg.splits.length(); i = i + 1 {
+      let p = seg.splits[i]
+      let q = seg.splits[i + 1]
+      let dx = q.1 - p.1
+      let dy = q.2 - p.2
+      if dx * dx + dy * dy > 1.0e-18 {
+        out.push((
+          { x: Float::from_double(p.1), y: Float::from_double(p.2) },
+          { x: Float::from_double(q.1), y: Float::from_double(q.2) },
+        ))
       }
     }
   }
   out
 }
 
-///|
-fn subtract_intervals(
-  a : Array[(Float, Float)],
-  b : Array[(Float, Float)],
-) -> Array[(Float, Float)] {
-  let out : Array[(Float, Float)] = []
-  for x in a {
-    let mut pieces : Array[(Float, Float)] = [x]
-    for y in b {
-      let next : Array[(Float, Float)] = []
-      for p in pieces {
-        if y.1 <= p.0 || y.0 >= p.1 {
-          next.push(p)
-        } else {
-          if p.0 < y.0 {
-            next.push((p.0, y.0))
-          }
-          if y.1 < p.1 {
-            next.push((y.1, p.1))
+// Add every pairwise intersection (including collinear overlap endpoints) as a
+// split on both segments, sharing one computed point so topology matches.
+fn split_intersections(segs : Array[SplitSeg]) -> Unit {
+  let n = segs.length()
+  for i = 0; i < n; i = i + 1 {
+    let s1 = segs[i]
+    for j = i + 1; j < n; j = j + 1 {
+      let s2 = segs[j]
+      let rx = s1.bx - s1.ax
+      let ry = s1.by - s1.ay
+      let sx = s2.bx - s2.ax
+      let sy = s2.by - s2.ay
+      let denom = rx * sy - ry * sx
+      let qpx = s2.ax - s1.ax
+      let qpy = s2.ay - s1.ay
+      if denom.abs() < 1.0e-14 {
+        // Parallel: split at collinear overlap endpoints only.
+        let cross = qpx * ry - qpy * rx
+        let len1 = (rx * rx + ry * ry).sqrt()
+        if len1 < 1.0e-12 || (cross / len1).abs() > 1.0e-9 {
+          continue
+        }
+        let t0 = (qpx * rx + qpy * ry) / (len1 * len1)
+        let t1 = t0 + (sx * rx + sy * ry) / (len1 * len1)
+        let lo = if t0 < t1 { t0 } else { t1 }
+        let hi = if t0 < t1 { t1 } else { t0 }
+        for (t, px, py) in [(lo, s2.ax, s2.ay), (hi, s2.bx, s2.by)] {
+          let _ = t
+          push_split(s1, (px * rx + py * ry - s1.ax * rx - s1.ay * ry) / (len1 * len1), px, py)
+        }
+        // Mirror: split s2 at s1's endpoints projected onto it.
+        let len2 = (sx * sx + sy * sy).sqrt()
+        if len2 > 1.0e-12 {
+          for (px, py) in [(s1.ax, s1.ay), (s1.bx, s1.by)] {
+            let proj = ((px - s2.ax) * sx + (py - s2.ay) * sy) / (len2 * len2)
+            if proj > 1.0e-9 && proj < 1.0 - 1.0e-9 {
+              push_split(s2, proj, px, py)
+            }
           }
         }
+        continue
       }
-      pieces = next
+      let t = (qpx * sy - qpy * sx) / denom
+      let u = (qpx * ry - qpy * rx) / denom
+      if t < -1.0e-9 || t > 1.0 + 1.0e-9 || u < -1.0e-9 || u > 1.0 + 1.0e-9 {
+        continue
+      }
+      let px = s1.ax + rx * t
+      let py = s1.ay + ry * t
+      push_split(s1, t, px, py)
+      push_split(s2, u, px, py)
     }
-    for p in pieces {
-      if p.1 - p.0 > (1.0e-5 : Float) {
-        out.push(p)
+  }
+}
+
+// --------------------------------------------------------------------------- //
+// Sub-edge filtering and stitching
+// --------------------------------------------------------------------------- //
+
+fn quant(v : Double) -> UInt64 {
+  let q = (v * 4096.0).round().to_int()
+  q.reinterpret_as_uint().to_uint64()
+}
+
+fn point_key(x : Double, y : Double) -> UInt64 {
+  (quant(x) << 32) | quant(y)
+}
+
+fn edge_key(a : Point, b : Point) -> UInt64 {
+  let k1 = point_key(a.x.to_double(), a.y.to_double())
+  let k2 = point_key(b.x.to_double(), b.y.to_double())
+  if k1 < k2 {
+    (k1 << 16) ^ k2 ^ (k1 >> 48)
+  } else {
+    (k2 << 16) ^ k1 ^ (k2 >> 48)
+  }
+}
+
+priv struct OutEdge {
+  ax : Double
+  ay : Double
+  bx : Double
+  by : Double
+}
+
+fn stitch(
+  edges : Array[OutEdge],
+  scale : Double,
+) -> Array[Array[Point]] {
+  let adj : Map[UInt64, Array[Int]] = {}
+  for i = 0; i < edges.length(); i = i + 1 {
+    let k = point_key(edges[i].ax, edges[i].ay)
+    let arr = match adj.get(k) {
+      Some(a) => a
+      None => []
+    }
+    arr.push(i)
+    adj[k] = arr
+  }
+  let used = Array::make(edges.length(), false)
+  let out : Array[Array[Point]] = []
+  for start = 0; start < edges.length(); start = start + 1 {
+    if used[start] {
+      continue
+    }
+    let contour : Array[Point] = []
+    let mut cur = start
+    let mut steps = 0
+    while !used[cur] && steps <= edges.length() {
+      used[cur] = true
+      steps = steps + 1
+      let e = edges[cur]
+      contour.push({
+        x: Float::from_double(e.ax),
+        y: Float::from_double(e.ay),
+      })
+      let key = point_key(e.bx, e.by)
+      let mut next = -1
+      match adj.get(key) {
+        Some(cands) => {
+          for c in cands {
+            if !used[c] {
+              next = c
+              break
+            }
+          }
+        }
+        None => ()
+      }
+      if next < 0 {
+        break
+      }
+      cur = next
+    }
+    if contour.length() >= 3 {
+      // Drop slivers below a pixel-independent threshold: they are artifacts of
+      // sampling at a junction, not real geometry.
+      let mut area = 0.0
+      let n = contour.length()
+      for i = 0; i < n; i = i + 1 {
+        let p = contour[i]
+        let q = contour[(i + 1) % n]
+        area = area + p.x.to_double() * q.y.to_double() - q.x.to_double() * p.y.to_double()
+      }
+      if (area * 0.5).abs() > scale * scale * 1.0e-10 {
+        out.push(contour)
       }
     }
   }
   out
 }
 
-///|
-fn combine_intervals(
-  a : Array[(Float, Float)],
-  b : Array[(Float, Float)],
-  op : PathOp,
-) -> Array[(Float, Float)] {
-  match op {
-    PathOp::Union => merge_intervals(a, b)
-    PathOp::Intersect => intersect_intervals(a, b)
-    PathOp::Difference => subtract_intervals(a, b)
-    PathOp::Xor => merge_intervals(subtract_intervals(a, b), subtract_intervals(b, a))
+fn build_polys_path(polys : Array[Array[Point]], rule : FillRule) -> Path {
+  let pb = PathBuilder::new()
+  for pts in polys {
+    if pts.length() < 3 {
+      continue
+    }
+    let _ = pb.move_to(pts[0].x, pts[0].y)
+    for i = 1; i < pts.length(); i = i + 1 {
+      let _ = pb.line_to(pts[i].x, pts[i].y)
+    }
+    let _ = pb.close()
   }
+  pb.build(fill_rule=rule)
 }
 
-///|
-// Coverage-compositing fallback: scanline intervals combined per op, emitted
-// as half-pixel-tall strips. Works for concave/self-intersecting paths and
-// holes, at the cost of a polygonal (stair-stepped) result.
-fn scanline_op(
-  a : Array[Array[Point]],
-  b : Array[Array[Point]],
-  rule_a : FillRule,
-  rule_b : FillRule,
-  op : PathOp,
-) -> Path? {
+fn bbox_diag(polys : Array[Array[Point]]) -> Double {
+  let mut min_x = 1.0e30
+  let mut min_y = 1.0e30
+  let mut max_x = -1.0e30
+  let mut max_y = -1.0e30
   let mut has = false
-  let mut min_x = (1.0e30 : Float)
-  let mut min_y = (1.0e30 : Float)
-  let mut max_x = (-1.0e30 : Float)
-  let mut max_y = (-1.0e30 : Float)
-  for polys in [a, b] {
-    for pts in polys {
-      for p in pts {
-        if !has {
-          has = true
-          min_x = p.x
-          max_x = p.x
-          min_y = p.y
-          max_y = p.y
-        } else {
-          if p.x < min_x {
-            min_x = p.x
-          }
-          if p.x > max_x {
-            max_x = p.x
-          }
-          if p.y < min_y {
-            min_y = p.y
-          }
-          if p.y > max_y {
-            max_y = p.y
-          }
-        }
-      }
+  for pts in polys {
+    for p in pts {
+      has = true
+      if p.x.to_double() < min_x { min_x = p.x.to_double() }
+      if p.x.to_double() > max_x { max_x = p.x.to_double() }
+      if p.y.to_double() < min_y { min_y = p.y.to_double() }
+      if p.y.to_double() > max_y { max_y = p.y.to_double() }
     }
   }
   if !has {
-    return Some(PathBuilder::new().build())
+    return 0.0
   }
-  if max_x - min_x > (4096.0 : Float) || max_y - min_y > (4096.0 : Float) {
+  let dx = max_x - min_x
+  let dy = max_y - min_y
+  (dx * dx + dy * dy).sqrt()
+}
+
+fn boolean_core(
+  a : Array[Array[Point]],
+  rule_a : FillRule,
+  b : Array[Array[Point]],
+  rule_b : FillRule,
+  op : PathOp,
+  scale : Double,
+) -> Path {
+  if a.length() == 0 && b.length() == 0 {
+    return PathBuilder::new().build()
+  }
+  let segs = segs_from_polys(a)
+  for s in segs_from_polys(b) {
+    segs.push(s)
+  }
+  split_intersections(segs)
+  let raw = sub_edges(segs)
+  let probe = if scale > 1.0e-6 { scale * 1.0e-5 } else { 1.0e-4 }
+  let seen : Map[UInt64, Bool] = {}
+  let kept : Array[OutEdge] = []
+  for (p, q) in raw {
+    let key = edge_key(p, q)
+    if seen.contains(key) {
+      continue
+    }
+    seen[key] = true
+    let dx = (q.x - p.x).to_double()
+    let dy = (q.y - p.y).to_double()
+    let len = (dx * dx + dy * dy).sqrt()
+    if len < 1.0e-12 {
+      continue
+    }
+    let mx = (p.x.to_double() + q.x.to_double()) * 0.5
+    let my = (p.y.to_double() + q.y.to_double()) * 0.5
+    // Left normal: the orientation we standardize on for output edges.
+    let lx = -dy / len
+    let ly = dx / len
+    let left = op_inside(
+      inside_polys(a, rule_a, mx + lx * probe, my + ly * probe),
+      inside_polys(b, rule_b, mx + lx * probe, my + ly * probe),
+      op,
+    )
+    let right = op_inside(
+      inside_polys(a, rule_a, mx - lx * probe, my - ly * probe),
+      inside_polys(b, rule_b, mx - lx * probe, my - ly * probe),
+      op,
+    )
+    if left == right {
+      continue
+    }
+    if left {
+      kept.push({
+        ax: p.x.to_double(),
+        ay: p.y.to_double(),
+        bx: q.x.to_double(),
+        by: q.y.to_double(),
+      })
+    } else {
+      kept.push({
+        ax: q.x.to_double(),
+        ay: q.y.to_double(),
+        bx: p.x.to_double(),
+        by: p.y.to_double(),
+      })
+    }
+  }
+  let contours = stitch(kept, scale)
+  build_polys_path(contours, FillRule::NonZero)
+}
+
+fn total_points(polys : Array[Array[Point]]) -> Int {
+  let mut n = 0
+  for pts in polys {
+    n = n + pts.length()
+  }
+  n
+}
+
+fn boolean_impl(
+  a : Array[Array[Point]],
+  rule_a : FillRule,
+  b : Array[Array[Point]],
+  rule_b : FillRule,
+  op : PathOp,
+) -> Path? {
+  if total_points(a) + total_points(b) > 1200 {
+    // Coarsen once before giving up: the split/probe pass is O(E^2).
     return None
   }
-  let step = (0.5 : Float)
-  let pb = PathBuilder::new()
-  let mut rects = 0
-  let mut y = (min_y / step).floor() * step + step * (0.5 : Float)
-  while y < max_y {
-    let ia = scanline_intervals(a, y, rule_a)
-    let ib = scanline_intervals(b, y, rule_b)
-    let out = combine_intervals(ia, ib, op)
-    for v in out {
-      if v.1 - v.0 > (1.0e-4 : Float) {
-        let _ = pb.add_rect(Rect::new(v.0, y - step * (0.5 : Float), v.1 - v.0, step))
-        rects = rects + 1
-        if rects > 20000 {
-          return None
-        }
-      }
-    }
-    y = y + step
+  let scale = {
+    let d1 = bbox_diag(a)
+    let d2 = bbox_diag(b)
+    if d1 > d2 { d1 } else { d2 }
   }
-  Some(pb.build(fill_rule=FillRule::EvenOdd))
+  Some(boolean_core(a, rule_a, b, rule_b, op, scale))
 }
 
 ///|
-// Boolean op. Convex clips use exact clipping; anything else falls back to
-// scanline coverage compositing.
+// Boolean op. General (concave, self-intersecting, multi-contour) inputs are
+// supported; `None` is returned only when the operands are too complex for the
+// edge-splitting pass, letting the caller fall back to coverage compositing.
 pub fn Path::op(self : Path, other : Path, op : PathOp) -> Path? {
-  match self.op_convex(other, op) {
-    Some(p) => Some(p)
-    None => {
-      let a = path_polygons(self)
-      let b = path_polygons(other)
-      scanline_op(a, b, self.fill_rule(), other.fill_rule(), op)
+  self.op_with_tolerance(other, op, tolerance=(0.15 : Float))
+}
+
+///|
+pub fn Path::op_with_tolerance(
+  self : Path,
+  other : Path,
+  op : PathOp,
+  tolerance? : Float = (0.15 : Float),
+) -> Path? {
+  let a = path_polys(self, tolerance)
+  let b = path_polys(other, tolerance)
+  boolean_impl(a, self.fill_rule(), b, other.fill_rule(), op)
+}
+
+///|
+// Remove self-intersections and normalize the contour direction, keeping the
+// same filled region. Returns None for an empty path.
+pub fn Path::simplify(self : Path) -> Path? {
+  let polys = path_polys(self, (0.15 : Float))
+  if polys.length() == 0 {
+    return None
+  }
+  boolean_impl(polys, self.fill_rule(), [], FillRule::NonZero, PathOp::Union)
+}
+
+///|
+// Same as `simplify`, but the result is always a set of positive-winding
+// contours suitable for NonZero fills (an EvenOdd input is re-wound).
+pub fn Path::as_winding(self : Path) -> Path? {
+  self.simplify()
+}
+
+///|
+// True when the path has at least one self-intersection (used by tests and by
+// callers that want to skip `simplify` on already-simple geometry).
+pub fn Path::has_self_intersection(self : Path) -> Bool {
+  let polys = path_polys(self, (0.15 : Float))
+  let segs = segs_from_polys(polys)
+  for i = 0; i < segs.length(); i = i + 1 {
+    let s1 = segs[i]
+    for j = i + 1; j < segs.length(); j = j + 1 {
+      let s2 = segs[j]
+      let rx = s1.bx - s1.ax
+      let ry = s1.by - s1.ay
+      let sx = s2.bx - s2.ax
+      let sy = s2.by - s2.ay
+      let denom = rx * sy - ry * sx
+      if denom.abs() < 1.0e-14 {
+        continue
+      }
+      let qpx = s2.ax - s1.ax
+      let qpy = s2.ay - s1.ay
+      let t = (qpx * sy - qpy * sx) / denom
+      let u = (qpx * ry - qpy * rx) / denom
+      if t > 1.0e-6 && t < 1.0 - 1.0e-6 && u > 1.0e-6 && u < 1.0 - 1.0e-6 {
+        return true
+      }
     }
   }
+  false
 }

@@ -70,6 +70,7 @@ pub fn flatten_path_contours(
   let mut cur_pts : Array[Point] = []
   let mut cur_pt = Point::zero()
   let mut pi = 0
+  let mut vi = 0
   let mut closed = false
   for v in path.verbs {
     match v {
@@ -99,6 +100,20 @@ pub fn flatten_path_contours(
         flatten_quad(cur_pts, cur_pt, c, e, tol_sq, 0)
         cur_pt = e
       }
+      PathVerb::Conic => {
+        let c = xform.map_point({ x: path.points[pi], y: path.points[pi + 1] })
+        let e = xform.map_point({ x: path.points[pi + 2], y: path.points[pi + 3] })
+        pi = pi + 4
+        let w = path.weights[vi]
+        // Wang's formula picks the segment count in *device* space, so a zoomed
+        // conic gains segments instead of showing facets.
+        let n = wang_conic_segments(cur_pt, c, e, w, tolerance)
+        for i = 1; i <= n; i = i + 1 {
+          let t = Float::from_int(i) / Float::from_int(n)
+          cur_pts.push(conic_eval(cur_pt, c, e, w, t))
+        }
+        cur_pt = e
+      }
       PathVerb::Cubic => {
         let c1 = xform.map_point({ x: path.points[pi], y: path.points[pi + 1] })
         let c2 = xform.map_point({ x: path.points[pi + 2], y: path.points[pi + 3] })
@@ -115,6 +130,7 @@ pub fn flatten_path_contours(
         }
       }
     }
+    vi = vi + 1
   }
   if cur_pts.length() > 0 {
     contours.push((cur_pts, closed))
@@ -379,4 +395,542 @@ pub fn tessellate_stroke(
     }
   }
   out
+}
+
+// --------------------------------------------------------------------------- //
+// Fast-Path A: convex analytic-AA mesh
+//
+// One vertex layout does both the interior and the 1px feather:
+//   [ x, y, coverage, prim_index ]  (16 bytes)
+// Interior vertices carry coverage = 1, the outer ring 0, so a single draw call
+// with the `convex_aa` pipeline resolves the edge without stencil or MSAA.
+// --------------------------------------------------------------------------- //
+
+///|
+pub(all) struct AaVertex {
+  x : Float
+  y : Float
+  coverage : Float
+  prim : UInt
+}
+
+///|
+pub fn AaVertex::new(x : Float, y : Float, coverage : Float, prim : UInt) -> AaVertex {
+  { x, y, coverage, prim }
+}
+
+///|
+pub fn AaVertex::to_floats(self : AaVertex) -> Array[Float] {
+  [self.x, self.y, self.coverage, Float::from_int(self.prim.to_int())]
+}
+
+///|
+pub(all) struct ConvexAaMesh {
+  // Packed AaVertex stream: 4 floats per vertex.
+  vertices : Array[Float]
+  indices : Array[Int]
+  bounds : Rect
+  // Number of vertices in the outer (coverage 0) ring.
+  fringe_vertices : Int
+}
+
+///|
+pub fn ConvexAaMesh::vertex_count(self : ConvexAaMesh) -> Int {
+  self.vertices.length() / 4
+}
+
+///|
+pub fn ConvexAaMesh::triangle_count(self : ConvexAaMesh) -> Int {
+  self.indices.length() / 3
+}
+
+fn poly_signed_area_d(pts : Array[Point]) -> Double {
+  let n = pts.length()
+  let mut acc = 0.0
+  for i = 0; i < n; i = i + 1 {
+    let p = pts[i]
+    let q = pts[(i + 1) % n]
+    acc = acc + p.x.to_double() * q.y.to_double() - q.x.to_double() * p.y.to_double()
+  }
+  acc * 0.5
+}
+
+fn point_in_polygon(pts : Array[Point], p : Point) -> Bool {
+  let n = pts.length()
+  let mut inside = false
+  let mut j = n - 1
+  for i = 0; i < n; i = i + 1 {
+    let a = pts[i]
+    let b = pts[j]
+    if (a.y > p.y) != (b.y > p.y) {
+      let t = (p.y - a.y).to_double() / (b.y - a.y).to_double()
+      let x = a.x.to_double() + (b.x - a.x).to_double() * t
+      if p.x.to_double() < x {
+        inside = !inside
+      }
+    }
+    j = i
+  }
+  inside
+}
+
+fn unit_normal(a : Point, b : Point) -> Point? {
+  let dx = (b.x - a.x).to_double()
+  let dy = (b.y - a.y).to_double()
+  let len = (dx * dx + dy * dy).sqrt()
+  if len < 1.0e-9 {
+    None
+  } else {
+    Some({ x: Float::from_double(-dy / len), y: Float::from_double(dx / len) })
+  }
+}
+
+// Offset one ring of a convex polygon by `dist` along the vertex bisector.
+// `inward` means "towards the interior", which for both orientations is the
+// direction of the edge normals chosen by `sign`.
+fn offset_convex_ring(
+  pts : Array[Point],
+  dist : Float,
+  sign : Float,
+) -> Array[Point]? {
+  let n = pts.length()
+  let out : Array[Point] = []
+  for i = 0; i < n; i = i + 1 {
+    let prev = pts[(i + n - 1) % n]
+    let cur = pts[i]
+    let next = pts[(i + 1) % n]
+    let n0 = match unit_normal(prev, cur) {
+      Some(v) => v
+      None => return None
+    }
+    let n1 = match unit_normal(cur, next) {
+      Some(v) => v
+      None => return None
+    }
+    let sx = n0.x * sign + n1.x * sign
+    let sy = n0.y * sign + n1.y * sign
+    let slen = (sx.to_double() * sx.to_double() + sy.to_double() * sy.to_double()).sqrt()
+    if slen < 1.0e-6 {
+      return None
+    }
+    let ux = Float::from_double(sx.to_double() / slen)
+    let uy = Float::from_double(sy.to_double() / slen)
+    // Miter length: dist / cos(half angle). Clamp to 4x so spikes stay local.
+    let cos_half = (ux * n1.x * sign + uy * n1.y * sign).to_double()
+    let denom = if cos_half.abs() < 0.25 { 0.25 } else { cos_half.abs() }
+    let mut miter = dist.to_double() / denom
+    let max_miter = (dist * (4.0 : Float)).to_double()
+    if miter > max_miter {
+      miter = max_miter
+    }
+    let limit = @tmath.min_f(cur.distance_to(prev), cur.distance_to(next)) * (0.5 : Float)
+    let m = Float::from_double(miter)
+    let clamped = if m > limit { limit } else { m }
+    out.push({ x: cur.x + ux * clamped, y: cur.y + uy * clamped })
+  }
+  Some(out)
+}
+
+///|
+// Build the analytic-AA mesh for a convex filled path. Returns None when the
+// path is not a single closed convex contour, in which case the caller routes to
+// the curve-tessellation (Fast-Path B) pipeline.
+pub fn tessellate_convex_aa(
+  path : Path,
+  xform : Matrix3,
+  prim_index? : UInt = (0 : UInt),
+  feather? : Float = (0.5 : Float),
+  tolerance? : Float = (0.25 : Float),
+) -> ConvexAaMesh? {
+  if path.fill_rule() != FillRule::NonZero || !path.is_convex() {
+    return None
+  }
+  let contours = flatten_path_contours(path, xform, tolerance~)
+  if contours.length() != 1 {
+    return None
+  }
+  let (raw, closed) = contours[0]
+  if !closed {
+    return None
+  }
+  let pts : Array[Point] = []
+  for p in raw {
+    if pts.length() == 0 || p.distance_to(pts[pts.length() - 1]) > (1.0e-4 : Float) {
+      pts.push(p)
+    }
+  }
+  if pts.length() > 1 && pts[0].distance_to(pts[pts.length() - 1]) <= (1.0e-4 : Float) {
+    let _ = pts.pop()
+  }
+  let n = pts.length()
+  if n < 3 {
+    return None
+  }
+  // `sign` makes both rings move along the same inward normal for either
+  // orientation: +1 for counter-clockwise (interior left), -1 for clockwise.
+  let ccw = poly_signed_area_d(pts) > 0.0
+  let sign = if ccw { (1.0 : Float) } else { (-1.0 : Float) }
+  let mut inner_opt = offset_convex_ring(pts, feather, sign)
+  // Shrink the requested inset until the inner ring stays inside the polygon;
+  // a very narrow shape ends up with interior == boundary, which still renders
+  // correctly (the feather simply covers the whole width).
+  let mut shrink = feather
+  let mut tries = 0
+  while tries < 4 {
+    match inner_opt {
+      Some(ring) => {
+        let mut ok = true
+        for p in ring {
+          if !point_in_polygon(pts, p) {
+            ok = false
+          }
+        }
+        if ok {
+          break
+        }
+        shrink = shrink * (0.5 : Float)
+        inner_opt = offset_convex_ring(pts, shrink, sign)
+      }
+      None => {
+        shrink = shrink * (0.5 : Float)
+        inner_opt = offset_convex_ring(pts, shrink, sign)
+      }
+    }
+    tries = tries + 1
+  }
+  let inner = match inner_opt {
+    Some(ring) => ring
+    None => pts
+  }
+  let outer = match offset_convex_ring(pts, feather, -sign) {
+    Some(ring) => ring
+    None => pts
+  }
+  let verts : Array[Float] = []
+  let idx : Array[Int] = []
+  // Interior fan around the centroid (always inside a convex polygon).
+  let mut cx = (0.0 : Float)
+  let mut cy = (0.0 : Float)
+  for p in inner {
+    cx = cx + p.x
+    cy = cy + p.y
+  }
+  let inv_n = (1.0 : Float) / Float::from_int(n)
+  cx = cx * inv_n
+  cy = cy * inv_n
+  let center_idx = 0
+  let prim_f = Float::from_int(prim_index.to_int())
+  verts.push(cx)
+  verts.push(cy)
+  verts.push((1.0 : Float))
+  verts.push(prim_f)
+  for p in inner {
+    verts.push(p.x)
+    verts.push(p.y)
+    verts.push((1.0 : Float))
+    verts.push(prim_f)
+  }
+  for i = 0; i < n; i = i + 1 {
+    idx.push(center_idx)
+    idx.push(1 + i)
+    idx.push(1 + (i + 1) % n)
+  }
+  // Outer ring: coverage 0, one vertex per polygon vertex.
+  let outer_base = 1 + n
+  for p in outer {
+    verts.push(p.x)
+    verts.push(p.y)
+    verts.push((0.0 : Float))
+    verts.push(prim_f)
+  }
+  for i = 0; i < n; i = i + 1 {
+    let a = 1 + i
+    let b = 1 + (i + 1) % n
+    let oa = outer_base + i
+    let ob = outer_base + (i + 1) % n
+    idx.push(a)
+    idx.push(oa)
+    idx.push(ob)
+    idx.push(a)
+    idx.push(ob)
+    idx.push(b)
+  }
+  let bounds = match verts_bounds_4(verts) {
+    Some(b) => b
+    None => Rect::zero()
+  }
+  Some({
+    vertices: verts,
+    indices: idx,
+    bounds,
+    fringe_vertices: n,
+  })
+}
+
+fn verts_bounds_4(verts : Array[Float]) -> Rect? {
+  let n = verts.length()
+  if n < 4 {
+    return None
+  }
+  let mut min_x = verts[0]
+  let mut min_y = verts[1]
+  let mut max_x = verts[0]
+  let mut max_y = verts[1]
+  let mut i = 4
+  while i + 1 < n {
+    let x = verts[i]
+    let y = verts[i + 1]
+    if x < min_x { min_x = x }
+    if x > max_x { max_x = x }
+    if y < min_y { min_y = y }
+    if y > max_y { max_y = y }
+    i = i + 4
+  }
+  Some(Rect::new(min_x, min_y, max_x - min_x, max_y - min_y))
+}
+
+// --------------------------------------------------------------------------- //
+// Fast-Path B: curve patches
+//
+// Each curved verb is packed into one 48-byte instance (4 control points +
+// weight + kind). A pre-baked middle-out triangle template expands it in the
+// vertex shader, so zooming only updates the transform, not the vertex data.
+// --------------------------------------------------------------------------- //
+
+///|
+pub(all) struct CurvePatch {
+  p0 : Point
+  p1 : Point
+  p2 : Point
+  p3 : Point
+  // Rational weight (1 for quad/cubic).
+  weight : Float
+  // 0 = quad, 1 = conic, 2 = cubic.
+  kind : Int
+}
+
+///|
+// Pack every curved verb of `path` into CurvePatch instances (in path order,
+// in device space). Straight verbs are skipped: they are already exact.
+pub fn pack_curve_patches(
+  path : Path,
+  xform : Matrix3,
+  tolerance? : Float = (0.25 : Float),
+) -> Array[CurvePatch] {
+  let out : Array[CurvePatch] = []
+  let mut pi = 0
+  let mut vi = 0
+  let mut cur = Point::zero()
+  for v in path.verbs {
+    match v {
+      PathVerb::Move => {
+        cur = xform.map_point({ x: path.points[pi], y: path.points[pi + 1] })
+        pi = pi + 2
+      }
+      PathVerb::Line => {
+        cur = xform.map_point({ x: path.points[pi], y: path.points[pi + 1] })
+        pi = pi + 2
+      }
+      PathVerb::Quad => {
+        let c = xform.map_point({ x: path.points[pi], y: path.points[pi + 1] })
+        let e = xform.map_point({ x: path.points[pi + 2], y: path.points[pi + 3] })
+        pi = pi + 4
+        if wang_quad_segments(cur, c, e, tolerance) > 1 {
+          out.push({ p0: cur, p1: c, p2: e, p3: e, weight: (1.0 : Float), kind: 0 })
+        }
+        cur = e
+      }
+      PathVerb::Conic => {
+        let c = xform.map_point({ x: path.points[pi], y: path.points[pi + 1] })
+        let e = xform.map_point({ x: path.points[pi + 2], y: path.points[pi + 3] })
+        pi = pi + 4
+        let w = path.weights[vi]
+        if wang_conic_segments(cur, c, e, w, tolerance) > 1 {
+          out.push({ p0: cur, p1: c, p2: e, p3: e, weight: w, kind: 1 })
+        }
+        cur = e
+      }
+      PathVerb::Cubic => {
+        let c1 = xform.map_point({ x: path.points[pi], y: path.points[pi + 1] })
+        let c2 = xform.map_point({ x: path.points[pi + 2], y: path.points[pi + 3] })
+        let e = xform.map_point({ x: path.points[pi + 4], y: path.points[pi + 5] })
+        pi = pi + 6
+        if wang_cubic_segments(cur, c1, c2, e, tolerance) > 1 {
+          out.push({ p0: cur, p1: c1, p2: c2, p3: e, weight: (1.0 : Float), kind: 2 })
+        }
+        cur = e
+      }
+      PathVerb::Close => {
+        cur = Point::zero()
+      }
+    }
+    vi = vi + 1
+  }
+  out
+}
+
+///|
+// 12 floats (48 bytes) per instance, laid out for a `vec4`-based vertex shader:
+// p0.xy p1.xy / p2.xy p3.xy / weight kind pad pad.
+pub fn pack_curve_patch_floats(patches : Array[CurvePatch]) -> Array[Float] {
+  let out : Array[Float] = []
+  for p in patches {
+    out.push(p.p0.x)
+    out.push(p.p0.y)
+    out.push(p.p1.x)
+    out.push(p.p1.y)
+    out.push(p.p2.x)
+    out.push(p.p2.y)
+    out.push(p.p3.x)
+    out.push(p.p3.y)
+    out.push(p.weight)
+    out.push(Float::from_int(p.kind))
+    out.push((0.0 : Float))
+    out.push((0.0 : Float))
+  }
+  out
+}
+
+fn ribbon_quad_indices(out : Array[Int], lo : Int, hi : Int) -> Unit {
+  let a0 = lo * 2
+  let a1 = lo * 2 + 1
+  let b0 = hi * 2
+  let b1 = hi * 2 + 1
+  out.push(a0)
+  out.push(a1)
+  out.push(b0)
+  out.push(a1)
+  out.push(b1)
+  out.push(b0)
+}
+
+///|
+// Full-quality ribbon index buffer for a patch tessellated into `segments`
+// spans: 2 vertices (the two sides of the ribbon) per sample, `segments` quads.
+pub fn curve_patch_ribbon_indices(segments : Int) -> Array[Int] {
+  let out : Array[Int] = []
+  for i = 0; i < segments; i = i + 1 {
+    ribbon_quad_indices(out, i, i + 1)
+  }
+  out
+}
+
+///|
+// Middle-out index buffer: spans are emitted coarse-to-fine by repeated
+// bisection, so drawing a prefix of this buffer is a valid lower-LOD
+// tessellation of the same patch. A consumer keeps one static buffer per patch
+// class (max 32 spans) and picks the prefix by screen-space error.
+pub fn middle_out_indices(segments : Int) -> Array[Int] {
+  let out : Array[Int] = []
+  if segments <= 1 {
+    ribbon_quad_indices(out, 0, 1)
+    return out
+  }
+  middle_out_split(out, 0, segments)
+  out
+}
+
+fn middle_out_split(out : Array[Int], lo : Int, hi : Int) -> Unit {
+  if hi - lo <= 1 {
+    return
+  }
+  let mid = lo + (hi - lo) / 2
+  ribbon_quad_indices(out, lo, mid)
+  ribbon_quad_indices(out, mid, hi)
+  middle_out_split(out, lo, mid)
+  middle_out_split(out, mid, hi)
+}
+
+// --------------------------------------------------------------------------- //
+// Hairline and stroke meshes
+// --------------------------------------------------------------------------- //
+
+///|
+// True when a stroke must be rendered through the stencil dedup path: a
+// translucent stroke that can overlap itself (a polyline corner, a self-crossing
+// outline) would otherwise darken where two quads pile up.
+pub fn stroke_needs_dedup(paint : Paint) -> Bool {
+  paint.style != PaintStyle::Fill && paint.color.a < (1.0 : Float)
+}
+
+///|
+// Hairline stroke: always `width` device pixels wide regardless of the CTM, so
+// hairline borders stay crisp under zoom. Returns screen-space triangles.
+pub fn tessellate_hairline(
+  path : Path,
+  xform : Matrix3,
+  width? : Float = (1.0 : Float),
+  tolerance? : Float = (0.25 : Float),
+) -> Array[Float] {
+  let contours = flatten_path_contours(path, xform, tolerance~)
+  let out : Array[Float] = []
+  let hw = @tmath.max_f((0.25 : Float), width * (0.5 : Float))
+  for pair in contours {
+    let (pts, closed) = pair
+    let n = pts.length()
+    if n < 2 {
+      continue
+    }
+    let seg_count = if closed { n } else { n - 1 }
+    for i = 0; i < seg_count; i = i + 1 {
+      let a = pts[i]
+      let b = pts[(i + 1) % n]
+      let nrm = match unit_normal(a, b) {
+        Some(v) => v
+        None => { x: (0.0 : Float), y: (0.0 : Float) }
+      }
+      let off = { x: nrm.x * hw, y: nrm.y * hw }
+      push_quad_tris(
+        out,
+        a.add(off),
+        b.add(off),
+        b.sub(off),
+        a.sub(off),
+      )
+    }
+  }
+  out
+}
+
+///|
+pub(all) struct StrokeMesh {
+  vertices : Array[Float]
+  // Route through StencilOp::Replace + CompareOp::NotEqual before compositing.
+  needs_stencil_dedup : Bool
+  hairline : Bool
+  aa_fringe : Bool
+}
+
+///|
+// Stroke mesh with the routing flags the renderer needs. Hairline strokes ignore
+// the width and keep a 1px device-space footprint; translucent self-overlapping
+// strokes request stencil dedup.
+pub fn tessellate_stroke_aa(
+  path : Path,
+  xform : Matrix3,
+  paint : Paint,
+  tolerance? : Float = (0.25 : Float),
+) -> StrokeMesh {
+  if paint.stroke_width <= (0.0 : Float) {
+    return {
+      vertices: tessellate_hairline(path, xform, tolerance~),
+      needs_stencil_dedup: false,
+      hairline: true,
+      aa_fringe: paint.anti_alias,
+    }
+  }
+  {
+    vertices: tessellate_stroke(
+      path,
+      xform,
+      paint.stroke_width,
+      paint.stroke_cap,
+      paint.stroke_join,
+      paint.stroke_miter,
+      tolerance~,
+    ),
+    needs_stencil_dedup: stroke_needs_dedup(paint),
+    hairline: false,
+    aa_fringe: paint.anti_alias,
+  }
 }

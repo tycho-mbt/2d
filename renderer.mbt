@@ -2002,11 +2002,8 @@ fn Renderer2D::tessellate_fill_cached(
         self.evict_oldest_path()
       }
       let linear_xf = Matrix3::{
-        a: xf.a,
-        c: xf.c,
+        ..xf,
         tx: (0.0 : Float),
-        b: xf.b,
-        d: xf.d,
         ty: (0.0 : Float),
       }
       let (verts, bounds) = tessellate_fill_fan(path, linear_xf)
@@ -2078,11 +2075,8 @@ fn Renderer2D::tessellate_stroke_cached(
         self.evict_oldest_path()
       }
       let linear_xf = Matrix3::{
-        a: xf.a,
-        c: xf.c,
+        ..xf,
         tx: (0.0 : Float),
-        b: xf.b,
-        d: xf.d,
         ty: (0.0 : Float),
       }
       let verts = tessellate_stroke(
@@ -2138,6 +2132,39 @@ fn Renderer2D::draw_path_raw(
 ) -> Unit raise @rhi.RhiError {
   let fw = Float::from_int(target_w)
   let fh = Float::from_int(target_h)
+  // Fast-Path A: a single convex NonZero contour has no overlapping fan
+  // triangles, so it can be shaded directly without the stencil pass. This
+  // halves the draw calls and removes all stencil traffic for the shape-heavy
+  // case (icons, cards, pills). Skipped when a stencil clip is active (the
+  // cover pipeline is what applies the clip there) and for shaders the cover
+  // program does not evaluate (sweep/image patterns).
+  let convex_direct = paint.style == PaintStyle::Fill &&
+    path.fill_rule() == FillRule::NonZero &&
+    !self.has_stencil_clip &&
+    (match paint.shader {
+      None => true
+      Some(Shader2D::Solid(_)) => true
+      Some(Shader2D::LinearGradient(_, _, _, _)) => true
+      Some(Shader2D::RadialGradient(_, _, _, _)) => true
+      _ => false
+    }) &&
+    path.is_convex()
+  if convex_direct {
+    let (verts, _) = self.tessellate_fill_cached(path, xf)
+    let (vstart, vcnt) = self.upload_path_verts(verts)
+    if vcnt >= 3 {
+      let pipe = if use_msaa {
+        self.stroke_msaa_pipe.unwrap()
+      } else {
+        self.stroke_pipe
+      }
+      cmd.bind_pipeline(pipe)
+      cmd.bind_vertex(0, self.path_vbuf, self.slot_path_base())
+      cmd.push_constants_floats(pipe, path_cover_pc(target_w, target_h, paint), 0)
+      cmd.draw_instanced(vcnt, 1, vstart, 0)
+    }
+    return
+  }
   if paint.style == PaintStyle::Fill || paint.style == PaintStyle::StrokeAndFill {
     let (verts, bounds) = self.tessellate_fill_cached(path, xf)
     let (vstart, vcnt) = self.upload_path_verts(verts)
@@ -2741,11 +2768,8 @@ fn Renderer2D::draw_path_gpu(
     cmd.end_render_pass()
 
     let local_xf = Matrix3::{
-      a: self.cur_transform.a,
-      c: self.cur_transform.c,
+      ..self.cur_transform,
       tx: self.cur_transform.tx - bx,
-      b: self.cur_transform.b,
-      d: self.cur_transform.d,
       ty: self.cur_transform.ty - by,
     }
     let (res_col, res_ds) = self.rt_pool.acquire(
@@ -3242,6 +3266,12 @@ fn Renderer2D::queue_path(
   path : Path,
   paint : Paint,
 ) -> Unit raise @rhi.RhiError {
+  // Canvas bakes effects at record time, but a hand-built DisplayList can carry
+  // the effect on the paint itself; resolve it here so both paths agree.
+  let (path, paint) = match paint.path_effect {
+    Some(effect) => (effect.apply(path), { ..paint, path_effect: None })
+    None => (path, paint)
+  }
   // Solid antialiased fills go through the CPU coverage atlas first; MSAA
   // remains the fallback for large paths, gradients, and filters.
   let solid_fill = paint.style == PaintStyle::Fill &&
@@ -3383,11 +3413,8 @@ fn Renderer2D::flush_path_batch(
       let pp = self.path_batch[i]
       let xf = pp.transform
       let local_xf = Matrix3::{
-        a: xf.a,
-        c: xf.c,
+        ..xf,
         tx: xf.tx - bx,
-        b: xf.b,
-        d: xf.d,
         ty: xf.ty - by,
       }
       self.draw_path_raw(

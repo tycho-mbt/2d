@@ -659,6 +659,9 @@ pub fn DisplayList::op_at(self : DisplayList, index : Int) -> DrawOp {
       d: self.floats[o + 3],
       tx: self.floats[o + 4],
       ty: self.floats[o + 5],
+      p0: (0.0 : Float),
+      p1: (0.0 : Float),
+      p2: (1.0 : Float),
     })
   } else if tag == 6 {
     let rect = self.rect_at(read_u32(self.op_stream, p))
