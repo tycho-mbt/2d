@@ -3679,8 +3679,11 @@ fn Renderer2D::coverage_for(
       }
     }
     match placed {
-      Some((loc2, _ax, _ay, pw, ph)) => {
-        let (a, b, c, d) = self.coverage_atlas.uv_rect(loc2.x, loc2.y, pw, ph)
+      Some((loc2, ax, ay, _pw, _ph)) => {
+        // The coverage quad spans the inner bitmap exactly, so the UV rect
+        // must exclude the transparent upload padding (unlike glyph quads,
+        // which sample padding for subpixel positioning).
+        let (a, b, c, d) = self.coverage_atlas.uv_rect(ax, ay, bmp.width, bmp.height)
         (a, b, c, d, self.coverage_tex_id, Some(loc2))
       }
       None => return None

@@ -2248,15 +2248,17 @@ pub fn GlyphCache::alloc_coverage(
     return None
   }
   match self.atlas.alloc_and_upload_loc(w, h, pixels, padding=1) {
-    Some((loc, _ax, _ay, pw, ph)) => {
-      let (a, b, c, d) = self.atlas.uv_rect(loc.x, loc.y, pw, ph)
+    Some((loc, ax, ay, _pw, _ph)) => {
+      // Inner rect only: the coverage quad spans w x h exactly, so sampling
+      // the transparent upload padding would shrink and shift the bitmap.
+      let (a, b, c, d) = self.atlas.uv_rect(ax, ay, w, h)
       Some((loc, a, b, c, d))
     }
     None => {
       self.compact()
       match self.atlas.alloc_and_upload_loc(w, h, pixels, padding=1) {
-        Some((loc, _ax, _ay, pw, ph)) => {
-          let (a, b, c, d) = self.atlas.uv_rect(loc.x, loc.y, pw, ph)
+        Some((loc, ax, ay, _pw, _ph)) => {
+          let (a, b, c, d) = self.atlas.uv_rect(ax, ay, w, h)
           Some((loc, a, b, c, d))
         }
         None => None
