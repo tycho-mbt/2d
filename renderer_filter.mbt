@@ -170,10 +170,14 @@ fn Renderer2D::filter_pipe_for(
                 }),
                 cull_mode=@rhi.CullMode::None,
                 color_format=fmt,
-                depth_format=(if kind == FP_COMPOSITE {
-                  @rhi.TextureFormat::Depth24Stencil8
+                // FP_BLUR draws into pooled color-only targets (no depth
+                // attachment); only the live-pass composite carries depth.
+                // WebGPU rejects a depth-declaring pipeline in a color-only
+                // pass, so the blur variant must omit the depth format.
+                depth_format?=(if kind == FP_COMPOSITE {
+                  Some(@rhi.TextureFormat::Depth24Stencil8)
                 } else {
-                  @rhi.TextureFormat::Depth24Stencil8
+                  None
                 }),
               ),
               wgsl_blur_vert,
