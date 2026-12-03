@@ -1,8 +1,10 @@
 // GPU Renderer2D over laplaceliu/tycho RHI (AOT pipelines, Tier-1 SDF/Atlas batching,
 // Tier-2 Stencil-then-Cover + Stroker, Tier-3 SaveLayer / BackdropFilter Gaussian Blur).
 
-const PRIM_FLOATS : Int = 48
-const PRIM_BYTES : Int = 192
+// Prim instance: 48 legacy floats + 8 M4 gradient-extension floats (gp4..gp11,
+// see `shader2d.mbt` for the per-kind packing).
+const PRIM_FLOATS : Int = 56
+const PRIM_BYTES : Int = 224
 const STOP_FLOATS : Int = 8
 const STOP_BYTES : Int = 32
 const PATH_VERT_FLOATS : Int = 2
@@ -1401,6 +1403,9 @@ priv struct ResolvedShader {
   v0 : Float
   u1 : Float
   v1 : Float
+  // M4 gradient-extension channels gp4..gp11 (conical matrix, perlin params,
+  // blend/local-matrix children, image sampling options).
+  gp_ext : FixedArray[Float]?
 }
 
 ///|
@@ -1410,20 +1415,6 @@ fn tile_mode_int(t : TileMode) -> Int {
     TileMode::Repeat => 1
     TileMode::Mirror => 2
     TileMode::Decal => 3
-  }
-}
-
-///|
-/// Per-gradient interpolation-space code shared with `prim2d.frag`
-/// (`v_grad_extra.x` for gradient kinds 1..3):
-/// 0 = destination space, 1 = sRGB, 2 = linear sRGB, 3 = Oklab, 4 = Oklch.
-fn gradient_space_code(space : GradientColorSpace) -> Float {
-  match space {
-    GradientColorSpace::Destination => (0.0 : Float)
-    GradientColorSpace::SRGB => (1.0 : Float)
-    GradientColorSpace::SRGBLinear => (2.0 : Float)
-    GradientColorSpace::Oklab => (3.0 : Float)
-    GradientColorSpace::Oklch => (4.0 : Float)
   }
 }
 
@@ -1457,173 +1448,358 @@ fn Renderer2D::resolve_shader_base(
   self : Renderer2D,
   paint : Paint,
 ) -> ResolvedShader raise @rhi.RhiError {
+  fn rs(
+    fill : Color,
+    grad_type : Float,
+    tile_mode : Float,
+    gp0 : Float,
+    gp1 : Float,
+    gp2 : Float,
+    gp3 : Float,
+    soff : Float,
+    scnt : Float,
+    extra0 : Float,
+    extra1 : Float,
+    gp_ext : FixedArray[Float]?,
+  ) -> ResolvedShader {
+    {
+      fill,
+      grad_type,
+      tile_mode,
+      gp0,
+      gp1,
+      gp2,
+      gp3,
+      stop_off: soff,
+      stop_cnt: scnt,
+      extra0,
+      extra1,
+      u0: (0.0 : Float),
+      v0: (0.0 : Float),
+      u1: (0.0 : Float),
+      v1: (0.0 : Float),
+      gp_ext,
+    }
+  }
   match paint.shader {
     None =>
-      {
-        fill: paint.color,
-        grad_type: (0.0 : Float),
-        tile_mode: (0.0 : Float),
-        gp0: (0.0 : Float),
-        gp1: (0.0 : Float),
-        gp2: (0.0 : Float),
-        gp3: (0.0 : Float),
-        stop_off: (0.0 : Float),
-        stop_cnt: (0.0 : Float),
-        extra0: (0.0 : Float),
-        extra1: (0.0 : Float),
-        u0: (0.0 : Float),
-        v0: (0.0 : Float),
-        u1: (0.0 : Float),
-        v1: (0.0 : Float),
-      }
+      rs(
+        paint.color,
+        (0.0 : Float),
+        (0.0 : Float),
+        (0.0 : Float),
+        (0.0 : Float),
+        (0.0 : Float),
+        (0.0 : Float),
+        (0.0 : Float),
+        (0.0 : Float),
+        (0.0 : Float),
+        (0.0 : Float),
+        None,
+      )
     Some(Shader2D::Solid(col)) =>
-      {
-        fill: col,
-        grad_type: (0.0 : Float),
-        tile_mode: (0.0 : Float),
-        gp0: (0.0 : Float),
-        gp1: (0.0 : Float),
-        gp2: (0.0 : Float),
-        gp3: (0.0 : Float),
-        stop_off: (0.0 : Float),
-        stop_cnt: (0.0 : Float),
-        extra0: (0.0 : Float),
-        extra1: (0.0 : Float),
-        u0: (0.0 : Float),
-        v0: (0.0 : Float),
-        u1: (0.0 : Float),
-        v1: (0.0 : Float),
-      }
+      rs(
+        col,
+        (0.0 : Float),
+        (0.0 : Float),
+        (0.0 : Float),
+        (0.0 : Float),
+        (0.0 : Float),
+        (0.0 : Float),
+        (0.0 : Float),
+        (0.0 : Float),
+        (0.0 : Float),
+        (0.0 : Float),
+        None,
+      )
     Some(Shader2D::LinearGradient(p0, p1, stops, tile)) => {
       let (soff, scnt) = self.push_gradient_stops(stops)
       let c0 = if stops.length() > 0 { stops[0].color } else { paint.color }
-      {
-        fill: c0,
-        grad_type: (1.0 : Float),
-        tile_mode: tile_mode_float(tile),
-        gp0: p0.x,
-        gp1: p0.y,
-        gp2: p1.x,
-        gp3: p1.y,
-        stop_off: soff,
-        stop_cnt: scnt,
-        extra0: (0.0 : Float),
-        extra1: (0.0 : Float),
-        u0: (0.0 : Float),
-        v0: (0.0 : Float),
-        u1: (0.0 : Float),
-        v1: (0.0 : Float),
-      }
+      rs(
+        c0,
+        (1.0 : Float),
+        tile_mode_float(tile),
+        p0.x,
+        p0.y,
+        p1.x,
+        p1.y,
+        soff,
+        scnt,
+        (0.0 : Float),
+        (0.0 : Float),
+        None,
+      )
     }
     Some(Shader2D::RadialGradient(center, radius, stops, tile)) => {
       let (soff, scnt) = self.push_gradient_stops(stops)
       let c0 = if stops.length() > 0 { stops[0].color } else { paint.color }
-      {
-        fill: c0,
-        grad_type: (2.0 : Float),
-        tile_mode: tile_mode_float(tile),
-        gp0: center.x,
-        gp1: center.y,
-        gp2: radius,
-        gp3: (0.0 : Float),
-        stop_off: soff,
-        stop_cnt: scnt,
-        extra0: (0.0 : Float),
-        extra1: (0.0 : Float),
-        u0: (0.0 : Float),
-        v0: (0.0 : Float),
-        u1: (0.0 : Float),
-        v1: (0.0 : Float),
-      }
+      rs(
+        c0,
+        (2.0 : Float),
+        tile_mode_float(tile),
+        center.x,
+        center.y,
+        radius,
+        (0.0 : Float),
+        soff,
+        scnt,
+        (0.0 : Float),
+        (0.0 : Float),
+        None,
+      )
     }
     Some(Shader2D::SweepGradient(center, a0, a1, stops, tile)) => {
       let (soff, scnt) = self.push_gradient_stops(stops)
       let c0 = if stops.length() > 0 { stops[0].color } else { paint.color }
-      {
-        fill: c0,
-        grad_type: (3.0 : Float),
-        tile_mode: tile_mode_float(tile),
-        gp0: center.x,
-        gp1: center.y,
-        gp2: a0,
-        gp3: a1,
-        stop_off: soff,
-        stop_cnt: scnt,
-        extra0: (0.0 : Float),
-        extra1: (0.0 : Float),
-        u0: (0.0 : Float),
-        v0: (0.0 : Float),
-        u1: (0.0 : Float),
-        v1: (0.0 : Float),
-      }
+      rs(
+        c0,
+        (3.0 : Float),
+        tile_mode_float(tile),
+        center.x,
+        center.y,
+        a0,
+        a1,
+        soff,
+        scnt,
+        (0.0 : Float),
+        (0.0 : Float),
+        None,
+      )
     }
     Some(Shader2D::LinearGradientIn(space, p0, p1, stops, tile)) => {
       let (soff, scnt) = self.push_gradient_stops(stops)
       let c0 = if stops.length() > 0 { stops[0].color } else { paint.color }
-      {
-        fill: c0,
-        grad_type: (1.0 : Float),
-        tile_mode: tile_mode_float(tile),
-        gp0: p0.x,
-        gp1: p0.y,
-        gp2: p1.x,
-        gp3: p1.y,
-        stop_off: soff,
-        stop_cnt: scnt,
-        // extra0 carries the per-gradient interpolation-space code for the
-        // non-image shader kinds; prim2d.frag reads it from v_grad_extra.x.
-        extra0: gradient_space_code(space),
-        extra1: (0.0 : Float),
-        u0: (0.0 : Float),
-        v0: (0.0 : Float),
-        u1: (0.0 : Float),
-        v1: (0.0 : Float),
-      }
+      rs(
+        c0,
+        (1.0 : Float),
+        tile_mode_float(tile),
+        p0.x,
+        p0.y,
+        p1.x,
+        p1.y,
+        soff,
+        scnt,
+        gradient_space_code(space),
+        (0.0 : Float),
+        None,
+      )
     }
     Some(Shader2D::RadialGradientIn(space, center, radius, stops, tile)) => {
       let (soff, scnt) = self.push_gradient_stops(stops)
       let c0 = if stops.length() > 0 { stops[0].color } else { paint.color }
-      {
-        fill: c0,
-        grad_type: (2.0 : Float),
-        tile_mode: tile_mode_float(tile),
-        gp0: center.x,
-        gp1: center.y,
-        gp2: radius,
-        gp3: (0.0 : Float),
-        stop_off: soff,
-        stop_cnt: scnt,
-        extra0: gradient_space_code(space),
-        extra1: (0.0 : Float),
-        u0: (0.0 : Float),
-        v0: (0.0 : Float),
-        u1: (0.0 : Float),
-        v1: (0.0 : Float),
-      }
+      rs(
+        c0,
+        (2.0 : Float),
+        tile_mode_float(tile),
+        center.x,
+        center.y,
+        radius,
+        (0.0 : Float),
+        soff,
+        scnt,
+        gradient_space_code(space),
+        (0.0 : Float),
+        None,
+      )
     }
     Some(Shader2D::SweepGradientIn(space, center, a0, a1, stops, tile)) => {
       let (soff, scnt) = self.push_gradient_stops(stops)
       let c0 = if stops.length() > 0 { stops[0].color } else { paint.color }
-      {
-        fill: c0,
-        grad_type: (3.0 : Float),
-        tile_mode: tile_mode_float(tile),
-        gp0: center.x,
-        gp1: center.y,
-        gp2: a0,
-        gp3: a1,
-        stop_off: soff,
-        stop_cnt: scnt,
-        extra0: gradient_space_code(space),
-        extra1: (0.0 : Float),
-        u0: (0.0 : Float),
-        v0: (0.0 : Float),
-        u1: (0.0 : Float),
-        v1: (0.0 : Float),
+      rs(
+        c0,
+        (3.0 : Float),
+        tile_mode_float(tile),
+        center.x,
+        center.y,
+        a0,
+        a1,
+        soff,
+        scnt,
+        gradient_space_code(space),
+        (0.0 : Float),
+        None,
+      )
+    }
+    Some(Shader2D::TwoPointConicalGradient(c0, r0, c1, r1, stops, tile, space)) => {
+      let (soff, scnt) = self.push_gradient_stops(stops)
+      let col = if stops.length() > 0 { stops[0].color } else { paint.color }
+      let canon = ConicalCanonical::new(c0, r0, c1, r1)
+      let ext = FixedArray::make(8, (0.0 : Float))
+      let space_code = match space {
+        Some(sp) => gradient_space_code(sp)
+        None => (0.0 : Float)
+      }
+      if canon.radial {
+        // Radial mode: gp0..3 = (cx, cy, r0, dr); gp8 (ext[4]) = radial flag.
+        ext[4] = (1.0 : Float)
+        rs(
+          col,
+          (5.0 : Float),
+          tile_mode_float(tile),
+          c0.x,
+          c0.y,
+          r0,
+          canon.dr,
+          soff,
+          scnt,
+          space_code,
+          (0.0 : Float),
+          Some(ext),
+        )
+      } else {
+        // Focal mode: gp0..3 = (ma, mc, mtx, r0'), gp4..6 (ext[0..2]) =
+        // (mb, md, mty), gp7 (ext[3]) = dr'. The GPU computes A = 1 - dr'^2.
+        ext[0] = canon.mb
+        ext[1] = canon.md
+        ext[2] = canon.mty
+        ext[3] = canon.dr
+        rs(
+          col,
+          (5.0 : Float),
+          tile_mode_float(tile),
+          canon.ma,
+          canon.mc,
+          canon.mtx,
+          canon.r0,
+          soff,
+          scnt,
+          space_code,
+          (0.0 : Float),
+          Some(ext),
+        )
       }
     }
-    Some(Shader2D::ImagePattern(img, mat, _f, tx, ty)) => {
-      let (u0, v0, u1, v1) = self.ensure_image_uv(img)
+    Some(Shader2D::PerlinNoise(kind, freq_x, freq_y, octaves, seed)) => {
+      // gp0..3 = (freq_x, freq_y, octaves, seed); extra0 = noise-kind code.
+      let oct = if octaves < 1 {
+        1
+      } else if octaves > 8 {
+        8
+      } else {
+        octaves
+      }
+      rs(
+        paint.color,
+        (6.0 : Float),
+        (0.0 : Float),
+        freq_x,
+        freq_y,
+        Float::from_int(oct),
+        seed,
+        (0.0 : Float),
+        (0.0 : Float),
+        Float::from_int(kind.code()),
+        (0.0 : Float),
+        None,
+      )
+    }
+    Some(Shader2D::BlendShader(mode, dst, src)) => {
+      let (_dm, d_child) = Shader2D::unwrap_local_matrix(dst)
+      let (_sm, s_child) = Shader2D::unwrap_local_matrix(src)
+      match (d_child, s_child) {
+        // Both solid: fold through the W3C reference model (straight domain).
+        (Solid(cd), Solid(cs)) =>
+          rs(
+            blend_straight(mode, cs, cd),
+            (0.0 : Float),
+            (0.0 : Float),
+            (0.0 : Float),
+            (0.0 : Float),
+            (0.0 : Float),
+            (0.0 : Float),
+            (0.0 : Float),
+            (0.0 : Float),
+            (0.0 : Float),
+            (0.0 : Float),
+            None,
+          )
+        _ => {
+          let solid_is_dst = match d_child {
+            Solid(_) => true
+            _ => false
+          }
+          let child = if solid_is_dst {
+            s_child
+          } else {
+            d_child
+          }
+          let solid_color = match (if solid_is_dst { d_child } else { s_child }) {
+            Solid(col) => col
+            _ => Color::transparent()
+          }
+          match Shader2D::wrapper_child_channels(child) {
+            Some((gt, a, b, c, d, ex, tile, stops)) => {
+              // Stop window: [solid record][child stops...]; the child ramp
+              // reads stops[off + 1 .. off + cnt - 1].
+              let (off_s, _n) = self.push_gradient_stops([
+                GradientStop::new((0.0 : Float), solid_color),
+              ])
+              let (off_c, cnt_c) = self.push_gradient_stops(stops)
+              let _ = off_c
+              let ext = FixedArray::make(8, (0.0 : Float))
+              ext[0] = Float::from_int(gt)
+              ext[1] = Float::from_int(mode.index())
+              ext[2] = if solid_is_dst { (1.0 : Float) } else { (0.0 : Float) }
+              let cnt = if stops.length() > 0 {
+                (1.0 : Float) + cnt_c
+              } else {
+                (1.0 : Float)
+              }
+              rs(
+                paint.color,
+                (7.0 : Float),
+                tile_mode_float(tile),
+                a,
+                b,
+                c,
+                d,
+                off_s,
+                cnt,
+                ex,
+                (0.0 : Float),
+                Some(ext),
+              )
+            }
+            // Child exceeds the inline channel budget: degrade to the dst
+            // child resolved on its own.
+            None => self.resolve_shader_base({ ..paint, shader: Some(dst) })
+          }
+        }
+      }
+    }
+    Some(Shader2D::LocalMatrix(m, child)) =>
+      match (m.invert(), Shader2D::wrapper_child_channels(child)) {
+        (Some(inv), Some((gt, a, b, c, d, ex, tile, stops))) => {
+          let (soff, scnt) = self.push_gradient_stops(stops)
+          let ext = FixedArray::make(8, (0.0 : Float))
+          ext[0] = inv.d
+          ext[1] = inv.ty
+          ext[2] = Float::from_int(gt)
+          // gp8..11 = child gp0..3.
+          ext[4] = a
+          ext[5] = b
+          ext[6] = c
+          ext[7] = d
+          rs(
+            paint.color,
+            (8.0 : Float),
+            tile_mode_float(tile),
+            inv.a,
+            inv.c,
+            inv.tx,
+            inv.b,
+            soff,
+            scnt,
+            ex,
+            (0.0 : Float),
+            Some(ext),
+          )
+        }
+        // Singular matrix or non-inline child: resolve the child as-is.
+        _ => self.resolve_shader_base({ ..paint, shader: Some(child) })
+      }
+    Some(Shader2D::ImagePattern(img, mat, sampling, tx, ty)) => {
+      let (au0, av0, au1, av1) = self.ensure_image_uv(img)
       let iw = if img.width > 0 { Float::from_int(img.width) } else { (1.0 : Float) }
       let ih = if img.height > 0 { Float::from_int(img.height) } else { (1.0 : Float) }
       let det = mat.a * mat.d - mat.b * mat.c
@@ -1640,23 +1816,59 @@ fn Renderer2D::resolve_shader_base(
         ((1.0 : Float), (0.0 : Float), (0.0 : Float), (0.0 : Float), (1.0 : Float), (0.0 : Float))
       }
       let packed = Float::from_int(tile_mode_int(tx) + tile_mode_int(ty) * 4)
-      {
-        fill: paint.color,
-        grad_type: (4.0 : Float),
-        tile_mode: packed,
-        gp0: ia / iw,
-        gp1: ic / iw,
-        gp2: itx / iw,
-        gp3: ib / ih,
-        stop_off: (0.0 : Float),
-        stop_cnt: (0.0 : Float),
-        extra0: id_ / ih,
-        extra1: ity / ih,
-        u0,
-        v0,
-        u1,
-        v1,
+      // Mip promotion: a mip-needing image becomes a dedicated bindless
+      // texture (uv rect covers the full image); without bindless it degrades
+      // to the shared atlas base level.
+      let mut tex_id = (-1.0 : Float)
+      let mut u0 = au0
+      let mut v0 = av0
+      let mut u1 = au1
+      let mut v1 = av1
+      if sampling.wants_mipmap() {
+        match self.ensure_image_texture(img) {
+          Some((tid, _tw, _th)) => {
+            tex_id = Float::from_int(tid)
+            u0 = (0.0 : Float)
+            v0 = (0.0 : Float)
+            u1 = (1.0 : Float)
+            v1 = (1.0 : Float)
+          }
+          None => ()
+        }
       }
+      // Sampling plan (gp6): 0 linear, 1 nearest texel snap, 2 cubic 4-tap.
+      // The dedicated mipmapped path samples with implicit LOD instead.
+      let code = if tex_id >= (0.0 : Float) {
+        (0.0 : Float)
+      } else {
+        Float::from_int(sampling.code())
+      }
+      let (cubic_b, cubic_c) = match sampling {
+        SamplingOptions::Cubic(cr) => (cr.b, cr.c)
+        _ => ((0.0 : Float), (0.0 : Float))
+      }
+      let ext = FixedArray::make(8, (0.0 : Float))
+      ext[0] = iw
+      ext[1] = ih
+      ext[2] = code
+      ext[3] = cubic_b
+      ext[4] = cubic_c
+      ext[5] = tex_id
+      let r = rs(
+        paint.color,
+        (4.0 : Float),
+        packed,
+        ia / iw,
+        ic / iw,
+        itx / iw,
+        ib / ih,
+        (0.0 : Float),
+        (0.0 : Float),
+        id_ / ih,
+        ity / ih,
+        Some(ext),
+      )
+      { ..r, u0, v0, u1, v1 }
     }
   }
 }
@@ -1694,6 +1906,7 @@ fn Renderer2D::emit_prim(
   extra0? : Float = (-1.0 : Float),
   extra1? : Float = (0.0 : Float),
   radii_y? : (Float, Float, Float, Float),
+  gp_ext? : FixedArray[Float]?,
 ) -> Unit raise @rhi.RhiError {
   if self.prim_cursor >= self.max_prims {
     self.flush_prims(cmd)
@@ -1775,6 +1988,24 @@ fn Renderer2D::emit_prim(
   p[45] = self.cur_scissor.y
   p[46] = self.cur_scissor.width
   p[47] = self.cur_scissor.height
+  // M4 gradient-extension channels gp4..gp11. The scratch is reused across
+  // prims, so all eight floats are written unconditionally.
+  for i = 0; i < 8; i = i + 1 {
+    p[48 + i] = (0.0 : Float)
+  }
+  let ext_arr : FixedArray[Float]? = match gp_ext {
+    Some(v) => v
+    None => None
+  }
+  match ext_arr {
+    Some(e) =>
+      for i = 0; i < 8; i = i + 1 {
+        if i < e.length() {
+          p[48 + i] = e[i]
+        }
+      }
+    None => ()
+  }
   let dst_base = (self.prim_cursor - self.prim_batch_start) * PRIM_FLOATS
   for i = 0; i < PRIM_FLOATS; i = i + 1 {
     self.prim_batch_scratch[dst_base + i] = self.prim_scratch[i]
@@ -4925,6 +5156,7 @@ fn Renderer2D::replay_op(
           extra0=sh.extra0,
           extra1=sh.extra1,
           radii_y=(rr.tl_y, rr.tr_y, rr.br_y, rr.bl_y),
+          gp_ext=sh.gp_ext,
         )
       }
       DrawOp::DrawCircle(center, radius, paint) => {
@@ -4966,6 +5198,7 @@ fn Renderer2D::replay_op(
           sh.stop_cnt,
           extra0=sh.extra0,
           extra1=sh.extra1,
+          gp_ext=sh.gp_ext,
         )
       }
       DrawOp::DrawLine(p0, p1, paint) => {
@@ -5001,6 +5234,7 @@ fn Renderer2D::replay_op(
           sh.stop_cnt,
           extra0=sh.extra0,
           extra1=sh.extra1,
+          gp_ext=sh.gp_ext,
         )
       }
       DrawOp::DrawRRectShadow(rr, dx, dy, blur, spread, col) => {

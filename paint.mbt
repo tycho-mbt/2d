@@ -120,20 +120,6 @@ pub fn Image2D::from_texture(texture : @rhi.Texture) -> Image2D {
 }
 
 ///|
-pub(all) enum Shader2D {
-  Solid(Color)
-  LinearGradient(Point, Point, Array[GradientStop], TileMode)
-  RadialGradient(Point, Float, Array[GradientStop], TileMode)
-  SweepGradient(Point, Float, Float, Array[GradientStop], TileMode)
-  ImagePattern(Image2D, Matrix3, @rhi.Filter, TileMode, TileMode)
-  // M3: gradients with an explicit interpolation space. The base variants
-  // interpolate in the destination space (sRGB channel lerp).
-  LinearGradientIn(GradientColorSpace, Point, Point, Array[GradientStop], TileMode)
-  RadialGradientIn(GradientColorSpace, Point, Float, Array[GradientStop], TileMode)
-  SweepGradientIn(GradientColorSpace, Point, Float, Float, Array[GradientStop], TileMode)
-}
-
-///|
 /// Paint-level color filter tree, independent of ImageFilter.
 ///
 /// `Matrix` is a 4x5 row-major color matrix (20 floats). `Compose` nests two

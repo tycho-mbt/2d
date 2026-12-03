@@ -42,6 +42,8 @@ layout(location = 11) flat in vec4 v_grad_meta;
 layout(location = 12) flat in vec4 v_grad_extra;
 layout(location = 13) flat in vec4 v_radii_y;
 layout(location = 14) flat in vec4 v_clip;
+layout(location = 15) flat in vec4 v_grad_pts2; // M4 gp4..gp7
+layout(location = 16) flat in vec4 v_grad_pts3; // M4 gp8..gp11
 
 layout(location = 0) out vec4 out_color;
 
@@ -216,49 +218,268 @@ vec4 grad_mix(vec4 c0, vec4 c1, float f) {
   return vec4(clamp(encode_srgb(lin), 0.0, 1.0), a);
 }
 
-vec4 evalGradient(vec2 pt) {
-  int gtype = int(v_grad_meta.x + 0.5);
-  if (gtype == 0) {
-    return v_fill;
+// ---------------------- M4: compositing (BlendShader) ---------------------- //
+
+vec4 to_premul(vec4 c) {
+  return vec4(c.rgb * c.a, c.a);
+}
+
+// W3C separable / HSL blend functions (shared with advanced_blend.frag).
+float b_mul(float cb, float cs) { return cs * cb; }
+float b_scr(float cb, float cs) { return cs + cb - cs * cb; }
+float b_hard(float cb, float cs) {
+  return (cs <= 0.5) ? b_mul(cb, cs * 2.0) : b_scr(cb, cs * 2.0 - 1.0);
+}
+float b_soft_d(float cb) {
+  return (cb <= 0.25)
+    ? ((16.0 * cb - 12.0) * cb + 4.0) * cb
+    : sqrt(cb);
+}
+float b_soft(float cb, float cs) {
+  if (cs <= 0.5) {
+    return cb - (1.0 - 2.0 * cs) * cb * (1.0 - cb);
   }
-  if (gtype == 4) {
-    // ImagePattern: inv_matrix in v_grad_pts + v_grad_extra.xy, tile_x in v_grad_meta.y, tile_y in v_params.w
-    vec2 puv = vec2(
-      v_grad_pts.x * pt.x + v_grad_pts.y * pt.y + v_grad_pts.z,
-      v_grad_pts.w * pt.x + v_grad_extra.x * pt.y + v_grad_extra.y
-    );
-    int packed_tile = int(v_grad_meta.y + 0.5);
-    int tx_mode = packed_tile & 3;
-    int ty_mode = (packed_tile >> 2) & 3;
-    if ((tx_mode == 3 && (puv.x < 0.0 || puv.x > 1.0)) ||
-        (ty_mode == 3 && (puv.y < 0.0 || puv.y > 1.0))) {
-      return vec4(0.0);
-    }
-    vec2 tuv = vec2(tileParam(puv.x, tx_mode), tileParam(puv.y, ty_mode));
-    vec2 auv = mix(v_uv_rect.xy, v_uv_rect.zw, tuv);
-    vec4 tex = texture(u_color_atlas, clamp(auv, v_uv_rect.xy, v_uv_rect.zw));
-    return vec4(tex.rgb * v_fill.rgb, tex.a * v_fill.a);
+  return cb + (2.0 * cs - 1.0) * (b_soft_d(cb) - cb);
+}
+float b_dodge(float cb, float cs) {
+  if (cb <= 0.0) return 0.0;
+  if (cs >= 1.0) return 1.0;
+  return min(1.0, cb / (1.0 - cs));
+}
+float b_burn(float cb, float cs) {
+  if (cb >= 1.0) return 1.0;
+  if (cs <= 0.0) return 0.0;
+  return 1.0 - min(1.0, (1.0 - cb) / cs);
+}
+
+float w_lum(vec3 c) { return 0.3 * c.r + 0.59 * c.g + 0.11 * c.b; }
+
+vec3 w_clip(vec3 c) {
+  float l = w_lum(c);
+  float n = min(c.r, min(c.g, c.b));
+  float x = max(c.r, max(c.g, c.b));
+  if (n < 0.0) {
+    return l + (c - l) * l / max(l - n, 1e-6);
   }
-  int tile = int(v_grad_meta.y + 0.5);
-  float t = 0.0;
-  if (gtype == 1) {
-    vec2 a = v_grad_pts.xy;
-    vec2 ab = v_grad_pts.zw - a;
-    t = dot(pt - a, ab) / max(dot(ab, ab), 1e-6);
-  } else if (gtype == 2) {
-    float r = max(v_grad_pts.z, 1e-4);
-    t = length(pt - v_grad_pts.xy) / r;
-  } else {
-    vec2 d = pt - v_grad_pts.xy;
-    float ang = atan(d.y, d.x);
-    if (ang < 0.0) ang += 6.2831853;
-    float a0 = v_grad_pts.z;
-    float a1 = v_grad_pts.w;
-    t = (ang - a0) / max(a1 - a0, 1e-4);
+  if (x > 1.0) {
+    return l + (c - l) * (1.0 - l) / max(x - l, 1e-6);
   }
-  t = tileParam(t, tile);
-  int off = int(v_grad_meta.z + 0.5);
-  int cnt = int(v_grad_meta.w + 0.5);
+  return c;
+}
+
+vec3 w_set_lum(vec3 c, float l) {
+  return w_clip(c + (l - w_lum(c)));
+}
+
+float w_sat(vec3 c) {
+  return max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
+}
+
+vec3 w_set_sat(vec3 c, float s) {
+  float mn = min(c.r, min(c.g, c.b));
+  float mx = max(c.r, max(c.g, c.b));
+  float mid = c.r + c.g + c.b - mn - mx;
+  if (mx <= mn) {
+    return vec3(0.0);
+  }
+  float mid2 = (mid - mn) * s / (mx - mn);
+  float mx2 = s;
+  float mn2 = 0.0;
+  return vec3(
+    (c.r == mx) ? mx2 : ((c.r == mn) ? mn2 : mid2),
+    (c.g == mx) ? mx2 : ((c.g == mn) ? mn2 : mid2),
+    (c.b == mx) ? mx2 : ((c.b == mn) ? mn2 : mid2)
+  );
+}
+
+vec3 blend_color(int mode, vec3 cb, vec3 cs) {
+  if (mode == 12) return cs * cb;                       // Multiply
+  if (mode == 13) return cs + cb - cs * cb;             // Screen
+  if (mode == 14) return min(cs, cb);                   // Darken
+  if (mode == 15) return max(cs, cb);                   // Lighten
+  if (mode == 17) return vec3(b_hard(cs.r, cb.r), b_hard(cs.g, cb.g), b_hard(cs.b, cb.b)); // Overlay = HardLight(Cs, Cb)
+  if (mode == 18) return vec3(b_dodge(cb.r, cs.r), b_dodge(cb.g, cs.g), b_dodge(cb.b, cs.b)); // ColorDodge
+  if (mode == 19) return vec3(b_burn(cb.r, cs.r), b_burn(cb.g, cs.g), b_burn(cb.b, cs.b));   // ColorBurn
+  if (mode == 20) return vec3(b_hard(cb.r, cs.r), b_hard(cb.g, cs.g), b_hard(cb.b, cs.b));   // HardLight
+  if (mode == 21) return vec3(b_soft(cb.r, cs.r), b_soft(cb.g, cs.g), b_soft(cb.b, cs.b));   // SoftLight
+  if (mode == 22) return abs(cb - cs);                  // Difference
+  if (mode == 23) return cb + cs - 2.0 * cb * cs;       // Exclusion
+  if (mode == 24) return cb * cs;                       // Modulate (premul-domain product)
+  if (mode == 25) return w_set_lum(w_set_sat(cs, w_sat(cb)), w_lum(cb));  // Hue
+  if (mode == 26) return w_set_lum(w_set_sat(cb, w_sat(cs)), w_lum(cb));  // Saturation
+  if (mode == 27) return w_set_lum(cs, w_lum(cb));                        // Color
+  if (mode == 28) return w_set_lum(cb, w_lum(cs));                        // Luminosity
+  return cs;
+}
+
+// Mirror of `BlendMode2D::blend_premul` (blend.mbt): premultiplied operands
+// in, premultiplied result out. Porter-Duff / Plus / Modulate use their exact
+// premultiplied equations; the 15 separable / HSL modes run the W3C
+// unpremul -> blend -> source-over composite.
+vec4 blend_premul_sh(int mode, vec4 src, vec4 dst) {
+  float sa = src.a;
+  float da = dst.a;
+  if (mode == 0) return vec4(src.rgb + dst.rgb * (1.0 - sa), sa + da * (1.0 - sa)); // SrcOver
+  if (mode == 1) return vec4(src.rgb, sa);                                          // Src
+  if (mode == 2) return vec4(dst.rgb, da);                                          // Dst
+  if (mode == 3) return vec4(dst.rgb + src.rgb * (1.0 - da), da + sa * (1.0 - da)); // DstOver
+  if (mode == 4) return vec4(src.rgb * da, sa * da);                                // SrcIn
+  if (mode == 5) return vec4(dst.rgb * sa, sa * da);                                // DstIn
+  if (mode == 6) return vec4(src.rgb * (1.0 - da), sa * (1.0 - da));                // SrcOut
+  if (mode == 7) return vec4(dst.rgb * (1.0 - sa), da * (1.0 - sa));                // DstOut
+  if (mode == 8) return vec4(src.rgb * da + dst.rgb * (1.0 - sa), da);              // SrcAtop
+  if (mode == 9) return vec4(dst.rgb * sa + src.rgb * (1.0 - da), sa);              // DstAtop
+  if (mode == 10)
+    return vec4(
+      src.rgb * (1.0 - da) + dst.rgb * (1.0 - sa),
+      sa * (1.0 - da) + da * (1.0 - sa)
+    );                                                                              // Xor
+  if (mode == 11)
+    return vec4(min(src.rgb + dst.rgb, vec3(1.0)), min(sa + da, 1.0));              // Plus
+  if (mode == 24) return vec4(src.rgb * dst.rgb, sa * da);                          // Modulate
+  // Separable / HSL modes (12..28 minus the premul-domain Modulate).
+  vec3 cs = (sa > 1e-5) ? src.rgb / sa : vec3(0.0);
+  vec3 cb = (da > 1e-5) ? dst.rgb / da : vec3(0.0);
+  vec3 b = blend_color(mode, cb, cs);
+  float ao = sa + da * (1.0 - sa);
+  vec3 co = sa * da * b + sa * (1.0 - da) * cs + (1.0 - sa) * da * cb;
+  return vec4(co, ao);
+}
+
+// ---------------------- M4: procedural noise (PerlinNoise) ----------------- //
+
+// Integer lattice hash, bit-for-bit identical to the CPU reference
+// (`perlin_hash` in shader2d.mbt) so golden tests match the GPU.
+uint tycho_hash(uint a, uint b, uint seed) {
+  uint h = a * 374761393u + b * 668265263u + seed * 1013904223u;
+  h = (h ^ (h >> 13u)) * 1274126177u;
+  return h ^ (h >> 16u);
+}
+
+vec2 tycho_grad_dir(uint h) {
+  int q = int(h >> 27u) & 15;
+  float ang = float(q) * 0.3926991; // 2*pi / 16
+  return vec2(cos(ang), sin(ang));
+}
+
+float tycho_noise2(vec2 p, uint seed) {
+  int xi = int(floor(p.x));
+  int yi = int(floor(p.y));
+  vec2 f = p - vec2(float(xi), float(yi));
+  vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+  float n00 = dot(tycho_grad_dir(tycho_hash(uint(xi), uint(yi), seed)), f);
+  float n10 = dot(tycho_grad_dir(tycho_hash(uint(xi + 1), uint(yi), seed)), f - vec2(1.0, 0.0));
+  float n01 = dot(tycho_grad_dir(tycho_hash(uint(xi), uint(yi + 1), seed)), f - vec2(0.0, 1.0));
+  float n11 = dot(tycho_grad_dir(tycho_hash(uint(xi + 1), uint(yi + 1), seed)), f - vec2(1.0, 1.0));
+  return mix(mix(n00, n10, u.x), mix(n01, n11, u.x), u.y);
+}
+
+// One fractal-noise field; `ch` offsets the lattice so RGBA carry independent
+// fields (only RGB is consumed; alpha comes from the paint colour).
+float perlin_field(vec2 pt, vec4 gp, float kind_code, int ch) {
+  int oct = int(gp.z + 0.5);
+  int sd = int(gp.w) & 0xFFFF;
+  uint su0 = uint(sd * 3129871 + ch * 11618478) & 0x7FFFFFFFu;
+  vec2 p = pt * gp.xy + vec2(float(ch) * 211.0 * 0.0137, float(ch) * 137.0 * 0.0129);
+  int kind = int(kind_code + 0.5);
+  float sum = 0.0;
+  float norm = 0.0;
+  float amp = 1.0;
+  for (int i = 0; i < oct; i++) {
+    uint seed = su0 | (uint(i) << 24u);
+    float n = tycho_noise2(p, seed);
+    float v = (kind == 1) ? abs(n) : n;
+    sum += v * amp;
+    norm += amp;
+    amp *= 0.5;
+    p *= 2.0;
+  }
+  float raw = sum / max(norm, 1e-6);
+  return (kind == 1) ? raw : raw * 0.5 + 0.5;
+}
+
+vec4 perlin_color(vec2 pt, vec4 gp, float kind_code) {
+  vec3 n = vec3(
+    perlin_field(pt, gp, kind_code, 0),
+    perlin_field(pt, gp, kind_code, 1),
+    perlin_field(pt, gp, kind_code, 2)
+  );
+  return vec4(n * v_fill.rgb, v_fill.a);
+}
+
+// ---------------------- M4: bicubic image sampling ------------------------- //
+
+float cubic_w(float x, float B, float C) {
+  x = abs(x);
+  if (x < 1.0) {
+    return ((12.0 - 9.0 * B - 6.0 * C) * x * x * x + (-18.0 + 12.0 * B + 6.0 * C) * x * x + (6.0 - 2.0 * B)) / 6.0;
+  }
+  if (x < 2.0) {
+    return ((-B - 6.0 * C) * x * x * x + (6.0 * B + 30.0 * C) * x * x + (-12.0 * B - 48.0 * C) * x + (8.0 * B + 24.0 * C)) / 6.0;
+  }
+  return 0.0;
+}
+
+// One atlas sampling in normalized-image-uv space `q`.
+vec4 image_atlas_sample(vec2 q) {
+  vec2 auv = mix(v_uv_rect.xy, v_uv_rect.zw, q);
+  return texture(u_color_atlas, clamp(auv, v_uv_rect.xy, v_uv_rect.zw));
+}
+
+// Fast 4-tap bicubic (Sigg & Hadwiger): adjacent cubic taps merge into two
+// bilinear samples per axis. Tap positions that fall outside the image clamp
+// to the atlas sub-rect edge.
+vec4 image_cubic_sample(vec2 tuv, vec2 size, float B, float C) {
+  vec2 t = tuv * size - vec2(0.5);
+  vec2 fl = floor(t);
+  vec2 fr = t - fl;
+  float wx0 = cubic_w(fr.x + 1.0, B, C);
+  float wx1 = cubic_w(fr.x, B, C);
+  float wx2 = cubic_w(fr.x - 1.0, B, C);
+  float wx3 = cubic_w(fr.x - 2.0, B, C);
+  float wy0 = cubic_w(fr.y + 1.0, B, C);
+  float wy1 = cubic_w(fr.y, B, C);
+  float wy2 = cubic_w(fr.y - 1.0, B, C);
+  float wy3 = cubic_w(fr.y - 2.0, B, C);
+  float swx0 = wx0 + wx1;
+  float swx1 = wx2 + wx3;
+  float swy0 = wy0 + wy1;
+  float swy1 = wy2 + wy3;
+  float px0 = ((fl.x - 1.0) * wx0 + fl.x * wx1) / max(swx0, 1e-6);
+  float px1 = ((fl.x + 1.0) * wx2 + (fl.x + 2.0) * wx3) / max(swx1, 1e-6);
+  float py0 = ((fl.y - 1.0) * wy0 + fl.y * wy1) / max(swy0, 1e-6);
+  float py1 = ((fl.y + 1.0) * wy2 + (fl.y + 2.0) * wy3) / max(swy1, 1e-6);
+  vec4 s0 = image_atlas_sample(vec2(px0 + 0.5, py0 + 0.5) / size);
+  vec4 s1 = image_atlas_sample(vec2(px0 + 0.5, py1 + 0.5) / size);
+  vec4 s2 = image_atlas_sample(vec2(px1 + 0.5, py0 + 0.5) / size);
+  vec4 s3 = image_atlas_sample(vec2(px1 + 0.5, py1 + 0.5) / size);
+  float wsum = (swx0 + swx1) * (swy0 + swy1);
+  vec4 acc = s0 * (swx0 * swy0) + s1 * (swx0 * swy1) + s2 * (swx1 * swy0) + s3 * (swx1 * swy1);
+  return acc / max(wsum, 1e-6);
+}
+
+// ImagePattern sampling plan (grad_pts2.z): 0 linear, 1 nearest texel snap,
+// 2 bicubic 4-tap. All operate in normalized image space before the atlas
+// sub-rect mapping.
+vec4 image_sample(vec2 tuv) {
+  vec2 size = v_grad_pts2.xy;
+  int code = int(v_grad_pts2.z + 0.5);
+  if (code == 1) {
+    vec2 q = (floor(tuv * size) + vec2(0.5)) / size;
+    return image_atlas_sample(q);
+  }
+  if (code == 2) {
+    return image_cubic_sample(tuv, size, v_grad_pts2.w, v_grad_pts3.x);
+  }
+  return image_atlas_sample(tuv);
+}
+
+// ---------------------- M4: gradient ramp + child shaders ------------------ //
+
+// Stop-ramp lookup shared by every stop-based gradient kind. The interpolation
+// space rides `v_grad_extra.x` (0 destination, 1 sRGB, 2 linear, 3 Oklab,
+// 4 Oklch).
+vec4 ramp_lookup(float t, int off, int cnt) {
   if (cnt <= 1) {
     return (cnt == 1) ? stops[off].color : v_fill;
   }
@@ -272,6 +493,159 @@ vec4 evalGradient(vec2 pt) {
     }
   }
   return stops[off + cnt - 1].color;
+}
+
+// Child-shader evaluation for the BlendShader / LocalMatrix wrappers. `gp`
+// carries the child's gp0..3, `extra` its space/kind code and `[off, off+cnt)`
+// its stop window. gt 0 packs a solid child's colour in gp (BlendShader only).
+vec4 child_eval(int gtype, vec2 pt, vec4 gp, float extra, int tile, int off, int cnt) {
+  if (gtype == 0) {
+    return vec4(gp.rgb, gp.a);
+  }
+  if (gtype == 6) {
+    return perlin_color(pt, gp, extra);
+  }
+  float t = 0.0;
+  if (gtype == 1) {
+    vec2 a = gp.xy;
+    vec2 ab = gp.zw - a;
+    t = dot(pt - a, ab) / max(dot(ab, ab), 1e-6);
+  } else if (gtype == 2) {
+    float r = max(gp.z, 1e-4);
+    t = length(pt - gp.xy) / r;
+  } else {
+    vec2 d = pt - gp.xy;
+    float ang = atan(d.y, d.x);
+    if (ang < 0.0) ang += 6.2831853;
+    float a0 = gp.z;
+    float a1 = gp.w;
+    t = (ang - a0) / max(a1 - a0, 1e-4);
+  }
+  t = tileParam(t, tile);
+  return ramp_lookup(t, off, cnt);
+}
+
+vec4 evalGradient(vec2 pt) {
+  int gtype = int(v_grad_meta.x + 0.5);
+  if (gtype == 0) {
+    return v_fill;
+  }
+  if (gtype == 4) {
+    // ImagePattern: inv_matrix in v_grad_pts + v_grad_extra.xy, tile in
+    // v_grad_meta.y, sampling plan in v_grad_pts2 (size/code/cubic B, C).
+    vec2 puv = vec2(
+      v_grad_pts.x * pt.x + v_grad_pts.y * pt.y + v_grad_pts.z,
+      v_grad_pts.w * pt.x + v_grad_extra.x * pt.y + v_grad_extra.y
+    );
+    int packed_tile = int(v_grad_meta.y + 0.5);
+    int tx_mode = packed_tile & 3;
+    int ty_mode = (packed_tile >> 2) & 3;
+    if ((tx_mode == 3 && (puv.x < 0.0 || puv.x > 1.0)) ||
+        (ty_mode == 3 && (puv.y < 0.0 || puv.y > 1.0))) {
+      return vec4(0.0);
+    }
+    vec2 tuv = vec2(tileParam(puv.x, tx_mode), tileParam(puv.y, ty_mode));
+    vec4 tex = image_sample(tuv);
+    return vec4(tex.rgb * v_fill.rgb, tex.a * v_fill.a);
+  }
+  int tile = int(v_grad_meta.y + 0.5);
+  int off = int(v_grad_meta.z + 0.5);
+  int cnt = int(v_grad_meta.w + 0.5);
+  if (gtype == 5) {
+    // Two-point conical. Radial mode (coincident centers) evaluates
+    // t = (|p - c| - r0) / dr directly; the focal case transforms to the
+    // unit canonical space (end center at (1, 0)) and solves
+    // A t^2 + B t + C = 0 with A = 1 - dr'^2, rejecting roots whose
+    // interpolated radius r(t) = r0' + t*dr' is negative.
+    int radial = int(v_grad_pts3.x + 0.5);
+    float t;
+    if (radial == 1) {
+      vec2 d = pt - v_grad_pts.xy;
+      t = (length(d) - v_grad_pts.z) / v_grad_pts.w;
+    } else {
+      vec2 p = vec2(
+        v_grad_pts.x * pt.x + v_grad_pts.y * pt.y + v_grad_pts.z,
+        v_grad_pts2.x * pt.x + v_grad_pts2.y * pt.y + v_grad_pts2.z
+      );
+      float r0 = v_grad_pts.w;
+      float dr = v_grad_pts2.w;
+      float A = 1.0 - dr * dr;
+      float B = -2.0 * (p.x + r0 * dr);
+      float C = p.x * p.x + p.y * p.y - r0 * r0;
+      float eps = 1e-5;
+      if (abs(A) < eps) {
+        t = (abs(B) < eps) ? -1.0 : -C / B;
+      } else {
+        float disc = B * B - 4.0 * A * C;
+        if (disc < 0.0) {
+          t = -1.0;
+        } else {
+          float sq = sqrt(disc);
+          float inv2a = 1.0 / (2.0 * A);
+          float t0 = (-B - sq) * inv2a;
+          float t1 = (-B + sq) * inv2a;
+          bool v0ok = (r0 + t0 * dr) >= -eps;
+          bool v1ok = (r0 + t1 * dr) >= -eps;
+          if (v0ok && v1ok) {
+            t = min(t0, t1);
+          } else if (v0ok) {
+            t = t0;
+          } else if (v1ok) {
+            t = t1;
+          } else {
+            t = -1.0;
+          }
+        }
+      }
+    }
+    t = tileParam(t, tile);
+    return ramp_lookup(t, off, cnt);
+  }
+  if (gtype == 6) {
+    return perlin_color(pt, v_grad_pts, v_grad_extra.x);
+  }
+  if (gtype == 7) {
+    // BlendShader: solid operand rides stops[off], the other child rides the
+    // gp channels; its stops start at off + 1.
+    int mode = int(v_grad_pts2.y + 0.5);
+    int solid_is_dst = int(v_grad_pts2.z + 0.5);
+    vec4 solid_c = stops[off].color;
+    vec4 child_c = child_eval(
+      int(v_grad_pts2.x + 0.5),
+      pt,
+      v_grad_pts,
+      v_grad_extra.x,
+      tile,
+      off + 1,
+      cnt - 1
+    );
+    vec4 res;
+    if (solid_is_dst == 1) {
+      res = blend_premul_sh(mode, to_premul(child_c), to_premul(solid_c));
+    } else {
+      res = blend_premul_sh(mode, to_premul(solid_c), to_premul(child_c));
+    }
+    float ia = (res.a > 1e-5) ? 1.0 / res.a : 0.0;
+    return vec4(res.rgb * ia, res.a);
+  }
+  if (gtype == 8) {
+    // LocalMatrix: evaluate the child at inv(m) * pt.
+    vec2 p2 = vec2(
+      v_grad_pts.x * pt.x + v_grad_pts.y * pt.y + v_grad_pts.z,
+      v_grad_pts.w * pt.x + v_grad_pts2.x * pt.y + v_grad_pts2.y
+    );
+    return child_eval(
+      int(v_grad_pts2.z + 0.5),
+      p2,
+      v_grad_pts3,
+      v_grad_extra.x,
+      tile,
+      off,
+      cnt
+    );
+  }
+  // gtype 1..3: linear / radial / sweep through the shared child evaluator.
+  return child_eval(gtype, pt, v_grad_pts, v_grad_extra.x, tile, off, cnt);
 }
 
 // Apply the prim's inline color filter (straight-domain 4x5, unpremul in and

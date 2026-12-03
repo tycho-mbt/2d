@@ -12,6 +12,8 @@ import {
 // Values
 pub const BLEND_MODES : Int32 = 29
 
+pub fn blend_straight(BlendMode2D, Color, Color) -> Color
+
 pub fn build_pass_graph(DisplayList, Rect, damage? : Rect) -> PassGraph
 
 pub fn conic_eval(Point, Point, Point, Float, Float) -> Point
@@ -33,6 +35,8 @@ pub fn fill_patch_template_vertices(Int32) -> Int32
 pub fn flatten_path_contours(Path, Matrix3, tolerance? : Float) -> Array[(Array[Point], Bool)]
 
 pub fn gamut_convert_linear(Gamut, Gamut, Float, Float, Float) -> (Float, Float, Float)
+
+pub fn gradient_space_code(GradientColorSpace) -> Float
 
 pub fn linear_channel_to_srgb(Float) -> Float
 
@@ -57,6 +61,8 @@ pub fn pack_fill_patch_floats(Array[FillPatch]) -> Array[Float]
 pub fn pack_fill_patches(Path, Matrix3) -> Array[FillPatch]
 
 pub fn paint_order_to_z(Int32, Int32) -> Float
+
+pub fn perlin_noise_cpu(NoiseKind, Float, Float, Int32, Float, Float, Float, Int32) -> Float
 
 pub fn rasterize_coverage(Path, Matrix3, fill_rule? : FillRule, tolerance? : Float, max_area? : Int32) -> CoverageBitmap?
 
@@ -515,6 +521,20 @@ pub fn ColorSpace::encode_from_linear(Self, Float, Float, Float) -> (Float, Floa
 pub fn ColorSpace::is_extended(Self) -> Bool
 pub fn ColorSpace::is_linear_transfer(Self) -> Bool
 
+pub(all) struct ConicalCanonical {
+  ma : Float
+  mc : Float
+  mtx : Float
+  mb : Float
+  md : Float
+  mty : Float
+  r0 : Float
+  dr : Float
+  radial : Bool
+}
+pub fn ConicalCanonical::eval(Self, Point) -> Float
+pub fn ConicalCanonical::new(Point, Float, Point, Float) -> Self
+
 pub(all) struct ConvexAaMesh {
   vertices : Array[Float]
   indices : Array[Int32]
@@ -531,6 +551,16 @@ pub(all) struct CoverageBitmap {
   origin_y : Int32
   pixels : Bytes
 }
+
+#derive(Eq, @debug.Debug)
+pub(all) struct CubicResampler {
+  b : Float
+  c : Float
+}
+pub fn CubicResampler::b_spline() -> Self
+pub fn CubicResampler::catmull_rom() -> Self
+pub fn CubicResampler::mitchell() -> Self
+pub fn CubicResampler::new(Float, Float) -> Self
 
 pub(all) struct CurvePatch {
   p0 : Point
@@ -915,6 +945,13 @@ pub fn Matrix3::scale(Float, Float) -> Self
 pub fn Matrix3::to_affine2(Self) -> @tycho_math.Affine2
 pub fn Matrix3::translate(Float, Float) -> Self
 
+#derive(Eq, @debug.Debug)
+pub(all) enum MipmapMode {
+  Base
+  Nearest
+  Linear
+}
+
 pub struct MultiPageAtlas {
   // private fields
 }
@@ -937,6 +974,13 @@ pub fn MultiPageAtlas::queue_upload(Self, AtlasLocator, Bytes) -> Unit
 pub fn MultiPageAtlas::reset(Self) -> Unit
 pub fn MultiPageAtlas::touch(Self, AtlasLocator) -> Bool
 pub fn MultiPageAtlas::used_area(Self) -> Int32
+
+#derive(Eq, @debug.Debug)
+pub(all) enum NoiseKind {
+  FractalNoise
+  Turbulence
+}
+pub fn NoiseKind::code(Self) -> Int32
 
 pub(all) enum OpCode {
   Clear
@@ -1341,16 +1385,37 @@ pub fn Renderer2D::set_msdf_min_size(Self, Float) -> Unit
 pub fn Renderer2D::set_png_decoder(Self, (Bytes) -> DecodedImage?) -> Unit
 pub fn Renderer2D::stats(Self) -> RenderStats
 
+#derive(Eq, @debug.Debug)
+pub(all) enum SamplingOptions {
+  Nearest
+  Linear(MipmapMode)
+  Cubic(CubicResampler)
+}
+pub fn SamplingOptions::code(Self) -> Int32
+pub fn SamplingOptions::linear() -> Self
+pub fn SamplingOptions::wants_mipmap(Self) -> Bool
+
 pub(all) enum Shader2D {
   Solid(Color)
   LinearGradient(Point, Point, Array[GradientStop], TileMode)
   RadialGradient(Point, Float, Array[GradientStop], TileMode)
   SweepGradient(Point, Float, Float, Array[GradientStop], TileMode)
-  ImagePattern(Image2D, Matrix3, @types.Filter, TileMode, TileMode)
+  ImagePattern(Image2D, Matrix3, SamplingOptions, TileMode, TileMode)
+  TwoPointConicalGradient(Point, Float, Point, Float, Array[GradientStop], TileMode, GradientColorSpace?)
+  PerlinNoise(NoiseKind, Float, Float, Int32, Float)
+  BlendShader(BlendMode2D, Shader2D, Shader2D)
+  LocalMatrix(Matrix3, Shader2D)
   LinearGradientIn(GradientColorSpace, Point, Point, Array[GradientStop], TileMode)
   RadialGradientIn(GradientColorSpace, Point, Float, Array[GradientStop], TileMode)
   SweepGradientIn(GradientColorSpace, Point, Float, Float, Array[GradientStop], TileMode)
 }
+pub fn Shader2D::blend(BlendMode2D, Self, Self) -> Self
+pub fn Shader2D::local_matrix(Matrix3, Self) -> Self
+pub fn Shader2D::similarity_scale(Matrix3) -> Float?
+pub fn Shader2D::two_point_conical(Point, Float, Point, Float, Array[GradientStop], TileMode, space? : GradientColorSpace) -> Self
+pub fn Shader2D::unwrap_local_matrix(Self) -> (Matrix3, Self)
+pub fn Shader2D::with_local_matrix(Self, Matrix3) -> Self
+pub fn Shader2D::wrapper_child_channels(Self) -> (Int32, Float, Float, Float, Float, Float, TileMode, Array[GradientStop])?
 
 #derive(Eq, @debug.Debug)
 pub(all) struct Size {

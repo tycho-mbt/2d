@@ -20,6 +20,8 @@ struct Prim2D {
   vec4 grad_info;    // x=stop_offset, y=stop_count
   vec4 radii_y;      // per-corner vertical radii (tl, tr, br, bl)
   vec4 clip;         // per-instance rect clip (x, y, w, h) in target space
+  vec4 grad_pts2;    // M4 extension gp4..gp7 (kind-specific, see prim2d.frag)
+  vec4 grad_pts3;    // M4 extension gp8..gp11
 };
 
 layout(std430, set = 0, binding = 0) readonly buffer PrimBuf {
@@ -41,6 +43,8 @@ layout(location = 11) flat out vec4 v_grad_meta; // x=grad_type, y=tile_mode, z=
 layout(location = 12) flat out vec4 v_grad_extra; // x=inv_d/tex_id, y=inv_ty, z=0, w=0
 layout(location = 13) flat out vec4 v_radii_y;   // per-corner vertical radii
 layout(location = 14) flat out vec4 v_clip;      // per-instance rect clip
+layout(location = 15) flat out vec4 v_grad_pts2; // M4 gp4..gp7
+layout(location = 16) flat out vec4 v_grad_pts3; // M4 gp8..gp11
 
 const vec2 CORNERS[6] = vec2[6](
   vec2(-1.0, -1.0),
@@ -102,4 +106,6 @@ void main() {
   v_grad_extra = vec4(q.grad_info.z, q.grad_info.w, 0.0, 0.0);
   v_radii_y = q.radii_y;
   v_clip = q.clip;
+  v_grad_pts2 = q.grad_pts2;
+  v_grad_pts3 = q.grad_pts3;
 }
