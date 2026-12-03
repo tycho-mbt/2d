@@ -79,11 +79,30 @@ fragmented rectangles bounded rather than divergent.
 for Fast-Path A: an inset ring at coverage 1, a 1 px outward ring at coverage 0,
 and a triangle fan between them, with the inset halved until the interior stays
 inside the shape (thin slivers degrade to an all-feather mesh instead of
-inverting). `pack_curve_patches` packs each curved verb into a 48-byte instance
-and `curve_patch_ribbon_indices` / `middle_out_indices` provide the static
-triangle templates, the latter coarse-to-fine for LOD prefixes.
-`tessellate_stroke_aa` adds hairline handling and requests stencil dedup for
-translucent self-overlapping strokes.
+inverting). The renderer draws this mesh through the dedicated `convex_aa`
+pipeline (`2d/shaders/convex_aa.*`): a single premultiplied draw with no stencil
+and no MSAA requirement, replacing the stencil-pass + cover pair for solid
+convex fills. The fringe is requested in local units as `0.5 px / CTM row norm`,
+so edges stay ~0.5 device px wide at any zoom, and perspective transforms are
+routed back to the stencil path where the per-pixel divide still applies.
+
+For everything convex AA cannot take, `pack_fill_patches` packs *every* verb of
+the fill — straight edges travel as degenerate cubics and `Close` supplies the
+closing chord — into 48-byte instances carrying the contour's anchor point. The
+`curve_stencil` pipeline evaluates each patch in the vertex shader against a
+static template of integer sample indices: the push constant carries `1/spans`
+(Wang's formula per batch, clamped to 32), so drawing the first `spans * 3`
+template vertices covers exactly `t = [0, 1]` and a zoom never re-tessellates on
+the CPU. The stencil winding the patches produce is consumed by the existing
+cover pass, which zeroes the stencil on pass. `pack_curve_patches` +
+`curve_patch_ribbon_indices` / `middle_out_indices` remain the stroke-ribbon
+packing, and `tessellate_stroke_aa` adds hairline handling plus stencil dedup
+for translucent self-overlapping strokes.
+
+`examples/2d/aa-probe` gates both pipelines end to end: it renders a convex
+circle, a 0.417x circle, a curved self-crossing contour and a 1 px sliver
+through the CPU rasterizer and the GPU pipelines, and requires the two frames
+to agree in total luminance (the sliver keeps exactly its 50% coverage).
 
 ### Geometry cache and router
 

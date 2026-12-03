@@ -448,6 +448,317 @@ pub let wgsl_blur_storage_base : Int = 1
 pub let wgsl_blur_push_binding : Int = 3
 
 ///|
+pub let wgsl_convex_aa_vert : String =
+  "struct CoverPCWgpu {\n" +
+  "    vp: vec4<f32>,\n" +
+  "    color0_: vec4<f32>,\n" +
+  "    color1_: vec4<f32>,\n" +
+  "    grad_pts: vec4<f32>,\n" +
+  "    grad_params: vec4<f32>,\n" +
+  "}\n" +
+  "struct gl_PerVertex {\n" +
+  "    @builtin(position) gl_Position: vec4<f32>,\n" +
+  "    gl_PointSize: f32,\n" +
+  "    gl_ClipDistance: array<f32, 1>,\n" +
+  "    gl_CullDistance: array<f32, 1>,\n" +
+  "}\n" +
+  "struct VertexOutput {\n" +
+  "    @builtin(position) gl_Position: vec4<f32>,\n" +
+  "    @location(0) member: vec2<f32>,\n" +
+  "    @location(1) member_1: f32,\n" +
+  "}\n" +
+  "var<private> in_pos_1: vec2<f32>;\n" +
+  "@group(0) @binding(0) \n" +
+  "var<uniform> pc: CoverPCWgpu;\n" +
+  "var<private> unnamed: gl_PerVertex = gl_PerVertex(vec4<f32>(0f, 0f, 0f, 1f), 1f, array<f32, 1>(), array<f32, 1>());\n" +
+  "var<private> v_pos: vec2<f32>;\n" +
+  "var<private> v_coverage: f32;\n" +
+  "var<private> in_coverage_1: f32;\n" +
+  "fn main_1() {\n" +
+  "    var ndc: vec2<f32>;\n" +
+  "    let _e12 = in_pos_1;\n" +
+  "    let _e14 = pc.vp;\n" +
+  "    ndc = (((_e12 * _e14.zw) * 2f) - vec2(1f));\n" +
+  "    let _e20 = ndc;\n" +
+  "    unnamed.gl_Position = vec4<f32>(_e20.x, _e20.y, 0f, 1f);\n" +
+  "    let _e25 = in_pos_1;\n" +
+  "    v_pos = _e25;\n" +
+  "    let _e26 = in_coverage_1;\n" +
+  "    v_coverage = _e26;\n" +
+  "    return;\n" +
+  "}\n" +
+  "@vertex \n" +
+  "fn main(@location(0) in_pos: vec2<f32>, @location(1) in_coverage: f32) -> VertexOutput {\n" +
+  "    in_pos_1 = in_pos;\n" +
+  "    in_coverage_1 = in_coverage;\n" +
+  "    main_1();\n" +
+  "    let _e9 = unnamed.gl_Position.y;\n" +
+  "    unnamed.gl_Position.y = -(_e9);\n" +
+  "    let _e11 = unnamed.gl_Position;\n" +
+  "    let _e12 = v_pos;\n" +
+  "    let _e13 = v_coverage;\n" +
+  "    return VertexOutput(_e11, _e12, _e13);\n" +
+  "}\n"
+
+///|
+pub let wgsl_convex_aa_frag : String =
+  "struct CoverPCWgpu {\n" +
+  "    vp: vec4<f32>,\n" +
+  "    color0_: vec4<f32>,\n" +
+  "    color1_: vec4<f32>,\n" +
+  "    grad_pts: vec4<f32>,\n" +
+  "    grad_params: vec4<f32>,\n" +
+  "}\n" +
+  "@group(0) @binding(0) \n" +
+  "var<uniform> pc: CoverPCWgpu;\n" +
+  "var<private> v_pos_1: vec2<f32>;\n" +
+  "var<private> v_coverage_1: f32;\n" +
+  "var<private> out_color: vec4<f32>;\n" +
+  "fn tileParam_u0028_f1_u003b_i1_u003b(t: ptr<function, f32>, mode: ptr<function, i32>) -> f32 {\n" +
+  "    var p: f32;\n" +
+  "    var local: f32;\n" +
+  "    let _e23 = (*mode);\n" +
+  "    if (_e23 == 1i) {\n" +
+  "        let _e25 = (*t);\n" +
+  "        return fract(_e25);\n" +
+  "    }\n" +
+  "    let _e27 = (*mode);\n" +
+  "    if (_e27 == 2i) {\n" +
+  "        let _e29 = (*t);\n" +
+  "        p = (_e29 - (floor((_e29 / 2f)) * 2f));\n" +
+  "        let _e34 = p;\n" +
+  "        if (_e34 <= 1f) {\n" +
+  "            let _e36 = p;\n" +
+  "            local = _e36;\n" +
+  "        } else {\n" +
+  "            let _e37 = p;\n" +
+  "            local = (2f - _e37);\n" +
+  "        }\n" +
+  "        let _e39 = local;\n" +
+  "        return _e39;\n" +
+  "    }\n" +
+  "    let _e40 = (*t);\n" +
+  "    return clamp(_e40, 0f, 1f);\n" +
+  "}\n" +
+  "fn main_1() {\n" +
+  "    var gtype: i32;\n" +
+  "    var col: vec4<f32>;\n" +
+  "    var tile: i32;\n" +
+  "    var t_1: f32;\n" +
+  "    var a: vec2<f32>;\n" +
+  "    var ab: vec2<f32>;\n" +
+  "    var param: f32;\n" +
+  "    var param_1: i32;\n" +
+  "    var a_1: f32;\n" +
+  "    let _e30 = pc.grad_params[0u];\n" +
+  "    gtype = i32((_e30 + 0.5f));\n" +
+  "    let _e34 = pc.color0_;\n" +
+  "    col = _e34;\n" +
+  "    let _e35 = gtype;\n" +
+  "    if (_e35 != 0i) {\n" +
+  "        let _e39 = pc.grad_params[1u];\n" +
+  "        tile = i32((_e39 + 0.5f));\n" +
+  "        t_1 = 0f;\n" +
+  "        let _e42 = gtype;\n" +
+  "        if (_e42 == 1i) {\n" +
+  "            let _e45 = pc.grad_pts;\n" +
+  "            a = _e45.xy;\n" +
+  "            let _e48 = pc.grad_pts;\n" +
+  "            let _e50 = a;\n" +
+  "            ab = (_e48.zw - _e50);\n" +
+  "            let _e52 = v_pos_1;\n" +
+  "            let _e53 = a;\n" +
+  "            let _e55 = ab;\n" +
+  "            let _e57 = ab;\n" +
+  "            let _e58 = ab;\n" +
+  "            t_1 = (dot((_e52 - _e53), _e55) / max(dot(_e57, _e58), 0.000001f));\n" +
+  "        } else {\n" +
+  "            let _e62 = v_pos_1;\n" +
+  "            let _e64 = pc.grad_pts;\n" +
+  "            let _e70 = pc.grad_pts[2u];\n" +
+  "            t_1 = (length((_e62 - _e64.xy)) / max(_e70, 0.0001f));\n" +
+  "        }\n" +
+  "        let _e74 = pc.color0_;\n" +
+  "        let _e76 = pc.color1_;\n" +
+  "        let _e77 = t_1;\n" +
+  "        param = _e77;\n" +
+  "        let _e78 = tile;\n" +
+  "        param_1 = _e78;\n" +
+  "        let _e79 = tileParam_u0028_f1_u003b_i1_u003b((&param), (&param_1));\n" +
+  "        col = mix(_e74, _e76, vec4(_e79));\n" +
+  "    }\n" +
+  "    let _e83 = col[3u];\n" +
+  "    let _e84 = v_coverage_1;\n" +
+  "    a_1 = (_e83 * clamp(_e84, 0f, 1f));\n" +
+  "    let _e87 = col;\n" +
+  "    let _e89 = a_1;\n" +
+  "    let _e90 = (_e87.xyz * _e89);\n" +
+  "    let _e91 = a_1;\n" +
+  "    out_color = vec4<f32>(_e90.x, _e90.y, _e90.z, _e91);\n" +
+  "    return;\n" +
+  "}\n" +
+  "@fragment \n" +
+  "fn main(@location(0) v_pos: vec2<f32>, @location(1) v_coverage: f32) -> @location(0) vec4<f32> {\n" +
+  "    v_pos_1 = v_pos;\n" +
+  "    v_coverage_1 = v_coverage;\n" +
+  "    main_1();\n" +
+  "    let _e5 = out_color;\n" +
+  "    return _e5;\n" +
+  "}\n"
+
+///|
+pub let wgsl_convex_aa_texture_slots : Int = 0
+
+///|
+pub let wgsl_convex_aa_push_bytes : Int = 80
+
+///|
+pub let wgsl_convex_aa_texture_base : Int = 0
+
+///|
+pub let wgsl_convex_aa_sampler_base : Int = 0
+
+///|
+pub let wgsl_convex_aa_storage_base : Int = 0
+
+///|
+pub let wgsl_convex_aa_push_binding : Int = 0
+
+///|
+pub let wgsl_curve_stencil_vert : String =
+  "struct PathPCWgpu {\n" +
+  "    vp: vec4<f32>,\n" +
+  "    lod: vec4<f32>,\n" +
+  "}\n" +
+  "struct gl_PerVertex {\n" +
+  "    @builtin(position) gl_Position: vec4<f32>,\n" +
+  "    gl_PointSize: f32,\n" +
+  "    gl_ClipDistance: array<f32, 1>,\n" +
+  "    gl_CullDistance: array<f32, 1>,\n" +
+  "}\n" +
+  "var<private> in_tpl_1: vec2<f32>;\n" +
+  "var<private> in_meta_1: vec4<f32>;\n" +
+  "@group(0) @binding(0) \n" +
+  "var<uniform> pc: PathPCWgpu;\n" +
+  "var<private> in_p01_1: vec4<f32>;\n" +
+  "var<private> in_p23_1: vec4<f32>;\n" +
+  "var<private> unnamed: gl_PerVertex = gl_PerVertex(vec4<f32>(0f, 0f, 0f, 1f), 1f, array<f32, 1>(), array<f32, 1>());\n" +
+  "fn main_1() {\n" +
+  "    var pos: vec2<f32>;\n" +
+  "    var t: f32;\n" +
+  "    var mt: f32;\n" +
+  "    var w: f32;\n" +
+  "    var a: f32;\n" +
+  "    var b: f32;\n" +
+  "    var c: f32;\n" +
+  "    var ndc: vec2<f32>;\n" +
+  "    let _e25 = in_tpl_1[1u];\n" +
+  "    if (_e25 < 0.5f) {\n" +
+  "        let _e27 = in_meta_1;\n" +
+  "        pos = _e27.zw;\n" +
+  "    } else {\n" +
+  "        let _e30 = in_tpl_1[0u];\n" +
+  "        let _e33 = pc.lod[0u];\n" +
+  "        t = clamp((_e30 * _e33), 0f, 1f);\n" +
+  "        let _e36 = t;\n" +
+  "        mt = (1f - _e36);\n" +
+  "        let _e39 = in_meta_1[1u];\n" +
+  "        if (_e39 > 0.5f) {\n" +
+  "            let _e42 = in_meta_1[0u];\n" +
+  "            w = max(_e42, 0f);\n" +
+  "            let _e44 = mt;\n" +
+  "            let _e45 = mt;\n" +
+  "            a = (_e44 * _e45);\n" +
+  "            let _e47 = w;\n" +
+  "            let _e49 = mt;\n" +
+  "            let _e51 = t;\n" +
+  "            b = (((2f * _e47) * _e49) * _e51);\n" +
+  "            let _e53 = t;\n" +
+  "            let _e54 = t;\n" +
+  "            c = (_e53 * _e54);\n" +
+  "            let _e56 = a;\n" +
+  "            let _e57 = in_p01_1;\n" +
+  "            let _e60 = b;\n" +
+  "            let _e61 = in_p01_1;\n" +
+  "            let _e65 = c;\n" +
+  "            let _e66 = in_p23_1;\n" +
+  "            let _e70 = a;\n" +
+  "            let _e71 = b;\n" +
+  "            let _e73 = c;\n" +
+  "            pos = ((((_e57.xy * _e56) + (_e61.zw * _e60)) + (_e66.xy * _e65)) / vec2(max(((_e70 + _e71) + _e73), 0.000000001f)));\n" +
+  "        } else {\n" +
+  "            let _e78 = mt;\n" +
+  "            let _e79 = mt;\n" +
+  "            let _e81 = mt;\n" +
+  "            let _e83 = in_p01_1;\n" +
+  "            let _e86 = mt;\n" +
+  "            let _e88 = mt;\n" +
+  "            let _e90 = t;\n" +
+  "            let _e92 = in_p01_1;\n" +
+  "            let _e96 = mt;\n" +
+  "            let _e98 = t;\n" +
+  "            let _e100 = t;\n" +
+  "            let _e102 = in_p23_1;\n" +
+  "            let _e106 = t;\n" +
+  "            let _e107 = t;\n" +
+  "            let _e109 = t;\n" +
+  "            let _e111 = in_p23_1;\n" +
+  "            pos = ((((_e83.xy * ((_e78 * _e79) * _e81)) + (_e92.zw * (((3f * _e86) * _e88) * _e90))) + (_e102.xy * (((3f * _e96) * _e98) * _e100))) + (_e111.zw * ((_e106 * _e107) * _e109)));\n" +
+  "        }\n" +
+  "    }\n" +
+  "    let _e115 = pos;\n" +
+  "    let _e117 = pc.vp;\n" +
+  "    ndc = (((_e115 * _e117.zw) * 2f) - vec2(1f));\n" +
+  "    let _e123 = ndc;\n" +
+  "    unnamed.gl_Position = vec4<f32>(_e123.x, _e123.y, 0f, 1f);\n" +
+  "    return;\n" +
+  "}\n" +
+  "@vertex \n" +
+  "fn main(@location(0) in_tpl: vec2<f32>, @location(3) in_meta: vec4<f32>, @location(1) in_p01_: vec4<f32>, @location(2) in_p23_: vec4<f32>) -> @builtin(position) vec4<f32> {\n" +
+  "    in_tpl_1 = in_tpl;\n" +
+  "    in_meta_1 = in_meta;\n" +
+  "    in_p01_1 = in_p01_;\n" +
+  "    in_p23_1 = in_p23_;\n" +
+  "    main_1();\n" +
+  "    let _e11 = unnamed.gl_Position.y;\n" +
+  "    unnamed.gl_Position.y = -(_e11);\n" +
+  "    let _e13 = unnamed.gl_Position;\n" +
+  "    return _e13;\n" +
+  "}\n"
+
+///|
+pub let wgsl_curve_stencil_frag : String =
+  "var<private> out_color: vec4<f32>;\n" +
+  "fn main_1() {\n" +
+  "    out_color = vec4<f32>(0f, 0f, 0f, 0f);\n" +
+  "    return;\n" +
+  "}\n" +
+  "@fragment \n" +
+  "fn main() -> @location(0) vec4<f32> {\n" +
+  "    main_1();\n" +
+  "    let _e1 = out_color;\n" +
+  "    return _e1;\n" +
+  "}\n"
+
+///|
+pub let wgsl_curve_stencil_texture_slots : Int = 0
+
+///|
+pub let wgsl_curve_stencil_push_bytes : Int = 32
+
+///|
+pub let wgsl_curve_stencil_texture_base : Int = 0
+
+///|
+pub let wgsl_curve_stencil_sampler_base : Int = 0
+
+///|
+pub let wgsl_curve_stencil_storage_base : Int = 0
+
+///|
+pub let wgsl_curve_stencil_push_binding : Int = 0
+
+///|
 pub let wgsl_path_cover_vert : String =
   "struct CoverPCWgpu {\n" +
   "    vp: vec4<f32>,\n" +
@@ -2122,6 +2433,7 @@ pub let wgsl_prim2d_bindless_vert : String =
 
 ///|
 pub let wgsl_prim2d_bindless_frag : String =
+  "enable wgpu_binding_array;\n" +
   "struct GradientStop {\n" +
   "    color: vec4<f32>,\n" +
   "    pos: vec4<f32>,\n" +

@@ -372,6 +372,92 @@ test "curve patches and middle-out indices cover every curved verb" {
 }
 
 ///|
+test "fill patches fan every verb from the contour anchor" {
+  let path = PathBuilder::new()
+    .move_to((0.0 : Float), (0.0 : Float))
+    .line_to((10.0 : Float), (0.0 : Float))
+    .quad_to((15.0 : Float), (5.0 : Float), (10.0 : Float), (10.0 : Float))
+    .line_to((0.0 : Float), (10.0 : Float))
+    .close()
+    .build()
+  let patches = pack_fill_patches(path, Matrix3::identity())
+  // line, quad, line and the closing chord -- nothing is skipped, otherwise the
+  // contour would not close in the stencil pass.
+  assert_eq(patches.length(), 4)
+  for p in patches {
+    assert_eq(p.anchor.x, (0.0 : Float))
+    assert_eq(p.anchor.y, (0.0 : Float))
+  }
+  // The closing patch ends where the contour started.
+  let closing = patches[3]
+  assert_eq(closing.p3.x, (0.0 : Float))
+  assert_eq(closing.p3.y, (0.0 : Float))
+  // A quad is degree-elevated into a cubic: kind 0, weight 1, and both handles
+  // at 2/3 towards the quadratic control point (x = 10 + 5 * 2/3).
+  assert_eq(patches[1].kind, 0)
+  assert_eq(patches[1].weight, (1.0 : Float))
+  assert_true(patches[1].p0.x == (10.0 : Float))
+  assert_true(patches[1].p1.x > (13.2 : Float) && patches[1].p1.x < (13.5 : Float))
+  assert_true(patches[1].p1.y > (3.2 : Float) && patches[1].p1.y < (3.5 : Float))
+  assert_true(patches[1].p2.x > (13.2 : Float) && patches[1].p2.x < (13.5 : Float))
+  assert_true(patches[1].p2.y > (6.5 : Float) && patches[1].p2.y < (6.8 : Float))
+  // Instances are 12 floats: 8 control-point floats, weight/kind, anchor.
+  let floats = pack_fill_patch_floats(patches)
+  assert_eq(floats.length(), 4 * fill_patch_float_count())
+  assert_eq(floats.length(), 48)
+  assert_eq(floats[8], (1.0 : Float))
+  assert_eq(floats[9], (0.0 : Float))
+}
+
+///|
+test "fill-patch template pairs an anchor with consecutive curve samples" {
+  let full = fill_patch_template(4)
+  // 4 template slots, 3 vertices each, 2 floats per vertex.
+  assert_eq(full.length(), 4 * 3 * 2)
+  assert_eq(fill_patch_template_vertices(4), 12)
+  for i = 0; i < 4; i = i + 1 {
+    let base = i * 6
+    // role 0 marks the anchor, which the shader reads from the instance.
+    assert_eq(full[base + 1], (0.0 : Float))
+    assert_eq(full[base + 3], (1.0 : Float))
+    assert_eq(full[base + 5], (1.0 : Float))
+    // Samples are consecutive *integer* indices; the push constant maps them
+    // onto [0, 1] for the span count of the draw, so a prefix of `spans`
+    // triplets always covers exactly t = [0, 1].
+    assert_eq(full[base + 2], Float::from_int(i))
+    assert_eq(full[base + 4], Float::from_int(i + 1))
+  }
+  // Degenerate input still yields one span instead of an empty stream.
+  assert_eq(fill_patch_template(0).length(), 6)
+  // The full-capacity template ends at sample index = max_spans.
+  let max_tpl = fill_patch_template(fill_patch_max_spans())
+  assert_eq(
+    max_tpl.length(),
+    fill_patch_max_spans() * 3 * 2,
+  )
+  assert_eq(
+    max_tpl[max_tpl.length() - 2],
+    Float::from_int(fill_patch_max_spans()),
+  )
+  // Wang's formula clamps the batch to the template capacity.
+  let wide = PathBuilder::new()
+    .move_to((0.0 : Float), (0.0 : Float))
+    .cubic_to(
+      (0.0 : Float),
+      (400.0 : Float),
+      (400.0 : Float),
+      (400.0 : Float),
+      (400.0 : Float),
+      (0.0 : Float),
+    )
+    .build()
+  let patches = pack_fill_patches(wide, Matrix3::identity())
+  let spans = fill_patch_spans(patches, tolerance=(0.01 : Float))
+  assert_true(spans > 1)
+  assert_true(spans <= fill_patch_max_spans())
+}
+
+///|
 test "hairline and stroke meshes pick the right routing flags" {
   let line = PathBuilder::new()
     .move_to((0.0 : Float), (0.0 : Float))

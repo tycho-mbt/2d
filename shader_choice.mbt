@@ -37,6 +37,14 @@ fn spv_to_dxil(spv : FixedArray[UInt32]) -> FixedArray[UInt32] {
     dxil_path_cover_vert
   } else if same_spv(spv, spv_path_cover_frag) {
     dxil_path_cover_frag
+  } else if same_spv(spv, spv_convex_aa_vert) {
+    dxil_convex_aa_vert
+  } else if same_spv(spv, spv_convex_aa_frag) {
+    dxil_convex_aa_frag
+  } else if same_spv(spv, spv_curve_stencil_vert) {
+    dxil_curve_stencil_vert
+  } else if same_spv(spv, spv_curve_stencil_frag) {
+    dxil_curve_stencil_frag
   } else if same_spv(spv, spv_blur_vert) {
     dxil_blur_vert
   } else if same_spv(spv, spv_blur_frag) {
@@ -66,6 +74,14 @@ fn spv_to_msl(spv : FixedArray[UInt32]) -> FixedArray[UInt32] {
     msl_path_cover_vert
   } else if same_spv(spv, spv_path_cover_frag) {
     msl_path_cover_frag
+  } else if same_spv(spv, spv_convex_aa_vert) {
+    msl_convex_aa_vert
+  } else if same_spv(spv, spv_convex_aa_frag) {
+    msl_convex_aa_frag
+  } else if same_spv(spv, spv_curve_stencil_vert) {
+    msl_curve_stencil_vert
+  } else if same_spv(spv, spv_curve_stencil_frag) {
+    msl_curve_stencil_frag
   } else if same_spv(spv, spv_blur_vert) {
     msl_blur_vert
   } else if same_spv(spv, spv_blur_frag) {
@@ -161,6 +177,29 @@ fn path_cover_layout() -> @rhi.BindingLayout {
     wgsl_path_cover_sampler_base,
     wgsl_path_cover_storage_base,
     wgsl_path_cover_push_binding,
+  )
+}
+
+///|
+/// `convex_aa`: push constants only, same shape as `path_cover`.
+fn convex_aa_layout() -> @rhi.BindingLayout {
+  pipeline_layout(
+    wgsl_convex_aa_texture_base,
+    wgsl_convex_aa_sampler_base,
+    wgsl_convex_aa_storage_base,
+    wgsl_convex_aa_push_binding,
+  )
+}
+
+///|
+/// `curve_stencil`: the vertex stage has the push block, the fragment stage has
+/// no resources at all.
+fn curve_stencil_layout() -> @rhi.BindingLayout {
+  pipeline_layout(
+    wgsl_curve_stencil_texture_base,
+    wgsl_curve_stencil_sampler_base,
+    wgsl_curve_stencil_storage_base,
+    wgsl_curve_stencil_push_binding,
   )
 }
 

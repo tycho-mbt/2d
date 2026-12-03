@@ -929,6 +929,19 @@ pub fn Path::has_geometry(self : Path) -> Bool {
   false
 }
 
+///|
+// True when any verb needs curve evaluation. Straight-only paths are cheaper
+// through the CPU fan, so the renderer keeps them off the curve-patch pipeline.
+pub fn Path::has_curves(self : Path) -> Bool {
+  for v in self.verbs {
+    match v {
+      PathVerb::Quad | PathVerb::Conic | PathVerb::Cubic => return true
+      _ => ()
+    }
+  }
+  false
+}
+
 // --------------------------------------------------------------------------- //
 // Conic (rational quadratic) math.
 // --------------------------------------------------------------------------- //

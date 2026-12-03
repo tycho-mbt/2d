@@ -934,3 +934,217 @@ pub fn tessellate_stroke_aa(
     aa_fringe: paint.anti_alias,
   }
 }
+
+// --------------------------------------------------------------------------- //
+// Fast-Path B geometry: fill patches and the static span template
+//
+// A patch is one instance; the template is a fixed vertex stream of `(t, role)`
+// pairs. Every triangle is `(anchor, B(t_i), B(t_i+1))`, fanned from the
+// contour's own start point, so summing the signed wedges over all patches of a
+// contour reproduces that contour's winding. Straight verbs travel as degenerate
+// cubics (and a `Close` as the closing chord), which keeps a single vertex
+// shader path for every verb.
+// --------------------------------------------------------------------------- //
+
+///|
+pub(all) struct FillPatch {
+  p0 : Point
+  p1 : Point
+  p2 : Point
+  p3 : Point
+  // Rational weight; 1 for cubic patches.
+  weight : Float
+  // 0 = cubic, 1 = rational quadratic (conic).
+  kind : Int
+  // Contour start point, the fan apex for this patch.
+  anchor : Point
+}
+
+///|
+// Floats per instance: p0.xy p1.xy / p2.xy p3.xy / weight kind anchor.xy.
+pub fn fill_patch_float_count() -> Int {
+  12
+}
+
+///|
+// Largest number of spans the static template covers. 32 keeps the template at
+// 32 * 3 vertices (768 B) while a 4K-wide circle still flattens fine.
+pub fn fill_patch_max_spans() -> Int {
+  32
+}
+
+fn fill_patch_push(
+  out : Array[FillPatch],
+  p0 : Point,
+  p1 : Point,
+  p2 : Point,
+  p3 : Point,
+  weight : Float,
+  kind : Int,
+  anchor : Point,
+) -> Unit {
+  out.push({ p0, p1, p2, p3, weight, kind, anchor })
+}
+
+// A straight span as a cubic with the control points at the 1/3 and 2/3 marks.
+fn fill_patch_push_line(
+  out : Array[FillPatch],
+  a : Point,
+  b : Point,
+  anchor : Point,
+) -> Unit {
+  if a.distance_to(b) < (1.0e-5 : Float) {
+    return
+  }
+  let third = (1.0 : Float) / (3.0 : Float)
+  let c1 = a.lerp(b, third)
+  let c2 = a.lerp(b, third * (2.0 : Float))
+  fill_patch_push(out, a, c1, c2, b, (1.0 : Float), 0, anchor)
+}
+
+///|
+// Pack every verb of `path` (in device space) into fill patches. Unlike
+// `pack_curve_patches`, nothing is skipped: the stencil pass needs the straight
+// edges too, otherwise the contour would not close.
+pub fn pack_fill_patches(
+  path : Path,
+  xform : Matrix3,
+) -> Array[FillPatch] {
+  let out : Array[FillPatch] = []
+  let mut pi = 0
+  let mut vi = 0
+  let mut cur = Point::zero()
+  let mut start = Point::zero()
+  let mut anchor = Point::zero()
+  let mut has_cur = false
+  for v in path.verbs {
+    match v {
+      PathVerb::Move => {
+        let p = xform.map_point({ x: path.points[pi], y: path.points[pi + 1] })
+        pi = pi + 2
+        cur = p
+        start = p
+        anchor = p
+        has_cur = true
+      }
+      PathVerb::Line => {
+        let p = xform.map_point({ x: path.points[pi], y: path.points[pi + 1] })
+        pi = pi + 2
+        fill_patch_push_line(out, cur, p, anchor)
+        cur = p
+      }
+      PathVerb::Quad => {
+        let c = xform.map_point({ x: path.points[pi], y: path.points[pi + 1] })
+        let e = xform.map_point({ x: path.points[pi + 2], y: path.points[pi + 3] })
+        pi = pi + 4
+        // Exact degree elevation: a quad is the cubic with these controls.
+        let third = (1.0 : Float) / (3.0 : Float)
+        let c1 = cur.lerp(c, third * (2.0 : Float))
+        let c2 = e.lerp(c, third * (2.0 : Float))
+        fill_patch_push(out, cur, c1, c2, e, (1.0 : Float), 0, anchor)
+        cur = e
+      }
+      PathVerb::Conic => {
+        let c = xform.map_point({ x: path.points[pi], y: path.points[pi + 1] })
+        let e = xform.map_point({ x: path.points[pi + 2], y: path.points[pi + 3] })
+        pi = pi + 4
+        fill_patch_push(out, cur, c, e, e, path.weights[vi], 1, anchor)
+        cur = e
+      }
+      PathVerb::Cubic => {
+        let c1 = xform.map_point({ x: path.points[pi], y: path.points[pi + 1] })
+        let c2 = xform.map_point({ x: path.points[pi + 2], y: path.points[pi + 3] })
+        let e = xform.map_point({ x: path.points[pi + 4], y: path.points[pi + 5] })
+        pi = pi + 6
+        fill_patch_push(out, cur, c1, c2, e, (1.0 : Float), 0, anchor)
+        cur = e
+      }
+      PathVerb::Close => {
+        if has_cur {
+          fill_patch_push_line(out, cur, start, anchor)
+        }
+        cur = start
+      }
+    }
+    vi = vi + 1
+  }
+  out
+}
+
+///|
+pub fn pack_fill_patch_floats(patches : Array[FillPatch]) -> Array[Float] {
+  let out : Array[Float] = []
+  for p in patches {
+    out.push(p.p0.x)
+    out.push(p.p0.y)
+    out.push(p.p1.x)
+    out.push(p.p1.y)
+    out.push(p.p2.x)
+    out.push(p.p2.y)
+    out.push(p.p3.x)
+    out.push(p.p3.y)
+    out.push(p.weight)
+    out.push(Float::from_int(p.kind))
+    out.push(p.anchor.x)
+    out.push(p.anchor.y)
+  }
+  out
+}
+
+///|
+// Span count the whole batch is tessellated at: the maximum Wang estimate over
+// its patches, clamped to the template capacity. Patches are curved differently,
+// so the batch shares the finest count -- one template, one draw call.
+pub fn fill_patch_spans(
+  patches : Array[FillPatch],
+  tolerance? : Float = (0.25 : Float),
+) -> Int {
+  let mut spans = 1
+  for p in patches {
+    let n = if p.kind == 1 {
+      wang_conic_segments(p.p0, p.p1, p.p2, p.weight, tolerance)
+    } else {
+      wang_cubic_segments(p.p0, p.p1, p.p2, p.p3, tolerance)
+    }
+    if n > spans {
+      spans = n
+    }
+  }
+  if spans > fill_patch_max_spans() {
+    fill_patch_max_spans()
+  } else {
+    spans
+  }
+}
+
+///|
+// Vertex count of the template for `spans`.
+pub fn fill_patch_template_vertices(spans : Int) -> Int {
+  spans * 3
+}
+
+///|
+// Static template vertex stream for the curve-patch pipeline. For each of the
+// `max_spans` slots it emits one triangle: an anchor vertex (`role = 0`, `t`
+// ignored) followed by the two samples (`role = 1`) at *integer* indices
+// `i` and `i + 1`.
+//
+// The shader multiplies the index by the push-constant `1 / spans` for the
+// current draw, so this one stream serves every level of detail: drawing the
+// first `spans * 3` vertices samples exactly `t = 0 .. spans/spans = 1`, never a
+// fraction of the patch. Level of detail per batch comes from
+// `fill_patch_spans` (Wang's formula).
+pub fn fill_patch_template(max_spans : Int) -> Array[Float] {
+  let n = if max_spans < 1 { 1 } else { max_spans }
+  let out : Array[Float] = []
+  for i = 0; i < n; i = i + 1 {
+    // Anchor vertex: role 0, the index is ignored by the shader.
+    out.push((0.0 : Float))
+    out.push((0.0 : Float))
+    out.push(Float::from_int(i))
+    out.push((1.0 : Float))
+    out.push(Float::from_int(i + 1))
+    out.push((1.0 : Float))
+  }
+  out
+}

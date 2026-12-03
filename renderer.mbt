@@ -8,6 +8,16 @@ const STOP_BYTES : Int = 32
 const PATH_VERT_FLOATS : Int = 2
 const PATH_VERT_BYTES : Int = 8
 
+// Fast-Path A vertex: pos (2) + coverage (1) + prim slot (1) = 16 B, the layout
+// `convex_aa.vert` reads (the prim slot is spare until paths share a prim batch).
+const AA_VERT_FLOATS : Int = 4
+const AA_VERT_BYTES : Int = 16
+
+// Fast-Path B instance: p0.xy p1.xy / p2.xy p3.xy / weight kind anchor.xy.
+const FILL_PATCH_FLOATS : Int = 12
+const FILL_PATCH_BYTES : Int = 48
+const MAX_FILL_PATCHES : Int = 4096
+
 // Custom vertex mesh: position (2f) + color (4f) + uv (2f).
 const VERT_FLOATS : Int = 8
 const VERT_BYTES : Int = 32
@@ -85,6 +95,9 @@ priv struct CachedPathMesh {
   join : Int
   mq : Int
   verts : Array[Float]
+  // Triangle indices; empty for the plain fan/stroke streams, which are drawn
+  // as non-indexed triangle lists.
+  idx : Array[Int]
   bounds : Rect
   mut last_frame : Int
 }
@@ -172,6 +185,15 @@ pub struct Renderer2D {
   priv path_cover_clip_pipe : @rhi.Pipeline
   priv stroke_pipe : @rhi.Pipeline
   priv stroke_clip_pipe : @rhi.Pipeline
+  // Fast-Path A: analytic feather ring, no stencil, no MSAA requirement.
+  priv convex_aa_pipe : @rhi.Pipeline
+  priv convex_aa_msaa_pipe : @rhi.Pipeline?
+  // Fast-Path B: GPU curve patches written into the stencil, then the ordinary
+  // cover pass (which already zeroes the stencil on pass).
+  priv curve_stencil_nz_pipe : @rhi.Pipeline
+  priv curve_stencil_eo_pipe : @rhi.Pipeline
+  priv curve_stencil_nz_msaa_pipe : @rhi.Pipeline?
+  priv curve_stencil_eo_msaa_pipe : @rhi.Pipeline?
   priv stencil_nz_msaa_pipe : @rhi.Pipeline?
   priv stencil_eo_msaa_pipe : @rhi.Pipeline?
   priv path_cover_msaa_pipe : @rhi.Pipeline?
@@ -202,6 +224,17 @@ pub struct Renderer2D {
   priv grad_ssbo : @rhi.Buffer
   priv color_mat_ssbo : @rhi.Buffer
   priv path_vbuf : @rhi.Buffer
+  // Analytic-AA vertices (16 B stride) and curve-patch instances (48 B stride).
+  priv aa_vbuf : @rhi.Buffer
+  priv aa_ibuf : @rhi.Buffer
+  priv curve_tpl_vbuf : @rhi.Buffer
+  priv curve_inst_vbuf : @rhi.Buffer
+  priv aa_scratch : FixedArray[Float]
+  priv aa_index_scratch : FixedArray[UInt32]
+  priv patch_scratch : FixedArray[Float]
+  priv mut aa_cursor : Int
+  priv mut aa_index_cursor : Int
+  priv mut patch_cursor : Int
   priv prim_scratch : FixedArray[Float]
   // CPU staging for one prim batch; uploaded in a single call at flush time.
   priv prim_batch_scratch : FixedArray[Float]
@@ -296,6 +329,38 @@ fn make_rhi_stencil_pipeline(
   // WGSL choice is handed down from the caller rather than repeated per variant.
   dev.create_graphics_pipeline(
     prefer_wgsl(dev, desc, wgsl_vert, wgsl_frag, layout?=layout),
+  )
+}
+
+///|
+// Curve-patch stencil pipeline: two vertex streams (the static template and the
+// per-patch instances) and no colour writes, so the pass only moves stencil.
+fn make_curve_stencil_pipeline(
+  dev : @rhi.Device,
+  stencil : @rhi.StencilState,
+  samples : @rhi.SampleCount,
+  tpl : @rhi.VertexBufferLayout,
+  inst : @rhi.VertexBufferLayout,
+) -> @rhi.Pipeline raise @rhi.RhiError {
+  dev.create_graphics_pipeline(
+    prefer_wgsl(
+      dev,
+      @rhi.PipelineDesc::from_spirv(
+        spv_curve_stencil_vert,
+        spv_curve_stencil_frag,
+        color_write=false,
+        blend_mode=@rhi.BlendMode::Opaque,
+        cull_mode=@rhi.CullMode::None,
+        samples~,
+        color_format=@rhi.TextureFormat::RGBA8,
+        depth_format=@rhi.TextureFormat::Depth24Stencil8,
+        stencil~,
+        vertex_layouts=[tpl, inst],
+      ),
+      wgsl_curve_stencil_vert,
+      wgsl_curve_stencil_frag,
+      layout=curve_stencil_layout(),
+    ),
   )
 }
 
@@ -573,6 +638,62 @@ pub fn Renderer2D::new(
     layout=path_cover_layout(),
   )
 
+  // Fast-Path A. The feather is in the vertex stream, so this is a plain
+  // premultiplied draw: no stencil state, no MSAA requirement, one draw call.
+  let convex_aa_vlayout = @rhi.VertexBufferLayout::new(
+    16,
+    [
+      @rhi.VertexAttribute::new(0, @rhi.VertexFormat::Float2, 0),
+      @rhi.VertexAttribute::new(1, @rhi.VertexFormat::Float1, 8),
+    ],
+  )
+  let convex_aa_pipe = dev.create_graphics_pipeline(
+    prefer_wgsl(
+      dev,
+      @rhi.PipelineDesc::from_spirv(
+        spv_convex_aa_vert,
+        spv_convex_aa_frag,
+        blend_mode=@rhi.BlendMode::Premultiplied,
+        cull_mode=@rhi.CullMode::None,
+        color_format=@rhi.TextureFormat::RGBA8,
+        depth_format=@rhi.TextureFormat::Depth24Stencil8,
+        vertex_layouts=[convex_aa_vlayout],
+      ),
+      wgsl_convex_aa_vert,
+      wgsl_convex_aa_frag,
+      layout=convex_aa_layout(),
+    ),
+  )
+
+  // Fast-Path B. Buffer 0 is the static (t, role) template, buffer 1 the patch
+  // instances; the vertex shader evaluates B(t) so the CPU never refines a curve.
+  let curve_tpl_layout = @rhi.VertexBufferLayout::new(8, [
+    @rhi.VertexAttribute::new(0, @rhi.VertexFormat::Float2, 0),
+  ])
+  let curve_inst_layout = @rhi.VertexBufferLayout::new(
+    48,
+    [
+      @rhi.VertexAttribute::new(1, @rhi.VertexFormat::Float4, 0),
+      @rhi.VertexAttribute::new(2, @rhi.VertexFormat::Float4, 16),
+      @rhi.VertexAttribute::new(3, @rhi.VertexFormat::Float4, 32),
+    ],
+    step_mode=@rhi.VertexStepMode::Instance,
+  )
+  let curve_stencil_nz_pipe = make_curve_stencil_pipeline(
+    dev,
+    st_nz,
+    @rhi.SampleCount::X1,
+    curve_tpl_layout,
+    curve_inst_layout,
+  )
+  let curve_stencil_eo_pipe = make_curve_stencil_pipeline(
+    dev,
+    st_eo,
+    @rhi.SampleCount::X1,
+    curve_tpl_layout,
+    curve_inst_layout,
+  )
+
   let composite_ds_pipe = dev.create_graphics_pipeline(
     prefer_wgsl(
       dev,
@@ -721,6 +842,54 @@ pub fn Renderer2D::new(
     (None, None, None, None)
   }
 
+  // MSAA variants of the M2 pipelines. A concave path is drawn inside a 4x
+  // transient MSAA pass, so its stencil writes and its convex siblings must
+  // exist at that sample count too.
+  let (convex_aa_msaa_pipe, curve_stencil_nz_msaa_pipe, curve_stencil_eo_msaa_pipe) = if msaa_supported {
+    (
+      Some(
+        dev.create_graphics_pipeline(
+          prefer_wgsl(
+            dev,
+            @rhi.PipelineDesc::from_spirv(
+              spv_convex_aa_vert,
+              spv_convex_aa_frag,
+              blend_mode=@rhi.BlendMode::Premultiplied,
+              cull_mode=@rhi.CullMode::None,
+              samples=@rhi.SampleCount::X4,
+              color_format=@rhi.TextureFormat::RGBA8,
+              depth_format=@rhi.TextureFormat::Depth24Stencil8,
+              vertex_layouts=[convex_aa_vlayout],
+            ),
+            wgsl_convex_aa_vert,
+            wgsl_convex_aa_frag,
+            layout=convex_aa_layout(),
+          ),
+        ),
+      ),
+      Some(
+        make_curve_stencil_pipeline(
+          dev,
+          st_nz,
+          @rhi.SampleCount::X4,
+          curve_tpl_layout,
+          curve_inst_layout,
+        ),
+      ),
+      Some(
+        make_curve_stencil_pipeline(
+          dev,
+          st_eo,
+          @rhi.SampleCount::X4,
+          curve_tpl_layout,
+          curve_inst_layout,
+        ),
+      ),
+    )
+  } else {
+    (None, None, None)
+  }
+
   let (bindless_heap, prim_bindless_pipe, prim_bindless_clip_pipe, coverage_tex_id) = if dev.capabilities().supports_bindless {
     let heap = dev.create_bindless_heap(256)
     let _ = heap.register_texture(glyph_cache.atlas.texture, sampler)
@@ -791,6 +960,40 @@ pub fn Renderer2D::new(
     @rhi.BufferKind::Index,
     @rhi.MemoryLocation::CpuToGpu,
   )
+  let aa_vbuf = dev.create_buffer_with(
+    2 * max_path_verts_per_frame * AA_VERT_BYTES,
+    @rhi.BufferKind::Vertex,
+    @rhi.MemoryLocation::CpuToGpu,
+  )
+  // Fan + fringe ring for a mesh of `max_path_verts` vertices costs at most
+  // ~4.5 indices per vertex; 4x keeps headroom without a second sizing knob.
+  let aa_ibuf = dev.create_buffer_with(
+    2 * max_path_verts_per_frame * 4 * 4,
+    @rhi.BufferKind::Index,
+    @rhi.MemoryLocation::CpuToGpu,
+  )
+  // Static: the middle-out template only depends on the span count, so it is
+  // uploaded once and every patch instance indexes into it.
+  let tpl_spans = fill_patch_max_spans()
+  let tpl_floats = fill_patch_template(tpl_spans)
+  let tpl_n = tpl_floats.length()
+  let curve_tpl_vbuf = dev.create_buffer_with(
+    tpl_n * 4,
+    @rhi.BufferKind::Vertex,
+    @rhi.MemoryLocation::CpuToGpu,
+  )
+  let tpl_scratch = FixedArray::make(if tpl_n > 0 { tpl_n } else { 1 }, (0.0 : Float))
+  for i = 0; i < tpl_n; i = i + 1 {
+    tpl_scratch[i] = tpl_floats[i]
+  }
+  if tpl_n > 0 {
+    curve_tpl_vbuf.upload_floats(tpl_scratch, 0, tpl_n)
+  }
+  let curve_inst_vbuf = dev.create_buffer_with(
+    2 * MAX_FILL_PATCHES * FILL_PATCH_BYTES,
+    @rhi.BufferKind::Vertex,
+    @rhi.MemoryLocation::CpuToGpu,
+  )
 
   {
     dev,
@@ -819,6 +1022,12 @@ pub fn Renderer2D::new(
     path_cover_clip_pipe,
     stroke_pipe,
     stroke_clip_pipe,
+    convex_aa_pipe,
+    convex_aa_msaa_pipe,
+    curve_stencil_nz_pipe,
+    curve_stencil_eo_pipe,
+    curve_stencil_nz_msaa_pipe,
+    curve_stencil_eo_msaa_pipe,
     stencil_nz_msaa_pipe,
     stencil_eo_msaa_pipe,
     path_cover_msaa_pipe,
@@ -846,6 +1055,16 @@ pub fn Renderer2D::new(
     grad_ssbo,
     color_mat_ssbo,
     path_vbuf,
+    aa_vbuf,
+    aa_ibuf,
+    curve_tpl_vbuf,
+    curve_inst_vbuf,
+    aa_scratch: FixedArray::make(max_path_verts_per_frame * AA_VERT_FLOATS, (0.0 : Float)),
+    aa_index_scratch: FixedArray::make(max_path_verts_per_frame * 4, (0 : UInt32)),
+    patch_scratch: FixedArray::make(MAX_FILL_PATCHES * FILL_PATCH_FLOATS, (0.0 : Float)),
+    aa_cursor: 0,
+    aa_index_cursor: 0,
+    patch_cursor: 0,
     prim_scratch: FixedArray::make(PRIM_FLOATS, (0.0 : Float)),
     prim_batch_scratch: FixedArray::make(max_prims_per_frame * PRIM_FLOATS, (0.0 : Float)),
     stop_scratch: FixedArray::make(STOP_FLOATS, (0.0 : Float)),
@@ -944,6 +1163,21 @@ pub fn Renderer2D::destroy(self : Renderer2D) -> Unit {
   self.path_cover_clip_pipe.destroy()
   self.stroke_pipe.destroy()
   self.stroke_clip_pipe.destroy()
+  self.convex_aa_pipe.destroy()
+  self.curve_stencil_nz_pipe.destroy()
+  self.curve_stencil_eo_pipe.destroy()
+  match self.convex_aa_msaa_pipe {
+    Some(p) => p.destroy()
+    None => ()
+  }
+  match self.curve_stencil_nz_msaa_pipe {
+    Some(p) => p.destroy()
+    None => ()
+  }
+  match self.curve_stencil_eo_msaa_pipe {
+    Some(p) => p.destroy()
+    None => ()
+  }
   match self.stencil_nz_msaa_pipe {
     Some(p) => p.destroy()
     None => ()
@@ -980,6 +1214,10 @@ pub fn Renderer2D::destroy(self : Renderer2D) -> Unit {
   self.grad_ssbo.destroy()
   self.color_mat_ssbo.destroy()
   self.path_vbuf.destroy()
+  self.aa_vbuf.destroy()
+  self.aa_ibuf.destroy()
+  self.curve_tpl_vbuf.destroy()
+  self.curve_inst_vbuf.destroy()
   self.rt_pool.destroy()
   self.vert_vbuf.destroy()
   self.vert_ibuf.destroy()
@@ -1009,6 +1247,21 @@ fn Renderer2D::slot_stop_base(self : Renderer2D) -> Int {
 ///|
 fn Renderer2D::slot_path_base(self : Renderer2D) -> Int {
   (self.active_slot % 2) * self.max_path_verts * PATH_VERT_BYTES
+}
+
+///|
+fn Renderer2D::slot_aa_base(self : Renderer2D) -> Int {
+  (self.active_slot % 2) * self.max_path_verts * AA_VERT_BYTES
+}
+
+///|
+fn Renderer2D::slot_aa_index_base(self : Renderer2D) -> Int {
+  (self.active_slot % 2) * self.max_path_verts * 4 * 4
+}
+
+///|
+fn Renderer2D::slot_patch_base(self : Renderer2D) -> Int {
+  (self.active_slot % 2) * MAX_FILL_PATCHES * FILL_PATCH_BYTES
 }
 
 ///|
@@ -1811,6 +2064,75 @@ fn Renderer2D::upload_path_verts(
 }
 
 ///|
+// Upload an analytic-AA mesh (4-float vertices + triangle indices) and return
+// its vertex and index ranges. The mesh is all-or-nothing: a partial upload
+// would draw a truncated shape, so an overflow skips the draw instead.
+fn Renderer2D::upload_aa_mesh(
+  self : Renderer2D,
+  verts : Array[Float],
+  indices : Array[Int],
+) -> (Int, Int, Int, Int) raise @rhi.RhiError {
+  let n_verts = verts.length() / AA_VERT_FLOATS
+  if n_verts <= 0 || indices.length() < 3 {
+    return (0, 0, 0, 0)
+  }
+  if n_verts > self.max_path_verts - self.aa_cursor ||
+    indices.length() > self.max_path_verts * 4 - self.aa_index_cursor {
+    return (0, 0, 0, 0)
+  }
+  let n_floats = verts.length()
+  for i = 0; i < n_floats; i = i + 1 {
+    self.aa_scratch[i] = verts[i]
+  }
+  let start_vert = self.aa_cursor
+  self.aa_vbuf.upload_floats(
+    self.aa_scratch,
+    self.slot_aa_base() + start_vert * AA_VERT_BYTES,
+    n_floats,
+  )
+  self.upload_bytes = self.upload_bytes + n_floats * 4
+  self.aa_cursor = start_vert + n_verts
+  let n_indices = indices.length()
+  for i = 0; i < n_indices; i = i + 1 {
+    self.aa_index_scratch[i] = indices[i].to_uint()
+  }
+  let start_index = self.aa_index_cursor
+  self.aa_ibuf.upload_uint32(
+    self.aa_index_scratch,
+    self.slot_aa_index_base() + start_index * 4,
+    n_indices,
+  )
+  self.upload_bytes = self.upload_bytes + n_indices * 4
+  self.aa_index_cursor = start_index + n_indices
+  (start_vert, n_verts, start_index, n_indices)
+}
+
+///|
+// Upload fill-patch instances (12 floats each) and return the instance range.
+fn Renderer2D::upload_fill_patches(
+  self : Renderer2D,
+  patches : Array[FillPatch],
+) -> (Int, Int) raise @rhi.RhiError {
+  let n = patches.length()
+  let avail = MAX_FILL_PATCHES - self.patch_cursor
+  let use_patches = if n > avail { avail } else { n }
+  if use_patches <= 0 {
+    return (0, 0)
+  }
+  let floats = pack_fill_patch_floats(patches)
+  let n_floats = use_patches * FILL_PATCH_FLOATS
+  for i = 0; i < n_floats; i = i + 1 {
+    self.patch_scratch[i] = floats[i]
+  }
+  let start = self.patch_cursor
+  let byte_off = self.slot_patch_base() + start * FILL_PATCH_BYTES
+  self.curve_inst_vbuf.upload_floats(self.patch_scratch, byte_off, n_floats)
+  self.upload_bytes = self.upload_bytes + n_floats * 4
+  self.patch_cursor = start + use_patches
+  (start, use_patches)
+}
+
+///|
 fn path_cover_pc(
   w : Int,
   h : Int,
@@ -2017,6 +2339,7 @@ fn Renderer2D::tessellate_fill_cached(
         join: 0,
         mq: 0,
         verts,
+        idx: [],
         bounds,
         last_frame: self.frame_idx,
       })
@@ -2026,6 +2349,102 @@ fn Renderer2D::tessellate_fill_cached(
     }
   }
   translate_mesh(base_verts, base_bounds, xf)
+}
+
+///|
+// Same cache discipline as `tessellate_fill_cached`, but for the 4-float
+// analytic-AA stream: geometry is built translation-free and only x/y move.
+fn Renderer2D::tessellate_convex_aa_cached(
+  self : Renderer2D,
+  path : Path,
+  xf : Matrix3,
+) -> (Array[Float], Array[Int], Rect) {
+  let pid = path.id().to_int()
+  let aq = (xf.a * (16.0 : Float)).to_int()
+  let bq = (xf.b * (16.0 : Float)).to_int()
+  let cq = (xf.c * (16.0 : Float)).to_int()
+  let dq = (xf.d * (16.0 : Float)).to_int()
+  let arr = match self.path_cache.get(pid) {
+    Some(a) => a
+    None => []
+  }
+  // `wq == -2` tags an analytic-AA mesh so the fill/stroke entries (whose `wq`
+  // is -1 or a quantized width) never collide with it.
+  let mut hit : CachedPathMesh? = None
+  for e in arr {
+    if e.aq == aq && e.bq == bq && e.cq == cq && e.dq == dq && e.wq == -2 {
+      e.last_frame = self.frame_idx
+      hit = Some(e)
+    }
+  }
+  let (base_verts, base_idx, base_bounds) = match hit {
+    Some(e) => (e.verts, e.idx, e.bounds)
+    None => {
+      if self.path_cache_count >= 256 {
+        self.evict_oldest_path()
+      }
+      let linear_xf = Matrix3::{
+        ..xf,
+        tx: (0.0 : Float),
+        ty: (0.0 : Float),
+      }
+      // The fringe must stay ~0.5 device px wide at any zoom, so the inset is
+      // expressed in local units by dividing by the CTM row norms. `min` covers
+      // non-uniform scales; the mesh is rebuilt per scale bucket anyway.
+      let sx = @tmath.sqrt(xf.a * xf.a + xf.b * xf.b)
+      let sy = @tmath.sqrt(xf.c * xf.c + xf.d * xf.d)
+      let s = @tmath.min_f(sx, sy)
+      let feather = if s > (1.0e-4 : Float) {
+        (0.5 : Float) / s
+      } else {
+        (0.5 : Float)
+      }
+      let (mesh, mesh_idx, bounds) = match tessellate_convex_aa(
+        path,
+        linear_xf,
+        feather~,
+      ) {
+        Some(m) => (m.vertices, m.indices, m.bounds)
+        None => ([], [], Rect::zero())
+      }
+      arr.push({
+        aq,
+        bq,
+        cq,
+        dq,
+        wq: -2,
+        cap: 0,
+        join: 0,
+        mq: 0,
+        verts: mesh,
+        idx: mesh_idx,
+        bounds,
+        last_frame: self.frame_idx,
+      })
+      self.path_cache[pid] = arr
+      self.path_cache_count = self.path_cache_count + 1
+      (mesh, mesh_idx, bounds)
+    }
+  }
+  if xf.tx == (0.0 : Float) && xf.ty == (0.0 : Float) {
+    return (base_verts, base_idx, base_bounds)
+  }
+  let n = base_verts.length()
+  let out = Array::make(n, (0.0 : Float))
+  let mut i = 0
+  while i + 3 < n {
+    out[i] = base_verts[i] + xf.tx
+    out[i + 1] = base_verts[i + 1] + xf.ty
+    out[i + 2] = base_verts[i + 2]
+    out[i + 3] = base_verts[i + 3]
+    i = i + 4
+  }
+  (out, base_idx, Rect::new(
+    base_bounds.x + xf.tx,
+    base_bounds.y + xf.ty,
+    base_bounds.width,
+    base_bounds.height,
+  ))
 }
 
 ///|
@@ -2097,6 +2516,7 @@ fn Renderer2D::tessellate_stroke_cached(
         join,
         mq,
         verts,
+        idx: [],
         bounds: verts_bounds(verts),
         last_frame: self.frame_idx,
       })
@@ -2133,14 +2553,16 @@ fn Renderer2D::draw_path_raw(
   let fw = Float::from_int(target_w)
   let fh = Float::from_int(target_h)
   // Fast-Path A: a single convex NonZero contour has no overlapping fan
-  // triangles, so it can be shaded directly without the stencil pass. This
-  // halves the draw calls and removes all stencil traffic for the shape-heavy
-  // case (icons, cards, pills). Skipped when a stencil clip is active (the
-  // cover pipeline is what applies the clip there) and for shaders the cover
-  // program does not evaluate (sweep/image patterns).
+  // triangles, so it can be shaded directly without the stencil pass. The mesh
+  // carries its own 1px feather ring, so this is one draw call with analytic AA
+  // and no MSAA requirement. Skipped when a stencil clip is active (the cover
+  // pipeline is what applies the clip there) and for shaders the cover program
+  // does not evaluate (sweep/image patterns).
   let convex_direct = paint.style == PaintStyle::Fill &&
+    paint.anti_alias &&
     path.fill_rule() == FillRule::NonZero &&
     !self.has_stencil_clip &&
+    !xf.has_perspective() &&
     (match paint.shader {
       None => true
       Some(Shader2D::Solid(_)) => true
@@ -2150,18 +2572,22 @@ fn Renderer2D::draw_path_raw(
     }) &&
     path.is_convex()
   if convex_direct {
-    let (verts, _) = self.tessellate_fill_cached(path, xf)
-    let (vstart, vcnt) = self.upload_path_verts(verts)
-    if vcnt >= 3 {
+    let (verts, idx, _) = self.tessellate_convex_aa_cached(path, xf)
+    let (vstart, _, istart, icnt) = self.upload_aa_mesh(verts, idx)
+    if icnt >= 3 {
       let pipe = if use_msaa {
-        self.stroke_msaa_pipe.unwrap()
+        match self.convex_aa_msaa_pipe {
+          Some(p) => p
+          None => self.convex_aa_pipe
+        }
       } else {
-        self.stroke_pipe
+        self.convex_aa_pipe
       }
       cmd.bind_pipeline(pipe)
-      cmd.bind_vertex(0, self.path_vbuf, self.slot_path_base())
+      cmd.bind_vertex(0, self.aa_vbuf, self.slot_aa_base())
+      cmd.bind_index(self.aa_ibuf, @rhi.IndexType::Uint32, self.slot_aa_index_base())
       cmd.push_constants_floats(pipe, path_cover_pc(target_w, target_h, paint), 0)
-      cmd.draw_instanced(vcnt, 1, vstart, 0)
+      cmd.draw_indexed_full(icnt, 1, istart, vstart, 0)
     }
     return
   }
@@ -2185,10 +2611,74 @@ fn Renderer2D::draw_path_raw(
           FillRule::EvenOdd => self.stencil_eo_pipe
         }
       }
-      cmd.bind_pipeline(st_pipe)
-      cmd.bind_vertex(0, self.path_vbuf, self.slot_path_base())
-      cmd.push_constants_floats(st_pipe, [fw, fh, (1.0 : Float) / fw, (1.0 : Float) / fh], 0)
-      cmd.draw_instanced(vcnt, 1, vstart, 0)
+      // Fast-Path B: curved paths write their stencil from GPU patches, so the
+      // CPU never refines a curve. Straight-only paths stay on the cached fan,
+      // which is already exact and cheaper to upload.
+      let mut used_patches = false
+      if path.has_curves() {
+        let patches = pack_fill_patches(path, xf)
+        if patches.length() > 0 && patches.length() <= MAX_FILL_PATCHES {
+          let (istart, icnt) = self.upload_fill_patches(patches)
+          if icnt > 0 {
+            // The patch stencil pass runs on its own pipeline: same stencil
+            // ops as the fan, but a curve-evaluating vertex stage with the
+            // (template, instance) vertex layout and the wider push block.
+            let curve_pipe = if use_msaa {
+              match path.fill_rule() {
+                FillRule::NonZero =>
+                  match self.curve_stencil_nz_msaa_pipe {
+                    Some(p) => p
+                    None => self.curve_stencil_nz_pipe
+                  }
+                FillRule::EvenOdd =>
+                  match self.curve_stencil_eo_msaa_pipe {
+                    Some(p) => p
+                    None => self.curve_stencil_eo_pipe
+                  }
+              }
+            } else {
+              match path.fill_rule() {
+                FillRule::NonZero => self.curve_stencil_nz_pipe
+                FillRule::EvenOdd => self.curve_stencil_eo_pipe
+              }
+            }
+            used_patches = true
+            let spans = fill_patch_spans(patches)
+            let tpl_verts = fill_patch_template_vertices(spans)
+            // The template stores integer sample indices; `1/spans` maps the
+            // drawn prefix onto exactly t = [0, 1].
+            let inv_spans = (1.0 : Float) / Float::from_int(spans)
+            cmd.bind_pipeline(curve_pipe)
+            cmd.bind_vertex(0, self.curve_tpl_vbuf, 0)
+            cmd.bind_vertex(
+              1,
+              self.curve_inst_vbuf,
+              self.slot_patch_base() + istart * FILL_PATCH_BYTES,
+            )
+            cmd.push_constants_floats(
+              curve_pipe,
+              [
+                fw,
+                fh,
+                (1.0 : Float) / fw,
+                (1.0 : Float) / fh,
+                inv_spans,
+                (0.0 : Float),
+                (0.0 : Float),
+                (0.0 : Float),
+              ],
+              0,
+            )
+            cmd.draw_instanced(tpl_verts, icnt, 0, 0)
+          }
+        }
+      }
+      if !used_patches {
+        cmd.bind_pipeline(st_pipe)
+        cmd.bind_vertex(0, self.path_vbuf, self.slot_path_base())
+        cmd.push_constants_floats(st_pipe, [fw, fh, (1.0 : Float) / fw, (1.0 : Float) / fh], 0)
+        cmd.draw_instanced(vcnt, 1, vstart, 0)
+      }
 
       let cov_pipe = if use_msaa {
         self.path_cover_msaa_pipe.unwrap()
@@ -4567,6 +5057,9 @@ fn Renderer2D::reset_frame_state(
   self.active_prim_chunk = 0
   self.stop_cursor = 0
   self.path_cursor = 0
+  self.aa_cursor = 0
+  self.aa_index_cursor = 0
+  self.patch_cursor = 0
   self.cur_transform = Matrix3::identity()
   self.cur_scissor = Rect::new(
     (0.0 : Float),

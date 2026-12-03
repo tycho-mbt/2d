@@ -18,6 +18,16 @@ pub fn conic_to_quads(Point, Point, Point, Float, tolerance? : Float) -> Array[(
 
 pub fn curve_patch_ribbon_indices(Int32) -> Array[Int32]
 
+pub fn fill_patch_float_count() -> Int32
+
+pub fn fill_patch_max_spans() -> Int32
+
+pub fn fill_patch_spans(Array[FillPatch], tolerance? : Float) -> Int32
+
+pub fn fill_patch_template(Int32) -> Array[Float]
+
+pub fn fill_patch_template_vertices(Int32) -> Int32
+
 pub fn flatten_path_contours(Path, Matrix3, tolerance? : Float) -> Array[(Array[Point], Bool)]
 
 pub fn middle_out_indices(Int32) -> Array[Int32]
@@ -25,6 +35,10 @@ pub fn middle_out_indices(Int32) -> Array[Int32]
 pub fn pack_curve_patch_floats(Array[CurvePatch]) -> Array[Float]
 
 pub fn pack_curve_patches(Path, Matrix3, tolerance? : Float) -> Array[CurvePatch]
+
+pub fn pack_fill_patch_floats(Array[FillPatch]) -> Array[Float]
+
+pub fn pack_fill_patches(Path, Matrix3) -> Array[FillPatch]
 
 pub fn paint_order_to_z(Int32, Int32) -> Float
 
@@ -67,6 +81,38 @@ pub let wgsl_blur_texture_base : Int32
 pub let wgsl_blur_texture_slots : Int32
 
 pub let wgsl_blur_vert : String
+
+pub let wgsl_convex_aa_frag : String
+
+pub let wgsl_convex_aa_push_binding : Int32
+
+pub let wgsl_convex_aa_push_bytes : Int32
+
+pub let wgsl_convex_aa_sampler_base : Int32
+
+pub let wgsl_convex_aa_storage_base : Int32
+
+pub let wgsl_convex_aa_texture_base : Int32
+
+pub let wgsl_convex_aa_texture_slots : Int32
+
+pub let wgsl_convex_aa_vert : String
+
+pub let wgsl_curve_stencil_frag : String
+
+pub let wgsl_curve_stencil_push_binding : Int32
+
+pub let wgsl_curve_stencil_push_bytes : Int32
+
+pub let wgsl_curve_stencil_sampler_base : Int32
+
+pub let wgsl_curve_stencil_storage_base : Int32
+
+pub let wgsl_curve_stencil_texture_base : Int32
+
+pub let wgsl_curve_stencil_texture_slots : Int32
+
+pub let wgsl_curve_stencil_vert : String
 
 pub let wgsl_path_cover_frag : String
 
@@ -487,6 +533,16 @@ pub struct EntityPassBuilder {
 pub fn EntityPassBuilder::build(Self, DisplayList) -> PassGraph
 pub fn EntityPassBuilder::new(Rect, damage? : Rect) -> Self
 
+pub(all) struct FillPatch {
+  p0 : Point
+  p1 : Point
+  p2 : Point
+  p3 : Point
+  weight : Float
+  kind : Int32
+  anchor : Point
+}
+
 #derive(Eq, @debug.Debug)
 pub(all) enum FillRule {
   NonZero
@@ -768,6 +824,7 @@ pub fn Path::convexity(Self) -> PathConvexity
 pub fn Path::dashed(Self, Array[Float], phase? : Float) -> Self
 pub fn Path::fill_rule(Self) -> FillRule
 pub fn Path::from_svg(String) -> Self?
+pub fn Path::has_curves(Self) -> Bool
 pub fn Path::has_geometry(Self) -> Bool
 pub fn Path::has_self_intersection(Self) -> Bool
 pub fn Path::id(Self) -> UInt64
