@@ -62,7 +62,15 @@ fn cff_index(b : Bytes, off : Int) -> (Int, Int, Int, Int) {
     return (0, off + 2, 1, off + 2)
   }
   let off_size = b[off + 2].to_int()
+  // Malformed / truncated INDEX: offSize must be 1..4 and the whole offset
+  // array must fit in the buffer, else treat the INDEX as empty.
+  if off_size < 1 || off_size > 4 {
+    return (0, off, 1, off)
+  }
   let offsets = off + 3
+  if offsets + (count + 1) * off_size > b.length() {
+    return (0, off, 1, off)
+  }
   let data = offsets + (count + 1) * off_size
   (count, data, off_size, offsets)
 }
@@ -71,7 +79,11 @@ fn cff_index(b : Bytes, off : Int) -> (Int, Int, Int, Int) {
 fn cff_index_offset(b : Bytes, offsets : Int, off_size : Int, i : Int) -> Int {
   let mut v = 0
   for k = 0; k < off_size; k = k + 1 {
-    v = v * 256 + b[offsets + i * off_size + k].to_int()
+    let idx = offsets + i * off_size + k
+    if idx < 0 || idx >= b.length() {
+      return 0
+    }
+    v = v * 256 + b[idx].to_int()
   }
   v - 1
 }

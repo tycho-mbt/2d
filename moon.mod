@@ -18,4 +18,5 @@ import {
   "laplaceliu/tycho_image@0.10.0",
   "laplaceliu/tycho@0.12.0",
   "laplaceliu/tycho_math@0.10.0",
+  "laplaceliu/tycho_io@0.1.0",
 }

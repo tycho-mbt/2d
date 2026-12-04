@@ -342,6 +342,16 @@ pub struct Renderer2D {
   priv mut graph_elided : Int
   priv mut graph_culled : Int
   priv mut graph_reordered : Int
+  // M6 compute-driven path: render mode selection, lazily-built compute
+  // resources, and the profiling / cache counters surfaced by RenderStatsV2.
+  priv mut render_mode : RenderMode
+  priv mut compute_threshold : Int
+  priv mut gpu_profiler_enabled : Bool
+  priv mut compute_res : ComputeResources?
+  priv mut last_mode_used : RenderMode
+  priv mut last_pass_timings : Array[PassTiming]
+  priv mut path_cache_hits : Int
+  priv mut path_cache_misses : Int
 }
 
 ///|
@@ -1192,11 +1202,20 @@ pub fn Renderer2D::new(
     graph_elided: 0,
     graph_culled: 0,
     graph_reordered: 0,
+    render_mode: RenderMode::Raster,
+    compute_threshold: 1024,
+    gpu_profiler_enabled: false,
+    compute_res: None,
+    last_mode_used: RenderMode::Raster,
+    last_pass_timings: [],
+    path_cache_hits: 0,
+    path_cache_misses: 0,
   }
 }
 
 ///|
 pub fn Renderer2D::destroy(self : Renderer2D) -> Unit {
+  self.destroy_compute()
   self.prim_pipe.destroy()
   self.prim_clip_pipe.destroy()
   match self.prim_bindless_pipe {
@@ -3153,6 +3172,10 @@ fn Renderer2D::tessellate_fill_cached(
       hit = Some(e)
     }
   }
+  match hit {
+    Some(_) => self.path_cache_hits = self.path_cache_hits + 1
+    None => self.path_cache_misses = self.path_cache_misses + 1
+  }
   let (base_verts, base_bounds) = match hit {
     Some(e) => (e.verts, e.bounds)
     None => {
@@ -3212,6 +3235,10 @@ fn Renderer2D::tessellate_convex_aa_cached(
       e.last_frame = self.frame_idx
       hit = Some(e)
     }
+  }
+  match hit {
+    Some(_) => self.path_cache_hits = self.path_cache_hits + 1
+    None => self.path_cache_misses = self.path_cache_misses + 1
   }
   let (base_verts, base_idx, base_bounds) = match hit {
     Some(e) => (e.verts, e.idx, e.bounds)
@@ -3322,6 +3349,10 @@ fn Renderer2D::tessellate_stroke_cached(
       e.last_frame = self.frame_idx
       hit = Some(e)
     }
+  }
+  match hit {
+    Some(_) => self.path_cache_hits = self.path_cache_hits + 1
+    None => self.path_cache_misses = self.path_cache_misses + 1
   }
   let base_verts = match hit {
     Some(e) => e.verts
@@ -6775,6 +6806,13 @@ pub fn Renderer2D::render_offscreen(
   load_op? : @rhi.LoadOp = @rhi.LoadOp::Clear,
 ) -> Unit raise @rhi.RhiError {
   self.frame_idx = self.frame_idx + 1
+  // M6: route eligible whole-clear frames to the compute-driven pipeline. A
+  // damage rect or Load op keeps the raster path (compute always repaints).
+  if damage is None && self.should_use_compute(dl) {
+    if self.try_compute_offscreen(target, dl, clear_color, load_op) {
+      return
+    }
+  }
   self.dev.wait_idle()
   let w = target.width()
   let h = target.height()
@@ -6850,6 +6888,20 @@ pub fn Renderer2D::render_swapchain(
   let (scene_w, scene_h) = match dl_size {
     Some((dw, dh)) => if dw > 0 && dh > 0 { (dw, dh) } else { (w, h) }
     None => (w, h)
+  }
+  // M6: compute-driven swapchain path — render the vector scene into a pooled
+  // RGBA8 texture with the compute pipeline, then present it through the usual
+  // format-agnostic blit. Falls through to raster when ineligible.
+  if self.should_use_compute(dl) {
+    let (scene_tex, _) = self.rt_pool.acquire(scene_w, scene_h, slot=0)
+    if self.try_compute_offscreen(scene_tex, dl, clear_color, @rhi.LoadOp::Clear) {
+      let cmd = sc.begin_frame_commands()
+      self.present_scene(cmd, sc, scene_tex, scene_w, scene_h, load_op, clear_color)
+      sc.end_frame(cmd)
+      self.rt_pool.release_slot(0)
+      return
+    }
+    self.rt_pool.release_slot(0)
   }
   // Direct-to-swapchain: prim-only scenes that match the swapchain size and
   // carry a Depth24Stencil8 attachment (matching the prim pipelines) can skip

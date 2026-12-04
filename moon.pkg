@@ -3,6 +3,7 @@ import {
   "laplaceliu/tycho/pool" @pool,
   "laplaceliu/tycho_math" @tmath,
   "laplaceliu/tycho_image" @image,
+  "laplaceliu/tycho_io" @io,
 }
 
 warnings = "-29"

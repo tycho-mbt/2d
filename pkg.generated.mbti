@@ -20,11 +20,17 @@ pub fn blend_straight(BlendMode2D, Color, Color) -> Color
 
 pub fn build_pass_graph(DisplayList, Rect, damage? : Rect) -> PassGraph
 
+pub fn compute_compatible(DisplayList, ColorConfig) -> Bool
+
+pub fn compute_complex_path_count(DisplayList) -> Int32
+
 pub fn conic_eval(Point, Point, Point, Float, Float) -> Point
 
 pub fn conic_to_quads(Point, Point, Point, Float, tolerance? : Float) -> Array[(Point, Point, Point)]
 
 pub fn curve_patch_ribbon_indices(Int32) -> Array[Int32]
+
+pub fn encode_compute_scene(DisplayList, Int32, Int32) -> ComputeScene?
 
 pub fn fill_patch_float_count() -> Int32
 
@@ -51,6 +57,8 @@ pub fn line_break_opportunity(Int32, Int32) -> Bool
 pub fn linear_channel_to_srgb(Float) -> Float
 
 pub fn linear_srgb_to_oklab(Float, Float, Float) -> (Float, Float, Float)
+
+pub fn load_pipeline_cache(String) -> Bytes
 
 pub fn map_rect_aabb(Matrix3, Rect) -> Rect
 
@@ -544,6 +552,16 @@ pub fn ColorSpace::encode_from_linear(Self, Float, Float, Float) -> (Float, Floa
 pub fn ColorSpace::is_extended(Self) -> Bool
 pub fn ColorSpace::is_linear_transfer(Self) -> Bool
 
+pub(all) struct ComputeScene {
+  segs : Array[Float]
+  brushes : Array[Float]
+  grads : Array[Float]
+  path_bounds : Array[Float]
+  path_count : Int32
+  complex_paths : Int32
+  clear : Color
+}
+
 pub(all) struct ConicalCanonical {
   ma : Float
   mc : Float
@@ -899,6 +917,16 @@ pub(all) struct GlyphRun {
   italic : Bool
 }
 
+pub struct GpuProfiler {
+  // private fields
+}
+pub fn GpuProfiler::begin_pass(Self, @rhi.CommandBuffer, String) -> Int32
+pub fn GpuProfiler::destroy(Self) -> Unit
+pub fn GpuProfiler::end_pass(Self, @rhi.CommandBuffer, Int32) -> Unit
+pub fn GpuProfiler::new(@rhi.Device, Int32) -> Self raise @rhi.RhiError
+pub fn GpuProfiler::reset(Self, @rhi.CommandBuffer) -> Unit
+pub fn GpuProfiler::resolve(Self) -> Array[PassTiming]
+
 #derive(Eq, @debug.Debug)
 pub(all) enum GradientColorSpace {
   Destination
@@ -1157,6 +1185,15 @@ pub(all) enum PassStep {
   Draw(Int32)
 }
 
+pub(all) struct PassTiming {
+  name : String
+  cpu_us : Double
+  gpu_us : Double
+  draw_calls : Int32
+  prims : Int32
+}
+pub fn PassTiming::new(String, cpu_us? : Double, gpu_us? : Double, draw_calls? : Int32, prims? : Int32) -> Self
+
 pub struct Path {
   // private fields
 }
@@ -1409,6 +1446,13 @@ pub fn Rect::right(Self) -> Float
 pub fn Rect::union(Self, Self) -> Self
 pub fn Rect::zero() -> Self
 
+#derive(Eq, Show, @debug.Debug)
+pub(all) enum RenderMode {
+  Raster
+  Compute
+  Auto
+}
+
 pub(all) struct RenderStats {
   draw_calls : Int32
   path_passes : Int32
@@ -1433,23 +1477,62 @@ pub(all) struct RenderStats {
 pub fn RenderStats::summary(Self) -> String
 pub fn RenderStats::to_json(Self) -> String
 
+pub(all) struct RenderStatsV2 {
+  base : RenderStats
+  frame_index : Int32
+  cpu_encode_us : Double
+  cpu_submit_us : Double
+  gpu_total_us : Double
+  elided_save_layers : Int32
+  path_cache_hits : Int32
+  path_cache_misses : Int32
+  rt_pool_bytes : Int32
+  atlas_pages_active : Int32
+  atlas_plot_evictions : Int32
+  render_mode_used : RenderMode
+  pass_timings : Array[PassTiming]
+}
+pub fn RenderStatsV2::from_base(RenderStats, frame_index? : Int32, render_mode_used? : RenderMode, pass_timings? : Array[PassTiming], cpu_encode_us? : Double, cpu_submit_us? : Double, gpu_total_us? : Double, path_cache_hits? : Int32, path_cache_misses? : Int32, rt_pool_bytes? : Int32, atlas_pages_active? : Int32) -> Self
+pub fn RenderStatsV2::to_chrome_trace_json(Array[Self]) -> String
+
 pub struct Renderer2D {
   // private fields
 }
 pub fn Renderer2D::dedicated_image_count(Self) -> Int32
 pub fn Renderer2D::destroy(Self) -> Unit
+pub fn Renderer2D::last_pass_timings(Self) -> Array[PassTiming]
+pub fn Renderer2D::last_render_mode(Self) -> RenderMode
 pub fn Renderer2D::new(@rhi.Device, max_prims_per_frame? : Int32, max_stops_per_frame? : Int32, max_path_verts_per_frame? : Int32) -> Self raise @rhi.RhiError
+pub fn Renderer2D::new_with_config(@rhi.Device, RendererConfig) -> Self raise @rhi.RhiError
 pub fn Renderer2D::path_batch_count(Self) -> Int32
 pub fn Renderer2D::prim_draw_count(Self) -> Int32
+pub fn Renderer2D::render_mode(Self) -> RenderMode
 pub fn Renderer2D::render_offscreen(Self, @rhi.Texture, DisplayList, clear_color? : Color, damage? : Rect, load_op? : @types.LoadOp) -> Unit raise @rhi.RhiError
 pub fn Renderer2D::render_swapchain(Self, @rhi.Swapchain, DisplayList, clear_color? : Color, dl_size? : (Int32, Int32), load_op? : @types.LoadOp) -> Unit raise @rhi.RhiError
 pub fn Renderer2D::render_swapchain_pass(Self, @rhi.CommandBuffer, @rhi.Swapchain, DisplayList, clear_color? : Color, load_op? : @types.LoadOp, dl_size? : (Int32, Int32)) -> Unit raise @rhi.RhiError
+pub fn Renderer2D::save_pipeline_cache(Self, String) -> Bool
 pub fn Renderer2D::set_color_config(Self, ColorConfig) -> Unit
 pub fn Renderer2D::set_coverage_enabled(Self, Bool) -> Unit
 pub fn Renderer2D::set_msdf_enabled(Self, Bool) -> Unit
 pub fn Renderer2D::set_msdf_min_size(Self, Float) -> Unit
 pub fn Renderer2D::set_png_decoder(Self, (Bytes) -> DecodedImage?) -> Unit
+pub fn Renderer2D::set_render_mode(Self, RenderMode) -> Unit
+pub fn Renderer2D::should_use_compute(Self, DisplayList) -> Bool
 pub fn Renderer2D::stats(Self) -> RenderStats
+pub fn Renderer2D::stats_v2(Self) -> RenderStatsV2
+pub fn Renderer2D::try_compute_offscreen(Self, @rhi.Texture, DisplayList, Color, @types.LoadOp) -> Bool raise @rhi.RhiError
+pub fn Renderer2D::warmup(Self, WarmupPreset, target_format? : @types.TextureFormat, msaa? : @types.SampleCount) -> Unit raise @rhi.RhiError
+
+pub(all) struct RendererConfig {
+  mode : RenderMode
+  compute_path_threshold : Int32
+  color : ColorConfig
+  warmup_pipelines : Bool
+  enable_gpu_profiler : Bool
+  atlas_max_pages : Int32
+  path_cache_mb : Int32
+}
+pub fn RendererConfig::new(mode? : RenderMode, compute_path_threshold? : Int32, color? : ColorConfig, warmup_pipelines? : Bool, enable_gpu_profiler? : Bool, atlas_max_pages? : Int32, path_cache_mb? : Int32) -> Self
 
 pub struct RuntimeEffect2D {
   // private fields
@@ -1668,6 +1751,13 @@ pub(all) struct VerticesDrawItem {
   op_index : Int32
   coverage : Rect
   paint : Paint
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum WarmupPreset {
+  Minimal
+  StandardUI
+  Full
 }
 
 // Type aliases

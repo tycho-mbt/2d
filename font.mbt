@@ -2,6 +2,9 @@
 
 ///|
 fn be_u16(b : Bytes, off : Int) -> Int {
+  if off < 0 || off + 2 > b.length() {
+    return 0
+  }
   (b[off].to_int() << 8) | b[off + 1].to_int()
 }
 
@@ -13,12 +16,18 @@ fn be_i16(b : Bytes, off : Int) -> Int {
 
 ///|
 fn be_i8(b : Bytes, off : Int) -> Int {
+  if off < 0 || off >= b.length() {
+    return 0
+  }
   let v = b[off].to_int()
   if v >= 128 { v - 256 } else { v }
 }
 
 ///|
 fn be_u32(b : Bytes, off : Int) -> UInt {
+  if off < 0 || off + 4 > b.length() {
+    return (0 : UInt)
+  }
   ((b[off].to_int() & 0xFF).reinterpret_as_uint() << 24) |
   ((b[off + 1].to_int() & 0xFF).reinterpret_as_uint() << 16) |
   ((b[off + 2].to_int() & 0xFF).reinterpret_as_uint() << 8) |

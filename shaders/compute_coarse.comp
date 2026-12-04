@@ -1,0 +1,226 @@
+#version 450
+// M6 Stage 2/3 — coarse tile binning with per-path backdrop, and per-tile merge.
+//
+// One shader, three dispatch modes selected by `cp.x`:
+//   mode 3 (path bin): one thread per path; register the path id into every
+//                      16x16 tile its device bbox covers, so interior tiles
+//                      (no edge crosses them) still know which path fills them.
+//   mode 0 (seg bin):  one thread per flattened line; register the line index
+//                      into the tiles its bbox covers, and for every device
+//                      scanline crossing propagate the signed winding delta
+//                      into the *per-path* backdrop of every tile to the right
+//                      (bounded by the path bbox). After this a tile's
+//                      backdrop[path][sub-row] is exactly the winding that path
+//                      contributes entering the tile from the left — no global
+//                      prefix pass needed.
+//   mode 2 (merge):    one workgroup per tile; bitonic-sort the tile's line
+//                      indices by path id so the fine stage walks paths in
+//                      painter's order.
+layout(local_size_x = 256) in;
+
+#define PATHS_PER_TILE 128
+#define SEG_CAP 512
+
+struct Line { vec4 a; vec4 b; };
+layout(std430, binding = 0) readonly buffer LineSoupBuf { Line lines[]; };
+layout(std430, binding = 1) buffer TileSegBuf { uint tile_segs[]; };
+layout(std430, binding = 2) buffer TileCursorBuf { uint tile_cursor[]; };
+layout(std430, binding = 3) buffer BackdropPathBuf { int backdrop_path[]; };
+// cp0 = (mode, n_cols, n_rows, bucket_cap), cp1 = (width, height, tile_count, path_count).
+layout(std430, binding = 4) readonly buffer CoarseParams { vec4 cp0; vec4 cp1; };
+layout(std430, binding = 5) buffer OverflowBuf { uint overflow[]; };
+layout(std430, binding = 6) readonly buffer CounterBuf { uint counters[]; };
+layout(std430, binding = 7) buffer TilePathBuf { uint tile_path[]; };
+layout(std430, binding = 8) buffer TilePathCountBuf { uint tile_path_count[]; };
+layout(std430, binding = 9) readonly buffer PathBoundsBuf { vec4 path_bounds[]; };
+
+shared uint sh_key[SEG_CAP];
+shared uint sh_val[SEG_CAP];
+
+bool clip_viewport(vec2 a, vec2 b, float w, float h, out vec2 ca, out vec2 cb) {
+    float t0 = 0.0;
+    float t1 = 1.0;
+    vec2 d = b - a;
+    for (int e = 0; e < 4; e++) {
+        float p = 0.0;
+        float q = 0.0;
+        if (e == 0) { p = -d.x; q = a.x; }
+        else if (e == 1) { p = d.x; q = w - a.x; }
+        else if (e == 2) { p = -d.y; q = a.y; }
+        else { p = d.y; q = h - a.y; }
+        if (abs(p) < 1e-9) {
+            if (q < 0.0) { return false; }
+        } else {
+            float r = q / p;
+            if (p < 0.0) { if (r > t1) { return false; } if (r > t0) { t0 = r; } }
+            else { if (r < t0) { return false; } if (r < t1) { t1 = r; } }
+        }
+    }
+    ca = a + t0 * d;
+    cb = a + t1 * d;
+    return true;
+}
+
+void bin_paths(int n_cols, int n_rows, uint path_count) {
+    uint i = gl_GlobalInvocationID.x;
+    if (i >= path_count) { return; }
+    vec4 bb = path_bounds[i];
+    int c0 = clamp(int(floor(bb.x / 16.0)), 0, n_cols - 1);
+    int c1 = clamp(int(floor(bb.z / 16.0)), 0, n_cols - 1);
+    int r0 = clamp(int(floor(bb.y / 16.0)), 0, n_rows - 1);
+    int r1 = clamp(int(floor(bb.w / 16.0)), 0, n_rows - 1);
+    if (bb.z < bb.x || bb.w < bb.y) { return; }
+    for (int r = r0; r <= r1; r++) {
+        for (int c = c0; c <= c1; c++) {
+            uint tile = uint(r * n_cols + c);
+            uint slot = atomicAdd(tile_path_count[tile], 1u);
+            if (slot < uint(PATHS_PER_TILE)) {
+                tile_path[tile * uint(PATHS_PER_TILE) + slot] = i;
+            } else {
+                overflow[1u + tile] = 1u;
+                atomicAdd(overflow[0], 1u);
+            }
+        }
+    }
+}
+
+int find_path_slot(uint tile, uint path) {
+    uint n = tile_path_count[tile];
+    if (n > uint(PATHS_PER_TILE)) { n = uint(PATHS_PER_TILE); }
+    for (uint s = 0u; s < n; s++) {
+        if (tile_path[tile * uint(PATHS_PER_TILE) + s] == path) {
+            return int(s);
+        }
+    }
+    return -1;
+}
+
+void bin_line(uint i, int n_cols, int n_rows, uint cap, float w, float h) {
+    vec2 a = lines[i].a.xy;
+    vec2 b = lines[i].a.zw;
+    uint path = uint(lines[i].b.x);
+    vec2 ca;
+    vec2 cb;
+    if (!clip_viewport(a, b, w, h, ca, cb)) {
+        return;
+    }
+    float minx = min(ca.x, cb.x);
+    float maxx = max(ca.x, cb.x);
+    float miny = min(ca.y, cb.y);
+    float maxy = max(ca.y, cb.y);
+    int c0 = clamp(int(floor(minx / 16.0)), 0, n_cols - 1);
+    int c1 = clamp(int(floor(maxx / 16.0)), 0, n_cols - 1);
+    int r0 = clamp(int(floor(miny / 16.0)), 0, n_rows - 1);
+    int r1 = clamp(int(floor(maxy / 16.0)), 0, n_rows - 1);
+    for (int r = r0; r <= r1; r++) {
+        for (int c = c0; c <= c1; c++) {
+            uint tile = uint(r * n_cols + c);
+            uint slot = atomicAdd(tile_cursor[tile], 1u);
+            if (slot < cap) {
+                tile_segs[tile * cap + slot] = i;
+            } else {
+                overflow[1u + tile] = 1u;
+                atomicAdd(overflow[0], 1u);
+            }
+        }
+    }
+    // Per-path backdrop: each scanline crossing adds its winding delta to the
+    // path's backdrop in every tile strictly right of the crossing column,
+    // bounded by the path's bbox column range.
+    float dy = b.y - a.y;
+    if (abs(dy) > 1e-9) {
+        float lo = max(min(a.y, b.y), 0.0);
+        float hi = min(max(a.y, b.y), h);
+        int py0 = int(floor(lo - 0.5)) + 1;
+        int py1 = int(ceil(hi - 0.5)) - 1;
+        int d = dy > 0.0 ? 1 : -1;
+        float dx = b.x - a.x;
+        int maxcol = clamp(int(floor(path_bounds[path].z / 16.0)), 0, n_cols - 1);
+        for (int py = py0; py <= py1; py++) {
+            float yc = float(py) + 0.5;
+            if (yc < lo || yc >= hi) { continue; }
+            float xc = a.x + (yc - a.y) * dx / dy;
+            if (xc < 0.0 || xc >= w) { continue; }
+            int col = int(floor(xc / 16.0));
+            int row = int(floor(yc / 16.0));
+            int ly = py - row * 16;
+            for (int cc = col + 1; cc <= maxcol; cc++) {
+                uint tile = uint(row * n_cols + cc);
+                int slot = find_path_slot(tile, path);
+                if (slot >= 0) {
+                    atomicAdd(backdrop_path[(tile * uint(PATHS_PER_TILE) + uint(slot)) * 16u + uint(ly)], d);
+                }
+            }
+        }
+    }
+}
+
+void merge_tile(uint cap) {
+    uint tile = gl_WorkGroupID.x;
+    uint lid = gl_LocalInvocationID.x;
+    uint count = tile_cursor[tile];
+    if (count <= 1u || overflow[1u + tile] != 0u) {
+        return;
+    }
+    // Each of the 256 threads owns two slots (lid and lid+256) of the 512-wide
+    // bitonic network; padding keys sort real entries to the front.
+    for (uint off = 0u; off < SEG_CAP; off += 256u) {
+        uint idx = lid + off;
+        if (idx < count) {
+            uint li = tile_segs[tile * cap + idx];
+            sh_key[idx] = uint(lines[li].b.x);
+            sh_val[idx] = li;
+        } else {
+            sh_key[idx] = 0xFFFFFFFFu;
+            sh_val[idx] = 0u;
+        }
+    }
+    barrier();
+    for (uint k = 2u; k <= SEG_CAP; k <<= 1u) {
+        for (uint j = k >> 1u; j > 0u; j >>= 1u) {
+            for (uint off = 0u; off < SEG_CAP; off += 256u) {
+                uint idx = lid + off;
+                uint ixj = idx ^ j;
+                if (ixj > idx) {
+                    bool ascending = (idx & k) == 0u;
+                    uint a = sh_key[idx];
+                    uint b = sh_key[ixj];
+                    if ((a > b) == ascending) {
+                        sh_key[idx] = b;
+                        sh_key[ixj] = a;
+                        uint va = sh_val[idx];
+                        sh_val[idx] = sh_val[ixj];
+                        sh_val[ixj] = va;
+                    }
+                }
+            }
+            barrier();
+        }
+    }
+    for (uint off = 0u; off < SEG_CAP; off += 256u) {
+        uint idx = lid + off;
+        if (idx < count) {
+            tile_segs[tile * cap + idx] = sh_val[idx];
+        }
+    }
+}
+
+void main() {
+    int mode = int(cp0.x + 0.5);
+    int n_cols = int(cp0.y + 0.5);
+    int n_rows = int(cp0.z + 0.5);
+    uint cap = uint(cp0.w + 0.5);
+    float w = cp1.x;
+    float h = cp1.y;
+    uint path_count = uint(cp1.w + 0.5);
+    if (mode == 3) {
+        bin_paths(n_cols, n_rows, path_count);
+    } else if (mode == 0) {
+        uint i = gl_GlobalInvocationID.x;
+        if (i < counters[0]) {
+            bin_line(i, n_cols, n_rows, cap, w, h);
+        }
+    } else {
+        merge_tile(cap);
+    }
+}

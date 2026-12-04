@@ -1,0 +1,340 @@
+#version 450
+// M6 Stage 4 — fine analytical-coverage rasterization.
+//
+// One 16x16 workgroup per tile, one thread per pixel. The tile carries a list
+// of paths whose bbox covers it (Stage 2 path bin) and a line-index bucket
+// sorted by path id (Stage 3 merge). Each thread walks the paths in painter's
+// order, reads the path's per-tile backdrop (winding entering from the left),
+// computes the exact analytic coverage at its pixel center, evaluates the brush
+// and blends into a register accumulator. Interior tiles with no edge crossing
+// still fill correctly because the path list + backdrop carry the winding.
+// Only the final composited pixel is written — one imageStore per pixel.
+layout(local_size_x = 16, local_size_y = 16) in;
+
+#define CAP 512
+#define PATHS_PER_TILE 128
+
+struct Line { vec4 a; vec4 b; };
+layout(std430, binding = 0) readonly buffer LineSoupBuf { Line lines[]; };
+layout(std430, binding = 1) readonly buffer TileSegBuf { uint tile_segs[]; };
+layout(std430, binding = 2) readonly buffer TileCursorBuf { uint tile_cursor[]; };
+layout(std430, binding = 3) readonly buffer BackdropPathBuf { int backdrop_path[]; };
+// Brush record (5 vec4): b0=(kind,blend,rule,stop_count), b1=straight rgba,
+// b2=gradient geometry, b3=(stop_base,tile_mode,0,0), b4=clip rect (l,t,r,b).
+layout(std430, binding = 4) readonly buffer BrushBuf { vec4 brush[]; };
+layout(std430, binding = 5) readonly buffer GradBuf { float grad[]; };
+// fp0=(n_cols,n_rows,width,height), fp1=(bucket_cap,path_count,0,0),
+// fp2=(clear_r,clear_g,clear_b,clear_a).
+layout(std430, binding = 6) readonly buffer FineParams { vec4 fp0; vec4 fp1; vec4 fp2; };
+layout(std430, binding = 7) readonly buffer OverflowBuf { uint overflow[]; };
+layout(std430, binding = 8) readonly buffer TilePathBuf { uint tile_path[]; };
+layout(std430, binding = 9) readonly buffer TilePathCountBuf { uint tile_path_count[]; };
+layout(binding = 10, rgba8) uniform writeonly image2D out_image;
+
+shared vec4 sh_a[CAP];
+shared float sh_path[CAP];
+shared uint sh_pathid[PATHS_PER_TILE];
+
+bool filled(int w, int rule) {
+    return rule == 0 ? (w != 0) : ((w & 1) != 0);
+}
+
+int seg_dir(vec4 s) {
+    return s.w > s.y ? 1 : (s.w < s.y ? -1 : 0);
+}
+
+float seg_x(vec4 s, float y) {
+    float dy = s.w - s.y;
+    if (abs(dy) < 1e-9) { return s.x; }
+    return s.x + (y - s.y) * (s.z - s.x) / dy;
+}
+
+bool clip_rect(vec4 s, float xlo, float xhi, float ylo, float yhi, out float t0, out float t1) {
+    t0 = 0.0;
+    t1 = 1.0;
+    float dx = s.z - s.x;
+    float dy = s.w - s.y;
+    for (int e = 0; e < 4; e++) {
+        float p = 0.0;
+        float q = 0.0;
+        if (e == 0) { p = -dx; q = s.x - xlo; }
+        else if (e == 1) { p = dx; q = xhi - s.x; }
+        else if (e == 2) { p = -dy; q = s.y - ylo; }
+        else { p = dy; q = yhi - s.y; }
+        if (abs(p) < 1e-9) {
+            if (q < 0.0) { return false; }
+        } else {
+            float r = q / p;
+            if (p < 0.0) { if (r > t1) { return false; } if (r > t0) { t0 = r; } }
+            else { if (r < t0) { return false; } if (r < t1) { t1 = r; } }
+        }
+    }
+    return true;
+}
+
+float path_coverage(int gs, int ge, float px, float py, float x0, float y0, int bd, int rule) {
+    float cx = px + 0.5;
+    float cy = py + 0.5;
+    int w = bd;
+    int w_left_delta = 0;
+    for (int k = gs; k < ge; k++) {
+        vec4 s = sh_a[k];
+        int d = seg_dir(s);
+        if (d == 0) { continue; }
+        float dx = s.z - s.x;
+        float dy = s.w - s.y;
+        if (abs(dx) > 1e-9) {
+            float t = (x0 - s.x) / dx;
+            if (t >= 0.0 && t < 1.0) {
+                float yc = s.y + t * dy;
+                if (yc >= y0 && yc < cy) { w += d; }
+            }
+        }
+        if (abs(dy) > 1e-9) {
+            float t = (cy - s.y) / dy;
+            if (t >= 0.0 && t < 1.0) {
+                float xc = s.x + t * dx;
+                if (xc >= x0 && xc < cx) {
+                    w += d;
+                    if (xc >= px) { w_left_delta += d; }
+                }
+            }
+        }
+    }
+    float cov = filled(w - w_left_delta, rule) ? 1.0 : 0.0;
+    for (int i = gs; i < ge; i++) {
+        vec4 s = sh_a[i];
+        int d = seg_dir(s);
+        if (d == 0) { continue; }
+        float t0;
+        float t1;
+        if (!clip_rect(s, px, px + 1.0, py, py + 1.0, t0, t1)) { continue; }
+        float dx = s.z - s.x;
+        float dy = s.w - s.y;
+        float ya = s.y + t0 * dy;
+        float yb = s.y + t1 * dy;
+        float xa = s.x + t0 * dx;
+        float xb = s.x + t1 * dx;
+        float R = (yb - ya) * (px + 1.0 - 0.5 * (xa + xb));
+        float xi = seg_x(s, cy);
+        // Winding just left of segment i: start from the center winding and
+        // walk left to xi, crossing segment i itself (when xi < cx) plus any
+        // other segment whose scanline crossing lies between xi and cx.
+        int wl = xi < cx ? w - d : w;
+        for (int j = gs; j < ge; j++) {
+            if (j == i) { continue; }
+            vec4 sj = sh_a[j];
+            int dj = seg_dir(sj);
+            if (dj == 0) { continue; }
+            float dyj = sj.w - sj.y;
+            if (abs(dyj) < 1e-9) { continue; }
+            float tj = (cy - sj.y) / dyj;
+            if (tj < 0.0 || tj >= 1.0) { continue; }
+            float xj = sj.x + tj * (sj.z - sj.x);
+            if (xj < x0 || xj >= x0 + 16.0) { continue; }
+            if (xi < cx) {
+                if (xj > xi && xj < cx) { wl -= dj; }
+            } else {
+                if (xj > cx && xj < xi) { wl += dj; }
+            }
+        }
+        float sgn = (filled(wl + d, rule) ? 1.0 : 0.0) - (filled(wl, rule) ? 1.0 : 0.0);
+        cov += sgn * R;
+    }
+    return clamp(cov, 0.0, 1.0);
+}
+
+float tile_t(float t, int mode) {
+    if (mode == 1) { return fract(t); }
+    if (mode == 2) {
+        float m = mod(t, 2.0);
+        return m > 1.0 ? 2.0 - m : m;
+    }
+    if (mode == 3) { return t; }
+    return clamp(t, 0.0, 1.0);
+}
+
+vec4 sample_stops(int base, int n, float t) {
+    if (n <= 0) { return vec4(0.0); }
+    if (t <= grad[base]) {
+        return vec4(grad[base + 1], grad[base + 2], grad[base + 3], grad[base + 4]);
+    }
+    for (int i = 1; i < n; i++) {
+        float oi = grad[base + i * 5];
+        if (t <= oi) {
+            float op = grad[base + (i - 1) * 5];
+            float f = (t - op) / max(oi - op, 1e-9);
+            vec4 cp = vec4(grad[base + (i - 1) * 5 + 1], grad[base + (i - 1) * 5 + 2], grad[base + (i - 1) * 5 + 3], grad[base + (i - 1) * 5 + 4]);
+            vec4 ci = vec4(grad[base + i * 5 + 1], grad[base + i * 5 + 2], grad[base + i * 5 + 3], grad[base + i * 5 + 4]);
+            return mix(cp, ci, clamp(f, 0.0, 1.0));
+        }
+    }
+    int l = base + (n - 1) * 5;
+    return vec4(grad[l + 1], grad[l + 2], grad[l + 3], grad[l + 4]);
+}
+
+vec4 brush_color(int path, vec2 p) {
+    vec4 b0 = brush[path * 5 + 0];
+    vec4 b1 = brush[path * 5 + 1];
+    vec4 b2 = brush[path * 5 + 2];
+    vec4 b3 = brush[path * 5 + 3];
+    int kind = int(b0.x + 0.5);
+    if (kind == 0) { return b1; }
+    int n = int(b0.w + 0.5);
+    int base = int(b3.x + 0.5);
+    int tm = int(b3.y + 0.5);
+    float t = 0.0;
+    if (kind == 1) {
+        vec2 e0 = b2.xy;
+        vec2 dd = b2.zw - e0;
+        t = dot(p - e0, dd) / max(dot(dd, dd), 1e-9);
+    } else if (kind == 2) {
+        t = length(p - b2.xy) / max(b2.z, 1e-9);
+    } else {
+        vec2 c = b2.xy;
+        float ang = atan(p.y - c.y, p.x - c.x);
+        if (ang < 0.0) { ang += 6.28318530718; }
+        float a0 = b2.z;
+        float a1 = b2.w;
+        t = (ang - a0) / max(a1 - a0, 1e-9);
+    }
+    if (tm == 3 && (t < 0.0 || t > 1.0)) { return vec4(0.0); }
+    return sample_stops(base, n, tile_t(t, tm));
+}
+
+float blend_ch(int mode, float cb, float cs) {
+    if (mode == 12) { return cb * cs; }
+    if (mode == 13) { return cb + cs - cb * cs; }
+    if (mode == 14) { return min(cb, cs); }
+    if (mode == 15) { return max(cb, cs); }
+    if (mode == 22) { return abs(cb - cs); }
+    if (mode == 23) { return cb + cs - 2.0 * cb * cs; }
+    if (mode == 24) { return cb * cs; }
+    if (mode == 17 || mode == 20) {
+        float x = mode == 17 ? cb : cs;
+        float y = mode == 17 ? cs : cb;
+        if (x <= 0.5) { return y * (2.0 * x); }
+        return y + (2.0 * x - 1.0) - y * (2.0 * x - 1.0);
+    }
+    if (mode == 18) {
+        if (cb == 0.0) { return 0.0; }
+        if (cs >= 1.0) { return 1.0; }
+        return min(1.0, cb / (1.0 - cs));
+    }
+    if (mode == 19) {
+        if (cb >= 1.0) { return 1.0; }
+        if (cs <= 0.0) { return 0.0; }
+        return 1.0 - min(1.0, (1.0 - cb) / cs);
+    }
+    if (mode == 21) {
+        if (cs <= 0.5) { return cb - (1.0 - 2.0 * cs) * cb * (1.0 - cb); }
+        float d = cb <= 0.25 ? ((16.0 * cb - 12.0) * cb * cb + 4.0 * cb) : sqrt(cb);
+        return cb + (2.0 * cs - 1.0) * (d - cb);
+    }
+    return cs;
+}
+
+vec4 blend_pixel(int mode, vec4 src, vec4 dst) {
+    float as = src.a;
+    float ab = dst.a;
+    if (mode == 0) { return src + dst * (1.0 - as); }
+    if (mode == 1) { return src; }
+    if (mode == 2) { return dst; }
+    if (mode == 3) { return dst + src * (1.0 - ab); }
+    if (mode == 4) { return src * ab; }
+    if (mode == 5) { return dst * as; }
+    if (mode == 6) { return src * (1.0 - ab); }
+    if (mode == 7) { return dst * (1.0 - as); }
+    if (mode == 8) { return src * ab + dst * (1.0 - as); }
+    if (mode == 9) { return dst * as + src * (1.0 - ab); }
+    if (mode == 10) { return src * (1.0 - ab) + dst * (1.0 - as); }
+    if (mode == 11) { return min(src + dst, vec4(1.0)); }
+    if (mode == 16) { return vec4(0.0); }
+    vec3 cs = as > 0.0 ? src.rgb / as : vec3(0.0);
+    vec3 cb = ab > 0.0 ? dst.rgb / ab : vec3(0.0);
+    vec3 B = vec3(blend_ch(mode, cb.r, cs.r), blend_ch(mode, cb.g, cs.g), blend_ch(mode, cb.b, cs.b));
+    vec3 co = cs * as * (1.0 - ab) + cb * ab * (1.0 - as) + as * ab * B;
+    float ao = as + ab * (1.0 - as);
+    return vec4(co, ao);
+}
+
+void main() {
+    ivec2 tile = ivec2(gl_WorkGroupID.xy);
+    int lid = int(gl_LocalInvocationID.y) * 16 + int(gl_LocalInvocationID.x);
+    int n_cols = int(fp0.x + 0.5);
+    float width = fp0.z;
+    float height = fp0.w;
+    uint cap = uint(fp1.x + 0.5);
+    uint tile_idx = uint(tile.y * n_cols + tile.x);
+    uint count = tile_cursor[tile_idx];
+    if (count > uint(CAP)) { count = uint(CAP); }
+    uint tp_count = tile_path_count[tile_idx];
+    if (tp_count > uint(PATHS_PER_TILE)) { tp_count = uint(PATHS_PER_TILE); }
+    for (uint off = 0u; off < uint(CAP); off += 256u) {
+        uint idx = uint(lid) + off;
+        if (idx < count) {
+            uint li = tile_segs[tile_idx * cap + idx];
+            sh_a[idx] = lines[li].a;
+            sh_path[idx] = lines[li].b.x;
+        }
+    }
+    if (lid < int(tp_count)) {
+        sh_pathid[lid] = tile_path[tile_idx * uint(PATHS_PER_TILE) + uint(lid)];
+    }
+    barrier();
+    // Sort the tile's path ids ascending (painter's order) — one thread, tiny.
+    if (lid == 0) {
+        for (uint i = 1u; i < tp_count; i++) {
+            uint key = sh_pathid[i];
+            int j = int(i) - 1;
+            while (j >= 0 && sh_pathid[j] > key) {
+                sh_pathid[j + 1] = sh_pathid[j];
+                j--;
+            }
+            sh_pathid[j + 1] = key;
+        }
+    }
+    barrier();
+    int px = tile.x * 16 + int(gl_LocalInvocationID.x);
+    int py = tile.y * 16 + int(gl_LocalInvocationID.y);
+    if (float(px) >= width || float(py) >= height) { return; }
+    vec4 acc = vec4(fp2.rgb * fp2.a, fp2.a);
+    float x0 = float(tile.x * 16);
+    float y0 = float(tile.y * 16);
+    vec2 pc = vec2(float(px) + 0.5, float(py) + 0.5);
+    int ly = int(gl_LocalInvocationID.y);
+    // Walk the sorted segment bucket once, mapping each path to its range.
+    int seg_cursor = 0;
+    for (uint ps = 0u; ps < tp_count; ps++) {
+        int path = int(sh_pathid[ps]);
+        // Advance to this path's contiguous range in the sorted bucket.
+        while (seg_cursor < int(count) && int(sh_path[seg_cursor]) < path) { seg_cursor++; }
+        int gs = seg_cursor;
+        while (seg_cursor < int(count) && int(sh_path[seg_cursor]) == path) { seg_cursor++; }
+        int ge = seg_cursor;
+        vec4 b0 = brush[path * 5 + 0];
+        int rule = int(b0.z + 0.5);
+        int mode = int(b0.y + 0.5);
+        vec4 clip = brush[path * 5 + 4];
+        if (pc.x < clip.x || pc.x >= clip.z || pc.y < clip.y || pc.y >= clip.w) {
+            continue;
+        }
+        // Backdrop is stored at the path's registration slot (path-bin append
+        // order), not its sorted painter position — look the slot up by id.
+        uint slot = ps;
+        for (uint s = 0u; s < tp_count; s++) {
+            if (tile_path[tile_idx * uint(PATHS_PER_TILE) + s] == uint(path)) {
+                slot = s;
+                break;
+            }
+        }
+        int bd = backdrop_path[(tile_idx * uint(PATHS_PER_TILE) + slot) * 16u + uint(ly)];
+        float cov = path_coverage(gs, ge, float(px), float(py), x0, y0, bd, rule);
+        if (cov > 0.0) {
+            vec4 sc = brush_color(path, pc);
+            sc = vec4(sc.rgb * sc.a * cov, sc.a * cov);
+            acc = blend_pixel(mode, sc, acc);
+        }
+    }
+    imageStore(out_image, ivec2(px, py), clamp(acc, 0.0, 1.0));
+}
