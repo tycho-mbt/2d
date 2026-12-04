@@ -5740,6 +5740,16 @@ fn Renderer2D::replay_op(
             Some(_) => continue
             None => ()
           }
+          // COLRv0/v1 vector color glyphs render as native path/gradient ops.
+          if g.font.is_colr_glyph(g.glyph_id) {
+            self.flush_prims(cmd)
+            let gc = Canvas::new()
+            gc.translate(pos.x + g.x, pos.y + g.baseline_y)
+            let _ = g.font.render_colr_glyph(gc, g.glyph_id, g.font_size, g.color)
+            self.replay_ops(cmd, gc.finish())
+            self.flush_path_batch(cmd)
+            continue
+          }
           match self.color_glyph_for(g.font, g.codepoint, g.font_size) {
             Some(cg) => {
               let scale = g.font_size / Float::from_int(cg.ppem)
@@ -5776,13 +5786,29 @@ fn Renderer2D::replay_op(
               )
             }
             None => {
-              let ge = self.glyph_cache.get_or_rasterize_styled(
+              // 4x horizontal subpixel positioning for small axis-aligned text:
+              // bake the fractional device x into the glyph bitmap phase and
+              // snap the quad to an integer device column, keeping advances
+              // crisp instead of relying on bilinear smearing of the bitmap.
+              let m = self.cur_transform
+              let dev_x = m.a * (pos.x + g.x) + m.tx
+              let mut phase = 0
+              let mut base_x = pos.x + g.x
+              if m.is_axis_aligned() &&
+                g.font_size <= (48.0 : Float) &&
+                m.a != (0.0 : Float) {
+                let snapped = dev_x.floor()
+                phase = ((dev_x - snapped) * (4.0 : Float) + (0.5 : Float)).to_int() & 3
+                base_x = (snapped - m.tx) / m.a
+              }
+              let ge = self.glyph_cache.get_or_rasterize_subpixel(
                 g.font,
                 g.glyph_id,
                 g.codepoint,
                 g.font_size,
                 g.bold,
                 g.italic,
+                phase,
               )
               if ge.width > 0 && ge.height > 0 {
                 let glyph_kind = if ge.is_msdf {
@@ -5799,7 +5825,9 @@ fn Renderer2D::replay_op(
                 } else {
                   self.set_glyph_page(cmd, ge.page)
                 }
-                let gx = pos.x + g.x + Float::from_int(ge.offset_x)
+                // MSDF scales continuously, so keep its fractional placement.
+                let place_x = if ge.is_msdf { pos.x + g.x } else { base_x }
+                let gx = place_x + Float::from_int(ge.offset_x)
                 let gy = pos.y + g.baseline_y + Float::from_int(ge.offset_y)
                 self.emit_prim(
                   cmd,

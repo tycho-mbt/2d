@@ -441,6 +441,15 @@ fn ColrData::render_paint(
 }
 
 ///|
+// Cheap COLR membership test (no reverse-cmap scan) for the renderer hot path.
+pub fn FontFace::is_colr_glyph(self : FontFace, gid : Int) -> Bool {
+  match self.colr {
+    Some(c) => c.has_glyph(gid)
+    None => false
+  }
+}
+
+///|
 // Render a color glyph's vector layers onto `canvas` at the current origin.
 // Returns true when a COLR definition was found and drawn.
 pub fn FontFace::render_colr_glyph(

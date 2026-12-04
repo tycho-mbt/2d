@@ -698,6 +698,17 @@ vec4 apply_inline_cf(vec4 c) {
   return vec4(vec3(r, g, b) * a, a);
 }
 
+// Gamma-corrected text coverage (Skia SkMaskGamma idea). Linear coverage blended
+// onto an sRGB surface makes dark ink look thin/grey and light ink look heavy.
+// Dark foreground (low luma) gets a gamma < 1 that lifts mid coverage (stem
+// darkening); light foreground gets gamma > 1 that converges edges, keeping
+// stroke weight consistent across themes.
+float text_coverage_gamma(float cov, vec3 rgb) {
+  float lum = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
+  float g = mix(0.9, 1.1, lum);
+  return pow(cov, g);
+}
+
 // Full per-prim shading; `main` wraps this with the inline color filter so
 // every early return still goes through it.
 vec4 shade() {
@@ -748,6 +759,7 @@ vec4 shade() {
 #else
     float ga = texture(u_glyph_atlas, clamp(v_uv, v_uv_rect.xy, v_uv_rect.zw)).r;
 #endif
+    ga = text_coverage_gamma(ga, v_fill.rgb);
     float a = v_fill.a * ga * clip_cov;
     return vec4(v_fill.rgb * a, a);
   }
@@ -801,6 +813,7 @@ vec4 shade() {
   if (kind == 3) {
     // R8 glyph atlas tinted by v_fill
     float ga = texture(u_glyph_atlas, clamp(v_uv, v_uv_rect.xy, v_uv_rect.zw)).r;
+    ga = text_coverage_gamma(ga, v_fill.rgb);
     float a = v_fill.a * ga * cov;
     return vec4(v_fill.rgb * a, a);
   }

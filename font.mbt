@@ -758,12 +758,14 @@ fn rasterize_ttf_glyph_gid(
 
 ///|
 // Rasterize a glyph from either glyf (quadratic) or CFF/CFF2 (cubic) outlines.
+// `ox` shifts the outline horizontally (in px) for 4x subpixel phase caching.
 fn rasterize_outline_glyph(
   t : TtfData,
   cff : CffData?,
   gid : Int,
   size_px : Float,
   coords : Array[Float],
+  ox? : Double = 0.0,
 ) -> (Int, Int, Int, Int, Bytes) {
   if gid <= 0 {
     return (0, 0, 0, 0, b"")
@@ -771,10 +773,10 @@ fn rasterize_outline_glyph(
   let scale = size_px.to_double() / t.units_per_em.to_double()
   let edges : Array[RasterEdge] = []
   match cff {
-    Some(c) => cff_collect_edges(c, gid, scale, 0.0, 0.0, coords, edges)
+    Some(c) => cff_collect_edges(c, gid, scale, ox, 0.0, coords, edges)
     None =>
       if t.glyf_off >= 0 && t.loca_off >= 0 {
-        collect_ttf_edges(t, gid, scale, 0.0, 0.0, coords, edges, 0)
+        collect_ttf_edges(t, gid, scale, ox, 0.0, coords, edges, 0)
       }
   }
   rasterize_edges(edges)
@@ -2184,7 +2186,7 @@ pub fn GlyphCache::get_or_rasterize(
   cp : Int,
   size_px : Float,
 ) -> GlyphEntry raise @rhi.RhiError {
-  self.get_or_rasterize_impl(font, cp, -1, size_px, false, false)
+  self.get_or_rasterize_impl(font, cp, -1, size_px, false, false, 0)
 }
 
 ///|
@@ -2195,7 +2197,7 @@ pub fn GlyphCache::get_or_rasterize_gid(
   cp : Int,
   size_px : Float,
 ) -> GlyphEntry raise @rhi.RhiError {
-  self.get_or_rasterize_impl(font, cp, gid, size_px, false, false)
+  self.get_or_rasterize_impl(font, cp, gid, size_px, false, false, 0)
 }
 
 ///|
@@ -2208,7 +2210,24 @@ pub fn GlyphCache::get_or_rasterize_styled(
   bold : Bool,
   italic : Bool,
 ) -> GlyphEntry raise @rhi.RhiError {
-  self.get_or_rasterize_impl(font, cp, gid, size_px, bold, italic)
+  self.get_or_rasterize_impl(font, cp, gid, size_px, bold, italic, 0)
+}
+
+///|
+// 4x horizontal subpixel variant: `phase` (0..3) shifts the rasterized outline
+// by phase/4 px so the renderer can snap the quad to an integer device position
+// while keeping fractional advance precision. Used for small axis-aligned text.
+pub fn GlyphCache::get_or_rasterize_subpixel(
+  self : GlyphCache,
+  font : FontFace,
+  gid : Int,
+  cp : Int,
+  size_px : Float,
+  bold : Bool,
+  italic : Bool,
+  phase : Int,
+) -> GlyphEntry raise @rhi.RhiError {
+  self.get_or_rasterize_impl(font, cp, gid, size_px, bold, italic, phase)
 }
 
 ///|
@@ -2299,6 +2318,7 @@ fn GlyphCache::get_or_rasterize_impl(
   size_px : Float,
   bold : Bool,
   italic : Bool,
+  phase : Int,
 ) -> GlyphEntry raise @rhi.RhiError {
   // Quantize the requested size to 1/4 px. This keeps animated/zoomed text from
   // re-rasterizing on every integer step while staying small enough to be
@@ -2318,14 +2338,18 @@ fn GlyphCache::get_or_rasterize_impl(
   let use_sdf = gid > 0 &&
     self.msdf_enabled &&
     px_size >= self.msdf_min_size
+  // 4x horizontal subpixel phase (0..3). Only the coverage path uses it; MSDF
+  // entries scale continuously so a phase would be redundant.
+  let ph = if use_sdf { 0 } else { phase & 3 }
+  let phase_key = if ph != 0 { ":p\{ph}" } else { "" }
   // SDF entries are generated once at a fixed base size and scaled on read,
   // so zoomed/animated text reuses the distance field.
   let key = if use_sdf {
     "\{font.id}:g\{gid}:msdf\{style_key}"
   } else if gid > 0 {
-    "\{font.id}:g\{gid}:\{q4}\{style_key}"
+    "\{font.id}:g\{gid}:\{q4}\{style_key}\{phase_key}"
   } else {
-    "\{font.id}:\{cp}:\{q4}\{style_key}"
+    "\{font.id}:\{cp}:\{q4}\{style_key}\{phase_key}"
   }
   match self.entries.get(key) {
     Some(e) => {
@@ -2378,9 +2402,10 @@ fn GlyphCache::get_or_rasterize_impl(
   } else {
     font.advance_width(cp, raster_size)
   }
+  let sub_ox = Float::from_int(ph).to_double() * (0.25 : Double)
   let (ox0, oy0, gw0, gh0, pixels0) = match font.ttf {
     Some(t) => if gid > 0 {
-      rasterize_outline_glyph(t, font.cff, gid, raster_size, font.normalized_coords())
+      rasterize_outline_glyph(t, font.cff, gid, raster_size, font.normalized_coords(), ox=sub_ox)
     } else {
       rasterize_outline_glyph(
         t,
@@ -2388,6 +2413,7 @@ fn GlyphCache::get_or_rasterize_impl(
         ttf_glyph_id(t, cp),
         raster_size,
         font.normalized_coords(),
+        ox=sub_ox,
       )
     }
     None => rasterize_builtin_glyph(cp, raster_size)
