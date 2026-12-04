@@ -12,6 +12,10 @@ import {
 // Values
 pub const BLEND_MODES : Int32 = 29
 
+pub fn bidi_is_bracket(Int32) -> Bool
+
+pub fn bidi_mirror(Int32) -> Int32
+
 pub fn blend_straight(BlendMode2D, Color, Color) -> Color
 
 pub fn build_pass_graph(DisplayList, Rect, damage? : Rect) -> PassGraph
@@ -37,6 +41,12 @@ pub fn flatten_path_contours(Path, Matrix3, tolerance? : Float) -> Array[(Array[
 pub fn gamut_convert_linear(Gamut, Gamut, Float, Float, Float) -> (Float, Float, Float)
 
 pub fn gradient_space_code(GradientColorSpace) -> Float
+
+pub fn is_grapheme_extend(Int32) -> Bool
+
+pub fn line_break_class(Int32) -> Int32
+
+pub fn line_break_opportunity(Int32, Int32) -> Bool
 
 pub fn linear_channel_to_srgb(Float) -> Float
 
