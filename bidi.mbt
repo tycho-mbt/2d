@@ -117,15 +117,15 @@ fn bidi_strong_dir(t : Int) -> Int {
 }
 
 ///|
-fn bidi_visual_order(
+// Resolve UAX #9 embedding levels for chars[rs..re] (W1-W7, N1/N2, I1/I2).
+fn bidi_levels(
   chars : Array[LayoutChar],
   rs : Int,
   re : Int,
 ) -> Array[Int] {
   let n = re - rs
-  let order : Array[Int] = []
   if n <= 0 {
-    return order
+    return []
   }
   let types = Array::make(n, BIDI_L)
   let mut base = 0
@@ -256,11 +256,25 @@ fn bidi_visual_order(
       }
     }
   }
+  levels
+}
 
+///|
+fn bidi_visual_order(
+  chars : Array[LayoutChar],
+  rs : Int,
+  re : Int,
+) -> Array[Int] {
+  let n = re - rs
+  let order : Array[Int] = []
+  if n <= 0 {
+    return order
+  }
+  let levels = bidi_levels(chars, rs, re)
   for k = 0; k < n; k = k + 1 {
     order.push(rs + k)
   }
-  let mut max_level = base
+  let mut max_level = 0
   let mut lowest_odd = 1000
   for k = 0; k < n; k = k + 1 {
     if levels[k] > max_level {

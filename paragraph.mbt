@@ -750,6 +750,7 @@ pub fn Paragraph::layout(self : Paragraph, max_width : Float) -> Unit {
     }
     // UAX #9 subset: weak/neutral resolution + implicit levels + reorder.
     let order = bidi_visual_order(chars, rs, end_idx)
+    let levels = bidi_levels(chars, rs, end_idx)
     let x_start = match self.pstyle.align {
       TextAlign::Left => (0.0 : Float)
       TextAlign::Justify => (0.0 : Float)
@@ -772,6 +773,10 @@ pub fn Paragraph::layout(self : Paragraph, max_width : Float) -> Unit {
     for oi2 = 0; oi2 < order.length(); oi2 = oi2 + 1 {
       let k = order[oi2]
       let ch = chars[k]
+      // UAX #9 BD16: mirror paired brackets in odd (RTL) embedding levels.
+      let lvl = if k - rs < levels.length() { levels[k - rs] } else { 0 }
+      let mcp = if lvl % 2 == 1 { bidi_mirror(ch.cp) } else { ch.cp }
+      let mgid = if mcp != ch.cp { ch.font.glyph_id(mcp) } else { ch.glyph_id }
       for si = ch.source_start; si < ch.source_end; si = si + 1 {
         self.char_x[si] = cx
         self.char_line[si] = li
@@ -803,8 +808,8 @@ pub fn Paragraph::layout(self : Paragraph, max_width : Float) -> Unit {
         None =>
           if !ch.is_space && !ch.is_newline && ch.cp != 0x00AD {
             self.glyphs.push({
-              codepoint: ch.cp,
-              glyph_id: ch.glyph_id,
+              codepoint: mcp,
+              glyph_id: mgid,
               font: ch.font,
               font_size: ch.style.font_size,
               x: cx,
