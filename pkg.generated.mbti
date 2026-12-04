@@ -511,6 +511,14 @@ pub fn ColorFilter::is_inline_capable(Self) -> Bool
 pub fn ColorFilter::saturation_matrix(Float) -> FixedArray[Float]
 
 #derive(Eq, @debug.Debug)
+pub(all) enum ColorGlyphKind {
+  Uncolored
+  CbdtBitmap
+  ColrV0
+  ColrV1
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) enum ColorSpace {
   SRGB
   LinearSRGB
@@ -760,11 +768,15 @@ pub fn FontFace::advance_width(Self, Int32, Float) -> Float
 pub fn FontFace::arabic_form_gid(Self, Int32, Int32) -> Int32?
 pub fn FontFace::builtin() -> Self
 pub fn FontFace::clear_variations(Self) -> Unit
+pub fn FontFace::collection_count(Bytes) -> Int32
 pub fn FontFace::color_bitmap(Self, Int32, Float) -> ColorBitmap?
 pub fn FontFace::color_glyph(Self, Int32, Float, decoder? : (Bytes) -> DecodedImage?) -> (ColorBitmap, DecodedImage)?
+pub fn FontFace::color_glyph_kind(Self, Int32) -> ColorGlyphKind
+pub fn FontFace::from_bytes(Bytes, face_index? : Int32) -> Self?
 pub fn FontFace::from_ttf_bytes(Bytes) -> Self?
 pub fn FontFace::glyph_advance(Self, Int32, Float) -> Float
 pub fn FontFace::glyph_id(Self, Int32) -> Int32
+pub fn FontFace::glyph_path(Self, Int32, Float) -> Path?
 pub fn FontFace::gpos_kern(Self, Int32, Int32, Float) -> Float
 pub fn FontFace::has_color_bitmap(Self, Int32) -> Bool
 pub fn FontFace::has_glyph(Self, Int32) -> Bool
@@ -779,7 +791,9 @@ pub fn FontFace::ligate_glyphs(Self, Array[Int32]) -> Array[(Int32, Int32)]
 pub fn FontFace::metrics(Self, Float) -> (Float, Float, Float)
 pub fn FontFace::normalized_coord(Self, String) -> Float
 pub fn FontFace::normalized_coords(Self) -> Array[Float]
+pub fn FontFace::outline_format(Self) -> FontOutlineFormat
 pub fn FontFace::rasterize_bitmap(Self, Int32, Int32, Float, Bool, Bool) -> (Int32, Int32, Int32, Int32, Bytes)
+pub fn FontFace::render_colr_glyph(Self, Canvas, Int32, Float, Color, palette_index? : Int32) -> Bool
 pub fn FontFace::rlig_ligate(Self, Array[Int32]) -> Array[(Int32, Int32)]
 pub fn FontFace::set_variation(Self, String, Float) -> Unit
 pub fn FontFace::variation_axes(Self) -> Array[FontVariationAxis]
@@ -798,6 +812,13 @@ pub(all) struct FontFeature {
   value : Int32
 }
 pub fn FontFeature::new(String, value? : Int32) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum FontOutlineFormat {
+  TrueTypeGlyf
+  Cff1
+  Cff2
+}
 
 pub(all) struct FontVariationAxis {
   tag : String

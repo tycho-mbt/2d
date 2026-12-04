@@ -70,15 +70,20 @@ priv struct TtfData {
   avar_off : Int
   gvar_off : Int
   hvar_off : Int
+  // CFF / CFF2 outline tables and COLR/CPAL color tables, -1 when absent.
+  cff_off : Int
+  cff2_off : Int
+  colr_off : Int
+  cpal_off : Int
 }
 
 ///|
-fn parse_ttf(bytes : Bytes) -> TtfData? {
-  if bytes.length() < 12 {
+fn parse_ttf(bytes : Bytes, dir_off? : Int = 0) -> TtfData? {
+  if bytes.length() < dir_off + 12 {
     return None
   }
-  let num_tables = be_u16(bytes, 4)
-  if bytes.length() < 12 + num_tables * 16 {
+  let num_tables = be_u16(bytes, dir_off + 4)
+  if bytes.length() < dir_off + 12 + num_tables * 16 {
     return None
   }
   let mut head_off = -1
@@ -98,8 +103,12 @@ fn parse_ttf(bytes : Bytes) -> TtfData? {
   let mut avar_off = -1
   let mut gvar_off = -1
   let mut hvar_off = -1
+  let mut cff_off = -1
+  let mut cff2_off = -1
+  let mut colr_off = -1
+  let mut cpal_off = -1
   for i = 0; i < num_tables; i = i + 1 {
-    let rec = 12 + i * 16
+    let rec = dir_off + 12 + i * 16
     let off = be_i32(bytes, rec + 8)
     if tag_eq(bytes, rec, "head") { head_off = off }
     else if tag_eq(bytes, rec, "hhea") { hhea_off = off }
@@ -118,13 +127,21 @@ fn parse_ttf(bytes : Bytes) -> TtfData? {
     else if tag_eq(bytes, rec, "avar") { avar_off = off }
     else if tag_eq(bytes, rec, "gvar") { gvar_off = off }
     else if tag_eq(bytes, rec, "HVAR") { hvar_off = off }
+    else if tag_eq(bytes, rec, "CFF ") { cff_off = off }
+    else if tag_eq(bytes, rec, "CFF2") { cff2_off = off }
+    else if tag_eq(bytes, rec, "COLR") { colr_off = off }
+    else if tag_eq(bytes, rec, "CPAL") { cpal_off = off }
   }
   if head_off < 0 || hhea_off < 0 || maxp_off < 0 || hmtx_off < 0 ||
     cmap_off < 0 {
     return None
   }
-  // Bitmap-only color fonts (CBDT/CBLC) have no glyf/loca.
-  if (glyf_off < 0 || loca_off < 0) && (cblc_off < 0 || cbdt_off < 0) {
+  // Bitmap-only color fonts (CBDT/CBLC) have no glyf/loca; CFF/CFF2 fonts
+  // carry cubic outlines instead of glyf.
+  if (glyf_off < 0 || loca_off < 0) &&
+    (cblc_off < 0 || cbdt_off < 0) &&
+    cff_off < 0 &&
+    cff2_off < 0 {
     return None
   }
   let units_per_em = be_u16(bytes, head_off + 18)
@@ -187,6 +204,10 @@ fn parse_ttf(bytes : Bytes) -> TtfData? {
     avar_off,
     gvar_off,
     hvar_off,
+    cff_off,
+    cff2_off,
+    colr_off,
+    cpal_off,
   })
 }
 
@@ -732,6 +753,36 @@ fn rasterize_ttf_glyph_gid(
   let scale = size_px.to_double() / t.units_per_em.to_double()
   let edges : Array[RasterEdge] = []
   collect_ttf_edges(t, gid, scale, 0.0, 0.0, coords, edges, 0)
+  rasterize_edges(edges)
+}
+
+///|
+// Rasterize a glyph from either glyf (quadratic) or CFF/CFF2 (cubic) outlines.
+fn rasterize_outline_glyph(
+  t : TtfData,
+  cff : CffData?,
+  gid : Int,
+  size_px : Float,
+  coords : Array[Float],
+) -> (Int, Int, Int, Int, Bytes) {
+  if gid <= 0 {
+    return (0, 0, 0, 0, b"")
+  }
+  let scale = size_px.to_double() / t.units_per_em.to_double()
+  let edges : Array[RasterEdge] = []
+  match cff {
+    Some(c) => cff_collect_edges(c, gid, scale, 0.0, 0.0, coords, edges)
+    None =>
+      if t.glyf_off >= 0 && t.loca_off >= 0 {
+        collect_ttf_edges(t, gid, scale, 0.0, 0.0, coords, edges, 0)
+      }
+  }
+  rasterize_edges(edges)
+}
+
+///|
+// Analytical scanline rasterizer over flattened edges (4x4 supersampling).
+fn rasterize_edges(edges : Array[RasterEdge]) -> (Int, Int, Int, Int, Bytes) {
   if edges.length() == 0 {
     return (0, 0, 0, 0, b"")
   }
@@ -964,6 +1015,8 @@ pub struct FontFace {
   priv gpos : GposData?
   priv gdef : GdefData?
   priv hvar : HvarData?
+  priv cff : CffData?
+  priv colr : ColrData?
   priv var_values : Map[String, Float]
 }
 
@@ -976,13 +1029,20 @@ pub fn FontFace::builtin() -> FontFace {
     gpos: None,
     gdef: None,
     hvar: None,
+    cff: None,
+    colr: None,
     var_values: Map([]),
   }
 }
 
 ///|
 pub fn FontFace::from_ttf_bytes(bytes : Bytes) -> FontFace? {
-  match parse_ttf(bytes) {
+  FontFace::from_ttf_at(bytes, 0)
+}
+
+///|
+fn FontFace::from_ttf_at(bytes : Bytes, dir_off : Int) -> FontFace? {
+  match parse_ttf(bytes, dir_off~) {
     Some(ttf) => {
       let gdef = if ttf.gdef_off >= 0 {
         GdefData::parse(bytes, ttf.gdef_off)
@@ -1007,6 +1067,18 @@ pub fn FontFace::from_ttf_bytes(bytes : Bytes) -> FontFace? {
       } else {
         None
       }
+      let cff = if ttf.cff2_off >= 0 {
+        CffData::parse(bytes, ttf.cff2_off, true)
+      } else if ttf.cff_off >= 0 {
+        CffData::parse(bytes, ttf.cff_off, false)
+      } else {
+        None
+      }
+      let colr = if ttf.colr_off >= 0 {
+        ColrData::parse(bytes, ttf.colr_off, ttf.cpal_off)
+      } else {
+        None
+      }
       Some({
         id: alloc_font_id(),
         ttf: Some(ttf),
@@ -1014,6 +1086,8 @@ pub fn FontFace::from_ttf_bytes(bytes : Bytes) -> FontFace? {
         gpos,
         gdef,
         hvar,
+        cff,
+        colr,
         var_values: Map([]),
       })
     }
@@ -1024,6 +1098,188 @@ pub fn FontFace::from_ttf_bytes(bytes : Bytes) -> FontFace? {
 ///|
 pub fn FontFace::id(self : FontFace) -> Int {
   self.id
+}
+
+///|
+#derive(Eq, Debug)
+pub(all) enum FontOutlineFormat {
+  TrueTypeGlyf
+  Cff1
+  Cff2
+}
+
+///|
+#derive(Eq, Debug)
+pub(all) enum ColorGlyphKind {
+  Uncolored
+  CbdtBitmap
+  ColrV0
+  ColrV1
+}
+
+///|
+// Number of faces in a TrueType Collection (.ttc); 1 for a single font, 0 when
+// the bytes are not a recognized font.
+pub fn FontFace::collection_count(bytes : Bytes) -> Int {
+  if bytes.length() >= 12 && tag_eq(bytes, 0, "ttcf") {
+    be_i32(bytes, 8)
+  } else if parse_ttf(bytes) is Some(_) {
+    1
+  } else {
+    0
+  }
+}
+
+///|
+// Auto-detect TTF / OTF (CFF/CFF2) / TTC and parse the requested face index.
+pub fn FontFace::from_bytes(bytes : Bytes, face_index? : Int = 0) -> FontFace? {
+  if bytes.length() >= 12 && tag_eq(bytes, 0, "ttcf") {
+    let count = be_i32(bytes, 8)
+    if face_index < 0 || face_index >= count {
+      return None
+    }
+    let off = be_i32(bytes, 12 + face_index * 4)
+    if off < 0 || off >= bytes.length() {
+      return None
+    }
+    // TTC table offsets are absolute from the file start; only the sfnt
+    // directory lives at `off`, so parse with a shifted directory base.
+    return FontFace::from_ttf_at(bytes, off)
+  }
+  FontFace::from_ttf_bytes(bytes)
+}
+
+///|
+pub fn FontFace::outline_format(self : FontFace) -> FontOutlineFormat {
+  match self.ttf {
+    Some(t) =>
+      if t.cff2_off >= 0 {
+        FontOutlineFormat::Cff2
+      } else if t.cff_off >= 0 {
+        FontOutlineFormat::Cff1
+      } else {
+        FontOutlineFormat::TrueTypeGlyf
+      }
+    None => FontOutlineFormat::TrueTypeGlyf
+  }
+}
+
+///|
+pub fn FontFace::color_glyph_kind(self : FontFace, gid : Int) -> ColorGlyphKind {
+  match self.colr {
+    Some(c) =>
+      if c.has_glyph(gid) {
+        if c.version >= 1 {
+          ColorGlyphKind::ColrV1
+        } else {
+          ColorGlyphKind::ColrV0
+        }
+      } else {
+        ColorGlyphKind::Uncolored
+      }
+    None => {
+      let cp = self.codepoint_for_gid(gid)
+      if cp >= 0 && self.has_color_bitmap(cp) {
+        ColorGlyphKind::CbdtBitmap
+      } else {
+        ColorGlyphKind::Uncolored
+      }
+    }
+  }
+}
+
+///|
+// Reverse cmap lookup (linear scan; used only for color-kind queries).
+fn FontFace::codepoint_for_gid(self : FontFace, gid : Int) -> Int {
+  match self.ttf {
+    Some(t) => {
+      let mut cp = 32
+      while cp < 0x1FAFF {
+        if ttf_glyph_id(t, cp) == gid {
+          return cp
+        }
+        cp = cp + 1
+      }
+      -1
+    }
+    None => -1
+  }
+}
+
+///|
+// Export a glyph's vector outline at `size_px` (y-down device space) for
+// stroking / path text / COLR layer fills. CFF glyphs keep cubic curves.
+pub fn FontFace::glyph_path(self : FontFace, gid : Int, size_px : Float) -> Path? {
+  let t = match self.ttf {
+    Some(t) => t
+    None => return None
+  }
+  match self.cff {
+    Some(c) => cff_glyph_path(c, gid, size_px, t.units_per_em, self.normalized_coords())
+    None => {
+      if t.glyf_off < 0 || t.loca_off < 0 {
+        return None
+      }
+      let scale = size_px.to_double() / t.units_per_em.to_double()
+      let edges : Array[RasterEdge] = []
+      collect_ttf_edges(t, gid, scale, 0.0, 0.0, self.normalized_coords(), edges, 0)
+      if edges.length() == 0 {
+        return None
+      }
+      let pb = PathBuilder::new()
+      let mut px = 1.0e9
+      let mut py = 1.0e9
+      for e in edges {
+        if e.x0 != px || e.y0 != py {
+          let _ = pb.move_to(Float::from_double(e.x0), Float::from_double(e.y0))
+        }
+        let _ = pb.line_to(Float::from_double(e.x1), Float::from_double(e.y1))
+        px = e.x1
+        py = e.y1
+      }
+      Some(pb.build())
+    }
+  }
+}
+
+///|
+// Glyph outline in font units (y-up), used by the COLR renderer which applies
+// the size/flip transform on the canvas.
+fn FontFace::glyph_path_units(self : FontFace, gid : Int) -> Path? {
+  let t = match self.ttf {
+    Some(t) => t
+    None => return None
+  }
+  match self.cff {
+    Some(c) => cff_glyph_path_units(c, gid, self.normalized_coords())
+    None => {
+      if t.glyf_off < 0 || t.loca_off < 0 {
+        return None
+      }
+      let edges : Array[RasterEdge] = []
+      collect_ttf_edges(t, gid, 1.0, 0.0, 0.0, self.normalized_coords(), edges, 0)
+      if edges.length() == 0 {
+        return None
+      }
+      let pb = PathBuilder::new()
+      let mut px = (1.0e9 : Float)
+      let mut py = (1.0e9 : Float)
+      for e in edges {
+        // collect_ttf_edges emits y-down; negate back to font-unit y-up.
+        let x0 = Float::from_double(e.x0)
+        let y0 = Float::from_double(-e.y0)
+        let x1 = Float::from_double(e.x1)
+        let y1 = Float::from_double(-e.y1)
+        if x0 != px || y0 != py {
+          let _ = pb.move_to(x0, y0)
+        }
+        let _ = pb.line_to(x1, y1)
+        px = x1
+        py = y1
+      }
+      Some(pb.build())
+    }
+  }
 }
 
 ///|
@@ -1390,9 +1646,9 @@ pub fn FontFace::rasterize_bitmap(
 ) -> (Int, Int, Int, Int, Bytes) {
   let (ox, oy, gw, gh, pixels) = match self.ttf {
     Some(t) => if gid > 0 {
-      rasterize_ttf_glyph_gid(t, gid, size_px, coords=self.normalized_coords())
+      rasterize_outline_glyph(t, self.cff, gid, size_px, self.normalized_coords())
     } else {
-      rasterize_ttf_glyph(t, cp, size_px, coords=self.normalized_coords())
+      rasterize_outline_glyph(t, self.cff, ttf_glyph_id(t, cp), size_px, self.normalized_coords())
     }
     None => rasterize_builtin_glyph(cp, size_px)
   }
@@ -2124,18 +2380,14 @@ fn GlyphCache::get_or_rasterize_impl(
   }
   let (ox0, oy0, gw0, gh0, pixels0) = match font.ttf {
     Some(t) => if gid > 0 {
-      rasterize_ttf_glyph_gid(
-        t,
-        gid,
-        raster_size,
-        coords=font.normalized_coords(),
-      )
+      rasterize_outline_glyph(t, font.cff, gid, raster_size, font.normalized_coords())
     } else {
-      rasterize_ttf_glyph(
+      rasterize_outline_glyph(
         t,
-        cp,
+        font.cff,
+        ttf_glyph_id(t, cp),
         raster_size,
-        coords=font.normalized_coords(),
+        font.normalized_coords(),
       )
     }
     None => rasterize_builtin_glyph(cp, raster_size)
