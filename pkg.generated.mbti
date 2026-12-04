@@ -1088,6 +1088,7 @@ pub(all) enum PaintStyle {
 pub struct Paragraph {
   // private fields
 }
+pub fn Paragraph::decoration_lines(Self) -> Array[TextDecorationLine]
 pub fn Paragraph::from_placed_glyphs(Array[PlacedGlyph], Float, Float) -> Self
 pub fn Paragraph::from_text_blob(TextBlob) -> Self
 pub fn Paragraph::get_boxes_for_range(Self, Int32, Int32) -> Array[Rect]
@@ -1328,6 +1329,9 @@ pub(all) struct PlacedGlyph {
   image : Image2D?
   image_w : Float
   image_h : Float
+  foreground_paint : Paint?
+  background_color : Color?
+  shadows : Array[BoxShadow]
 }
 
 #derive(Eq, @debug.Debug)
@@ -1570,6 +1574,15 @@ pub(all) struct TextDecoration {
   thickness_scale : Float
 }
 pub fn TextDecoration::new(underline? : Bool, overline? : Bool, line_through? : Bool, style? : TextDecorationStyle, color? : Color, thickness_scale? : Float) -> Self
+
+pub(all) struct TextDecorationLine {
+  x : Float
+  y : Float
+  width : Float
+  thickness : Float
+  color : Color
+  style : TextDecorationStyle
+}
 
 #derive(Eq, @debug.Debug)
 pub(all) enum TextDecorationStyle {

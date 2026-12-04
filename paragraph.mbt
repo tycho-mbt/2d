@@ -275,6 +275,22 @@ pub(all) struct PlacedGlyph {
   image : Image2D?
   image_w : Float
   image_h : Float
+  // M5 rich-text paint: gradient/stroke foreground, highlight and shadows.
+  foreground_paint : Paint?
+  background_color : Color?
+  shadows : Array[BoxShadow]
+}
+
+///|
+// A resolved decoration line segment (underline / overline / line-through) in
+// paragraph-local coordinates, carrying its render style.
+pub(all) struct TextDecorationLine {
+  x : Float
+  y : Float
+  width : Float
+  thickness : Float
+  color : Color
+  style : TextDecorationStyle
 }
 
 ///|
@@ -337,6 +353,7 @@ pub struct Paragraph {
   priv char_x : Array[Float]
   priv char_line : Array[Int]
   priv underlines : Array[(Float, Float, Float, Float, Color)]
+  priv decorations : Array[TextDecorationLine]
 }
 
 ///|
@@ -403,6 +420,7 @@ pub fn ParagraphBuilder::build(self : ParagraphBuilder) -> Paragraph {
     char_x: [],
     char_line: [],
     underlines: [],
+    decorations: [],
   }
 }
 
@@ -427,6 +445,7 @@ pub fn Paragraph::from_placed_glyphs(
     char_x: [],
     char_line: [],
     underlines: [],
+    decorations: [],
   }
 }
 
@@ -443,6 +462,7 @@ pub fn Paragraph::layout(self : Paragraph, max_width : Float) -> Unit {
   self.char_x.clear()
   self.char_line.clear()
   self.underlines.clear()
+  self.decorations.clear()
 
   let chars : Array[LayoutChar] = []
   for sp in self.spans {
@@ -738,6 +758,15 @@ pub fn Paragraph::layout(self : Paragraph, max_width : Float) -> Unit {
       TextAlign::Right =>
         if mw < (1.0e8 : Float) { @tmath.max_f((0.0 : Float), mw - line_w) } else { (0.0 : Float) }
     }
+    // StrutStyle: a minimum line box independent of the glyphs present.
+    match self.pstyle.strut_height {
+      Some(sh) => {
+        if sh > max_h { max_h = sh }
+        let strut_asc = sh * (0.8 : Float)
+        if strut_asc > max_asc { max_asc = strut_asc }
+      }
+      None => ()
+    }
     let baseline = cur_y + max_asc
     let mut cx = x_start
     for oi2 = 0; oi2 < order.length(); oi2 = oi2 + 1 {
@@ -767,6 +796,9 @@ pub fn Paragraph::layout(self : Paragraph, max_width : Float) -> Unit {
             image: Some(img),
             image_w: ch.image_w,
             image_h: ch.image_h,
+            foreground_paint: ch.style.foreground_paint,
+            background_color: ch.style.background_color,
+            shadows: ch.style.shadows,
           })
         None =>
           if !ch.is_space && !ch.is_newline && ch.cp != 0x00AD {
@@ -785,17 +817,75 @@ pub fn Paragraph::layout(self : Paragraph, max_width : Float) -> Unit {
               image: None,
               image_w: (0.0 : Float),
               image_h: (0.0 : Float),
+              foreground_paint: ch.style.foreground_paint,
+              background_color: ch.style.background_color,
+              shadows: ch.style.shadows,
             })
           }
       }
-      if ch.style.underline {
-        self.underlines.push((
-          cx,
-          baseline + (2.0 : Float),
-          ch.advance + (if add_gap { gap_extra } else { (0.0 : Float) }),
-          @tmath.max_f((1.0 : Float), ch.style.font_size * (0.07 : Float)),
-          ch.style.color,
-        ))
+      // Decoration lines: legacy `underline` plus the rich TextDecoration
+      // (underline / overline / line-through with a render style).
+      let seg_w = ch.advance + (if add_gap { gap_extra } else { (0.0 : Float) })
+      let deco = ch.style.decoration
+      let dstyle = match deco {
+        Some(d) => d.style
+        None => TextDecorationStyle::Solid
+      }
+      let dscale = match deco {
+        Some(d) => d.thickness_scale
+        None => (1.0 : Float)
+      }
+      let dcolor = match deco {
+        Some(d) => match d.color {
+          Some(c) => c
+          None => ch.style.color
+        }
+        None => ch.style.color
+      }
+      let thick = @tmath.max_f((1.0 : Float), ch.style.font_size * (0.07 : Float)) * dscale
+      let want_under = ch.style.underline ||
+        (match deco {
+          Some(d) => d.underline
+          None => false
+        })
+      let want_over = match deco {
+        Some(d) => d.overline
+        None => false
+      }
+      let want_through = match deco {
+        Some(d) => d.line_through
+        None => false
+      }
+      if want_under {
+        self.underlines.push((cx, baseline + (2.0 : Float), seg_w, thick, dcolor))
+        self.decorations.push({
+          x: cx,
+          y: baseline + (2.0 : Float),
+          width: seg_w,
+          thickness: thick,
+          color: dcolor,
+          style: dstyle,
+        })
+      }
+      if want_over {
+        self.decorations.push({
+          x: cx,
+          y: baseline - ch.style.font_size * (0.78 : Float),
+          width: seg_w,
+          thickness: thick,
+          color: dcolor,
+          style: dstyle,
+        })
+      }
+      if want_through {
+        self.decorations.push({
+          x: cx,
+          y: baseline - ch.style.font_size * (0.3 : Float),
+          width: seg_w,
+          thickness: thick,
+          color: dcolor,
+          style: dstyle,
+        })
       }
       cx = cx + ch.advance + (if add_gap { gap_extra } else { (0.0 : Float) })
     }
@@ -822,6 +912,9 @@ pub fn Paragraph::layout(self : Paragraph, max_width : Float) -> Unit {
           image: None,
           image_w: (0.0 : Float),
           image_h: (0.0 : Float),
+          foreground_paint: est.foreground_paint,
+          background_color: est.background_color,
+          shadows: est.shadows,
         })
         cx = cx + eadv
       }
@@ -878,6 +971,12 @@ pub fn Paragraph::underline_rects(
   self : Paragraph,
 ) -> Array[(Float, Float, Float, Float, Color)] {
   self.underlines
+}
+
+///|
+// Rich decoration lines (underline / overline / line-through) with render style.
+pub fn Paragraph::decoration_lines(self : Paragraph) -> Array[TextDecorationLine] {
+  self.decorations
 }
 
 ///|

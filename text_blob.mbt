@@ -178,6 +178,9 @@ pub fn Paragraph::from_text_blob(blob : TextBlob) -> Paragraph {
         image: None,
         image_w: (0.0 : Float),
         image_h: (0.0 : Float),
+        foreground_paint: if r.paint.shader is Some(_) { Some(r.paint) } else { None },
+        background_color: None,
+        shadows: [],
       })
     }
   }

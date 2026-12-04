@@ -5750,6 +5750,65 @@ fn Renderer2D::replay_op(
             self.flush_path_batch(cmd)
             continue
           }
+          // Gradient / stroke foreground and drop shadows render the glyph as a
+          // vector outline so paints and blurs apply (the atlas path only tints).
+          if g.foreground_paint is Some(_) || g.shadows.length() > 0 {
+            self.flush_prims(cmd)
+            match g.font.glyph_path(g.glyph_id, g.font_size) {
+              Some(path) => {
+                let gc = Canvas::new()
+                gc.translate(pos.x + g.x, pos.y + g.baseline_y)
+                for sh in g.shadows {
+                  gc.draw_path_shadow(path, sh)
+                }
+                let paint = match g.foreground_paint {
+                  Some(p) => p
+                  None => Paint::fill(g.color)
+                }
+                gc.draw_path(path, paint)
+                self.replay_ops(cmd, gc.finish())
+                self.flush_path_batch(cmd)
+              }
+              None => ()
+            }
+            continue
+          }
+          // Background highlight behind the glyph cell.
+          match g.background_color {
+            Some(bc) => {
+              let (asc, desc, _lh) = g.font.metrics(g.font_size)
+              self.emit_prim(
+                cmd,
+                pos.x + g.x,
+                pos.y + g.baseline_y - asc,
+                g.advance,
+                asc + desc,
+                (0.0 : Float),
+                (0.0 : Float),
+                (0.0 : Float),
+                (0.0 : Float),
+                bc,
+                Color::transparent(),
+                (0.0 : Float),
+                (0.0 : Float),
+                (0.0 : Float),
+                (0.0 : Float),
+                (0.0 : Float),
+                (0.0 : Float),
+                (0.0 : Float),
+                (0.0 : Float),
+                (0.0 : Float),
+                (0.0 : Float),
+                (0.0 : Float),
+                (0.0 : Float),
+                (0.0 : Float),
+                (0.0 : Float),
+                (0.0 : Float),
+                (0.0 : Float),
+              )
+            }
+            None => ()
+          }
           match self.color_glyph_for(g.font, g.codepoint, g.font_size) {
             Some(cg) => {
               let scale = g.font_size / Float::from_int(cg.ppem)
@@ -5901,37 +5960,60 @@ fn Renderer2D::replay_op(
             None => ()
           }
         }
-        for ul in para.underline_rects() {
-          let (ux, uy, uw, uh, ucol) = ul
-          self.emit_prim(
-            cmd,
-            pos.x + ux,
-            pos.y + uy,
-            uw,
-            uh,
-            (0.0 : Float),
-            (0.0 : Float),
-            (0.0 : Float),
-            (0.0 : Float),
-            ucol,
-            Color::transparent(),
-            (0.0 : Float),
-            (0.0 : Float),
-            (0.0 : Float),
-            (0.0 : Float),
-            (0.0 : Float),
-            (0.0 : Float),
-            (0.0 : Float),
-            (0.0 : Float),
-            (0.0 : Float),
-            (0.0 : Float),
-            (0.0 : Float),
-            (0.0 : Float),
-            (0.0 : Float),
-            (0.0 : Float),
-            (0.0 : Float),
-            (0.0 : Float),
-          )
+        // Decoration lines (underline / overline / line-through) with styles.
+        let decos = para.decoration_lines()
+        if decos.length() > 0 {
+          self.flush_prims(cmd)
+          let dc = Canvas::new()
+          for dl in decos {
+            let x = pos.x + dl.x
+            let y = pos.y + dl.y
+            let w = dl.width
+            let t = dl.thickness
+            let paint = Paint::fill(dl.color)
+            match dl.style {
+              TextDecorationStyle::Solid =>
+                dc.draw_rect(Rect::new(x, y, w, t), paint)
+              TextDecorationStyle::Double => {
+                dc.draw_rect(Rect::new(x, y, w, t), paint)
+                dc.draw_rect(Rect::new(x, y + t * (2.5 : Float), w, t), paint)
+              }
+              TextDecorationStyle::Dotted => {
+                let step = t * (2.5 : Float)
+                let mut xx = x
+                while xx < x + w {
+                  dc.draw_circle(Point::new(xx + t * (0.5 : Float), y + t * (0.5 : Float)), t * (0.5 : Float), paint)
+                  xx = xx + step
+                }
+              }
+              TextDecorationStyle::Dashed => {
+                let dash = t * (4.0 : Float)
+                let gap = t * (2.0 : Float)
+                let mut xx = x
+                while xx < x + w {
+                  let dw = @tmath.min_f(dash, x + w - xx)
+                  dc.draw_rect(Rect::new(xx, y, dw, t), paint)
+                  xx = xx + dash + gap
+                }
+              }
+              TextDecorationStyle::Wavy => {
+                let amp = t * (1.5 : Float)
+                let wavelength = t * (6.0 : Float)
+                let pb = PathBuilder::new()
+                let steps = @tmath.max_f((4.0 : Float), w / (wavelength * (0.25 : Float))).to_int()
+                let _ = pb.move_to(x, y)
+                for s = 1; s <= steps; s = s + 1 {
+                  let fx = Float::from_int(s) / Float::from_int(steps)
+                  let px = x + w * fx
+                  let py = y + amp * @tmath.sin(fx * w / wavelength * (6.283185307179586 : Float))
+                  let _ = pb.line_to(px, py)
+                }
+                dc.draw_path(pb.build(), Paint::stroke(dl.color, t))
+              }
+            }
+          }
+          self.replay_ops(cmd, dc.finish())
+          self.flush_path_batch(cmd)
         }
       }
       DrawOp::DrawTextOnPath(para, path, paint, offset) => {
