@@ -180,7 +180,7 @@ fn ColrData::find_base_paint(self : ColrData, gid : Int) -> Int? {
     } else if gid > g {
       lo = mid + 1
     } else {
-      return Some(self.base + be_u32(b, rec + 2).reinterpret_as_int())
+      return Some(self.base_paint_list + be_u32(b, rec + 2).reinterpret_as_int())
     }
   }
   None
@@ -250,7 +250,7 @@ fn ColrData::fill_paint(
       Some(Paint::fill(self.palette_color(palette_index, entry, alpha, foreground)))
     }
     4 | 5 => {
-      let cl = self.base + colr_u24(b, off + 1)
+      let cl = off + colr_u24(b, off + 1)
       let (stops, tile) = self.color_line(cl, palette_index, foreground)
       let x0 = Float::from_int(be_i16(b, off + 4))
       let y0 = Float::from_int(be_i16(b, off + 6))
@@ -264,7 +264,7 @@ fn ColrData::fill_paint(
       )))
     }
     6 | 7 => {
-      let cl = self.base + colr_u24(b, off + 1)
+      let cl = off + colr_u24(b, off + 1)
       let (stops, tile) = self.color_line(cl, palette_index, foreground)
       let x0 = Float::from_int(be_i16(b, off + 4))
       let y0 = Float::from_int(be_i16(b, off + 6))
@@ -283,7 +283,7 @@ fn ColrData::fill_paint(
       )))
     }
     8 | 9 => {
-      let cl = self.base + colr_u24(b, off + 1)
+      let cl = off + colr_u24(b, off + 1)
       let (stops, tile) = self.color_line(cl, palette_index, foreground)
       let cx = Float::from_int(be_i16(b, off + 4))
       let cy = Float::from_int(be_i16(b, off + 6))
@@ -352,13 +352,13 @@ fn ColrData::render_paint(
         if lo + 4 > b.length() {
           break
         }
-        let poff = self.base + be_u32(b, lo).reinterpret_as_int()
+        let poff = self.layer_list + be_u32(b, lo).reinterpret_as_int()
         self.render_paint(canvas, font, poff, palette_index, foreground, depth + 1)
       }
     }
     10 => {
       // PaintGlyph: fill a glyph outline with the child paint.
-      let child = self.base + colr_u24(b, off + 1)
+      let child = off + colr_u24(b, off + 1)
       let gid = be_u16(b, off + 4)
       match self.fill_paint(font, child, palette_index, foreground) {
         Some(paint) =>
@@ -379,8 +379,8 @@ fn ColrData::render_paint(
     }
     12 | 13 => {
       // PaintTransform
-      let child = self.base + colr_u24(b, off + 1)
-      let toff = self.base + colr_u24(b, off + 4)
+      let child = off + colr_u24(b, off + 1)
+      let toff = off + colr_u24(b, off + 4)
       if toff + 24 <= b.length() {
         let xx = colr_f16dot16(b, toff)
         let yx = colr_f16dot16(b, toff + 4)
@@ -396,7 +396,7 @@ fn ColrData::render_paint(
     }
     14 | 15 => {
       // PaintTranslate
-      let child = self.base + colr_u24(b, off + 1)
+      let child = off + colr_u24(b, off + 1)
       let dx = Float::from_int(be_i16(b, off + 4))
       let dy = Float::from_int(be_i16(b, off + 6))
       let _ = canvas.save()
@@ -406,7 +406,7 @@ fn ColrData::render_paint(
     }
     16 | 17 => {
       // PaintScale
-      let child = self.base + colr_u24(b, off + 1)
+      let child = off + colr_u24(b, off + 1)
       let sx = colr_f16dot16(b, off + 4)
       let sy = colr_f16dot16(b, off + 8)
       let _ = canvas.save()
@@ -416,7 +416,7 @@ fn ColrData::render_paint(
     }
     24 | 25 => {
       // PaintRotate (angle in turns -> radians)
-      let child = self.base + colr_u24(b, off + 1)
+      let child = off + colr_u24(b, off + 1)
       let angle = colr_f2dot14(b, off + 4) * (360.0 : Float) * (0.017453292519943295 : Float)
       let _ = canvas.save()
       canvas.rotate(angle)
@@ -425,9 +425,9 @@ fn ColrData::render_paint(
     }
     32 => {
       // PaintComposite: backdrop then source under a blend mode.
-      let source = self.base + colr_u24(b, off + 1)
+      let source = off + colr_u24(b, off + 1)
       let mode = b[off + 4].to_int()
-      let backdrop = self.base + colr_u24(b, off + 5)
+      let backdrop = off + colr_u24(b, off + 5)
       self.render_paint(canvas, font, backdrop, palette_index, foreground, depth + 1)
       let _ = canvas.save_layer(paint=Paint::new(blend_mode=colr_blend_mode(mode)))
       self.render_paint(canvas, font, source, palette_index, foreground, depth + 1)
