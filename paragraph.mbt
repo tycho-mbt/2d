@@ -407,6 +407,30 @@ pub fn ParagraphBuilder::build(self : ParagraphBuilder) -> Paragraph {
 }
 
 ///|
+// Construct an already-laid-out paragraph from final placed glyphs (used by
+// TextBlob replay). No shaping or line breaking runs; the renderer draws the
+// glyphs directly. Caret/selection queries are unavailable on such paragraphs.
+pub fn Paragraph::from_placed_glyphs(
+  glyphs : Array[PlacedGlyph],
+  width : Float,
+  height : Float,
+) -> Paragraph {
+  {
+    spans: [],
+    pstyle: ParagraphStyle::new(),
+    laid_out: true,
+    layout_max_width: width,
+    total_width: width,
+    total_height: height,
+    lines: [],
+    glyphs,
+    char_x: [],
+    char_line: [],
+    underlines: [],
+  }
+}
+
+///|
 pub fn Paragraph::layout(self : Paragraph, max_width : Float) -> Unit {
   let mw = if max_width <= (0.0 : Float) { (1.0e9 : Float) } else { max_width }
   if self.laid_out && @tmath.abs_f(self.layout_max_width - mw) < (0.01 : Float) {

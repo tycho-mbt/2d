@@ -397,6 +397,7 @@ pub fn Canvas::draw_points(Self, Array[Point], Paint) -> Unit
 pub fn Canvas::draw_rect(Self, Rect, Paint) -> Unit
 pub fn Canvas::draw_rrect(Self, RRect, Paint) -> Unit
 pub fn Canvas::draw_rrect_shadow(Self, RRect, BoxShadow) -> Unit
+pub fn Canvas::draw_text_blob(Self, TextBlob, Point) -> Unit
 pub fn Canvas::draw_text_on_path(Self, Paragraph, Path, Paint, offset? : Float) -> Unit
 pub fn Canvas::draw_vertices(Self, Array[Vertex2D], Array[Int32], paint? : Paint, image? : Image2D) -> Unit
 pub fn Canvas::finish(Self) -> DisplayList
@@ -876,6 +877,18 @@ pub(all) struct GlyphEntry {
   page : Int32
 }
 
+pub(all) struct GlyphRun {
+  font : FontFace
+  font_size : Float
+  variation_hash : UInt64
+  paint : Paint
+  glyph_ids : FixedArray[Int32]
+  positions : FixedArray[Float]
+  codepoints : FixedArray[Int32]
+  bold : Bool
+  italic : Bool
+}
+
 #derive(Eq, @debug.Debug)
 pub(all) enum GradientColorSpace {
   Destination
@@ -1075,6 +1088,8 @@ pub(all) enum PaintStyle {
 pub struct Paragraph {
   // private fields
 }
+pub fn Paragraph::from_placed_glyphs(Array[PlacedGlyph], Float, Float) -> Self
+pub fn Paragraph::from_text_blob(TextBlob) -> Self
 pub fn Paragraph::get_boxes_for_range(Self, Int32, Int32) -> Array[Rect]
 pub fn Paragraph::get_caret_rect(Self, TextPosition) -> Rect
 pub fn Paragraph::get_position_for_offset(Self, Point) -> TextPosition
@@ -1083,6 +1098,7 @@ pub fn Paragraph::layout(Self, Float) -> Unit
 pub fn Paragraph::line_count(Self) -> Int32
 pub fn Paragraph::line_metrics(Self) -> Array[LineMetrics]
 pub fn Paragraph::placed_glyphs(Self) -> Array[PlacedGlyph]
+pub fn Paragraph::to_text_blob(Self) -> TextBlob
 pub fn Paragraph::underline_rects(Self) -> Array[(Float, Float, Float, Float, Color)]
 pub fn Paragraph::width(Self) -> Float
 
@@ -1535,6 +1551,15 @@ pub(all) enum TextAlign {
   Right
   Justify
 }
+
+pub struct TextBlob {
+  bounds : Rect
+  // private fields
+}
+pub fn TextBlob::bounds(Self) -> Rect
+pub fn TextBlob::glyph_count(Self) -> Int32
+pub fn TextBlob::id(Self) -> UInt64
+pub fn TextBlob::runs(Self) -> FixedArray[GlyphRun]
 
 pub(all) struct TextDecoration {
   underline : Bool
