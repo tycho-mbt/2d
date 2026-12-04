@@ -1400,6 +1400,763 @@ pub fn FontFace::ligate_glyphs(
 }
 
 ///|
+// Cluster-aware glyph buffer used by the full GSUB engine (Arabic ccmp, Thai,
+// Latin features). `cluster` is the source codepoint index; `comps` counts the
+// glyphs merged by a ligature so GPOS mark-to-ligature can pick an anchor.
+priv struct ShapeGlyph {
+  gid : Int
+  cluster : Int
+  comps : Int
+}
+
+///|
+// Resolve the lookup indices for an arbitrary script/feature pair on demand.
+fn GsubData::lookups_for(
+  self : GsubData,
+  script_tag : String,
+  feature_tag : String,
+) -> Array[Int] {
+  let out = gsub_feature_lookups(self, script_tag, feature_tag)
+  if out.length() > 0 {
+    return out
+  }
+  gsub_feature_lookups(self, "DFLT", feature_tag)
+}
+
+///|
+fn gsub_buf_ignored(
+  g : GsubData,
+  gid : Int,
+  flags : Int,
+  mark_set : Int,
+) -> Bool {
+  gsub_glyph_ignored(g, gid, flags, mark_set)
+}
+
+///|
+fn gsub_buf_next(
+  g : GsubData,
+  buf : Array[ShapeGlyph],
+  from : Int,
+  flags : Int,
+  mark_set : Int,
+) -> Int? {
+  let mut i = from
+  while i < buf.length() {
+    if !gsub_buf_ignored(g, buf[i].gid, flags, mark_set) {
+      return Some(i)
+    }
+    i = i + 1
+  }
+  None
+}
+
+///|
+fn gsub_buf_prev(
+  g : GsubData,
+  buf : Array[ShapeGlyph],
+  from : Int,
+  flags : Int,
+  mark_set : Int,
+) -> Int? {
+  let mut i = from
+  while i >= 0 {
+    if !gsub_buf_ignored(g, buf[i].gid, flags, mark_set) {
+      return Some(i)
+    }
+    i = i - 1
+  }
+  None
+}
+
+///|
+// Type 2 multiple substitution: one glyph expands into a sequence. All output
+// glyphs keep the input cluster so shaping can regroup them per source char.
+fn gsub_buf_multiple(
+  g : GsubData,
+  sub : Int,
+  buf : Array[ShapeGlyph],
+) -> Array[ShapeGlyph] {
+  let b = g.bytes
+  if gsub_u16(b, sub) != 1 {
+    return buf
+  }
+  let cov = sub + gsub_u16(b, sub + 2)
+  let seq_count = gsub_u16(b, sub + 4)
+  let out : Array[ShapeGlyph] = []
+  for sg in buf {
+    match gsub_coverage_index(g, cov, sg.gid) {
+      Some(idx) =>
+        if idx < seq_count {
+          let seq = sub + gsub_u16(b, sub + 6 + idx * 2)
+          let n = gsub_u16(b, seq)
+          if n > 0 {
+            for k = 0; k < n; k = k + 1 {
+              out.push({
+                gid: gsub_u16(b, seq + 2 + k * 2),
+                cluster: sg.cluster,
+                comps: 1,
+              })
+            }
+            continue
+          }
+        }
+      None => ()
+    }
+    out.push(sg)
+  }
+  out
+}
+
+///|
+// Type 3 alternate substitution: pick `alt_index` (default 0) from the set.
+fn gsub_buf_alternate(
+  g : GsubData,
+  sub : Int,
+  buf : Array[ShapeGlyph],
+  alt_index : Int,
+) -> Array[ShapeGlyph] {
+  let b = g.bytes
+  if gsub_u16(b, sub) != 1 {
+    return buf
+  }
+  let cov = sub + gsub_u16(b, sub + 2)
+  let set_count = gsub_u16(b, sub + 4)
+  let out : Array[ShapeGlyph] = []
+  for sg in buf {
+    match gsub_coverage_index(g, cov, sg.gid) {
+      Some(idx) =>
+        if idx < set_count {
+          let set = sub + gsub_u16(b, sub + 6 + idx * 2)
+          let n = gsub_u16(b, set)
+          if n > 0 {
+            let pick = if alt_index >= 0 && alt_index < n { alt_index } else { 0 }
+            out.push({
+              gid: gsub_u16(b, set + 2 + pick * 2),
+              cluster: sg.cluster,
+              comps: sg.comps,
+            })
+            continue
+          }
+        }
+      None => ()
+    }
+    out.push(sg)
+  }
+  out
+}
+
+///|
+// Type 4 ligature on the buffer: merge matched glyphs, cluster = min component.
+fn gsub_buf_ligature(
+  g : GsubData,
+  sub : Int,
+  buf : Array[ShapeGlyph],
+) -> Array[ShapeGlyph] {
+  let b = g.bytes
+  if gsub_u16(b, sub) != 1 {
+    return buf
+  }
+  let cov = sub + gsub_u16(b, sub + 2)
+  let set_count = gsub_u16(b, sub + 4)
+  let out : Array[ShapeGlyph] = []
+  let mut i = 0
+  while i < buf.length() {
+    let mut matched = false
+    match gsub_coverage_index(g, cov, buf[i].gid) {
+      Some(cov_idx) =>
+        if cov_idx < set_count {
+          let set = sub + gsub_u16(b, sub + 6 + cov_idx * 2)
+          let lig_count = gsub_u16(b, set)
+          let mut best_glyph = 0
+          let mut best_n = 0
+          for li = 0; li < lig_count; li = li + 1 {
+            let lig = set + gsub_u16(b, set + 2 + li * 2)
+            let lig_glyph = gsub_u16(b, lig)
+            let n = gsub_u16(b, lig + 2)
+            if n <= 0 || i + n > buf.length() {
+              continue
+            }
+            let mut ok = true
+            for k = 1; k < n; k = k + 1 {
+              if buf[i + k].gid != gsub_u16(b, lig + 4 + (k - 1) * 2) {
+                ok = false
+                break
+              }
+            }
+            if ok && n > best_n {
+              best_glyph = lig_glyph
+              best_n = n
+            }
+          }
+          if best_n > 0 {
+            let mut cl = buf[i].cluster
+            for k = 1; k < best_n; k = k + 1 {
+              if buf[i + k].cluster < cl {
+                cl = buf[i + k].cluster
+              }
+            }
+            out.push({ gid: best_glyph, cluster: cl, comps: best_n })
+            i = i + best_n
+            matched = true
+          }
+        }
+      None => ()
+    }
+    if !matched {
+      out.push(buf[i])
+      i = i + 1
+    }
+  }
+  out
+}
+
+///|
+// Apply a nested lookup at a single buffer position (context substitution).
+fn gsub_buf_nested_at(
+  g : GsubData,
+  lookup_idx : Int,
+  buf : Array[ShapeGlyph],
+  pos : Int,
+  depth : Int,
+) -> Array[ShapeGlyph] {
+  if depth > 8 || pos < 0 || pos >= buf.length() {
+    return buf
+  }
+  let b = g.bytes
+  let lookup_list = g.base + gsub_u16(b, g.base + 8)
+  let off = lookup_list + gsub_u16(b, lookup_list + 2 + lookup_idx * 2)
+  let one : Array[ShapeGlyph] = [buf[pos]]
+  let replaced = gsub_buf_apply_lookup(g, off, one, depth + 1)
+  let out : Array[ShapeGlyph] = []
+  for k = 0; k < buf.length(); k = k + 1 {
+    if k == pos {
+      for r in replaced {
+        out.push(r)
+      }
+    } else {
+      out.push(buf[k])
+    }
+  }
+  out
+}
+
+///|
+// Match a literal glyph sequence forward from `start`, honoring mark filtering.
+fn gsub_buf_match_ids(
+  g : GsubData,
+  buf : Array[ShapeGlyph],
+  start : Int,
+  flags : Int,
+  mark_set : Int,
+  ids_off : Int,
+  count : Int,
+) -> Array[Int]? {
+  let positions : Array[Int] = [start]
+  let mut cursor = start
+  for k = 0; k < count; k = k + 1 {
+    match gsub_buf_next(g, buf, cursor + 1, flags, mark_set) {
+      Some(p) =>
+        if buf[p].gid != gsub_u16(g.bytes, ids_off + k * 2) {
+          return None
+        } else {
+          positions.push(p)
+          cursor = p
+        }
+      None => return None
+    }
+  }
+  Some(positions)
+}
+
+///|
+fn gsub_buf_apply_records(
+  g : GsubData,
+  buf : Array[ShapeGlyph],
+  positions : Array[Int],
+  rec_at : Int,
+  rec_count : Int,
+  depth : Int,
+) -> Array[ShapeGlyph] {
+  let b = g.bytes
+  let mut cur = buf
+  let mut r = rec_count
+  while r > 0 {
+    r = r - 1
+    let rec = rec_at + 2 + r * 4
+    let seq = gsub_u16(b, rec)
+    let lookup_idx = gsub_u16(b, rec + 2)
+    if seq < positions.length() {
+      cur = gsub_buf_nested_at(g, lookup_idx, cur, positions[seq], depth + 1)
+    }
+  }
+  cur
+}
+
+///|
+// Context (type 5) / chaining-context (type 6) substitution, formats 1/2/3.
+// `chaining` selects whether backtrack/lookahead sequences are present.
+fn gsub_buf_context(
+  g : GsubData,
+  lookup_off : Int,
+  sub : Int,
+  buf : Array[ShapeGlyph],
+  chaining : Bool,
+  depth : Int,
+) -> Array[ShapeGlyph] {
+  let b = g.bytes
+  let fmt = gsub_u16(b, sub)
+  let flags = gsub_lookup_flags(g, lookup_off)
+  let mark_set = gsub_mark_set(g, lookup_off)
+  let mut cur = buf
+  if fmt == 3 {
+    // Coverage-based format: [backtrack coverages], input coverages,
+    // [lookahead coverages], substitution records.
+    let mut p = sub + 2
+    let back_count = if chaining { gsub_u16(b, p) } else { 0 }
+    if chaining {
+      p = p + 2
+    }
+    let back_cov = p
+    p = p + back_count * 2
+    let input_count = gsub_u16(b, p)
+    p = p + 2
+    let input_cov = p
+    p = p + input_count * 2
+    let look_count = if chaining { gsub_u16(b, p) } else { 0 }
+    if chaining {
+      p = p + 2
+    }
+    let look_cov = p
+    p = p + look_count * 2
+    let rec_at = p
+    let rec_count = gsub_u16(b, rec_at)
+    if input_count <= 0 {
+      return cur
+    }
+    let mut i = 0
+    while i < cur.length() {
+      let positions : Array[Int] = [i]
+      let mut cursor = i
+      let mut ok = gsub_cov_has(g, sub + gsub_u16(b, input_cov), cur[i].gid)
+      let mut k = 1
+      while ok && k < input_count {
+        match gsub_buf_next(g, cur, cursor + 1, flags, mark_set) {
+          Some(pp) =>
+            if gsub_cov_has(g, sub + gsub_u16(b, input_cov + k * 2), cur[pp].gid) {
+              positions.push(pp)
+              cursor = pp
+            } else {
+              ok = false
+            }
+          None => ok = false
+        }
+        k = k + 1
+      }
+      let mut bpos = i
+      let mut bk = 0
+      while ok && bk < back_count {
+        match gsub_buf_prev(g, cur, bpos - 1, flags, mark_set) {
+          Some(pp) =>
+            if gsub_cov_has(g, sub + gsub_u16(b, back_cov + bk * 2), cur[pp].gid) {
+              bpos = pp
+            } else {
+              ok = false
+            }
+          None => ok = false
+        }
+        bk = bk + 1
+      }
+      let mut lpos = cursor
+      let mut lk = 0
+      while ok && lk < look_count {
+        match gsub_buf_next(g, cur, lpos + 1, flags, mark_set) {
+          Some(pp) =>
+            if gsub_cov_has(g, sub + gsub_u16(b, look_cov + lk * 2), cur[pp].gid) {
+              lpos = pp
+            } else {
+              ok = false
+            }
+          None => ok = false
+        }
+        lk = lk + 1
+      }
+      if ok {
+        cur = gsub_buf_apply_records(g, cur, positions, rec_at, rec_count, depth)
+      }
+      i = i + 1
+    }
+    return cur
+  }
+  // Formats 1 (glyph ids) and 2 (class defs) share a rule-set layout keyed by
+  // coverage index (fmt1) or first-glyph class (fmt2).
+  let cov = sub + gsub_u16(b, sub + 2)
+  let cdef = if fmt == 2 { sub + gsub_u16(b, sub + 4) } else { 0 }
+  let back_cdef = if chaining && fmt == 2 { sub + gsub_u16(b, sub + 4) } else { 0 }
+  let input_cdef = if chaining && fmt == 2 { sub + gsub_u16(b, sub + 6) } else { 0 }
+  let look_cdef = if chaining && fmt == 2 { sub + gsub_u16(b, sub + 8) } else { 0 }
+  let set_count_off = if fmt == 1 {
+    sub + 4
+  } else if chaining {
+    sub + 10
+  } else {
+    sub + 6
+  }
+  let set_count = gsub_u16(b, set_count_off)
+  let set_base = set_count_off + 2
+  let mut i = 0
+  while i < cur.length() {
+    let key = if fmt == 1 {
+      match gsub_coverage_index(g, cov, cur[i].gid) {
+        Some(v) => v
+        None => {
+          i = i + 1
+          continue
+        }
+      }
+    } else {
+      if !gsub_cov_has(g, cov, cur[i].gid) {
+        i = i + 1
+        continue
+      }
+      gdef_class_value(b, cdef, cur[i].gid)
+    }
+    if key >= set_count {
+      i = i + 1
+      continue
+    }
+    let set = sub + gsub_u16(b, set_base + key * 2)
+    let rule_count = gsub_u16(b, set)
+    let mut ri = 0
+    while ri < rule_count {
+      let rule = set + gsub_u16(b, set + 2 + ri * 2)
+      let back_count = if chaining { gsub_u16(b, rule) } else { 0 }
+      let back_at = if chaining { rule + 2 } else { rule }
+      let input_at = back_at + back_count * 2
+      let input_count = gsub_u16(b, input_at)
+      let input_ids = input_at + 2
+      let look_at = input_ids + (if input_count > 0 { (input_count - 1) * 2 } else { 0 })
+      let look_count = if chaining { gsub_u16(b, look_at) } else { 0 }
+      let look_ids = look_at + 2
+      let rec_at = look_ids + look_count * 2
+      let rec_count = gsub_u16(b, rec_at)
+      if input_count <= 0 {
+        ri = ri + 1
+        continue
+      }
+      let mut ok = true
+      let positions = if input_count > 1 {
+        if fmt == 1 {
+          match gsub_buf_match_ids(g, cur, i, flags, mark_set, input_ids, input_count - 1) {
+            Some(v) => v
+            None => {
+              ok = false
+              []
+            }
+          }
+        } else {
+          match gsub_buf_match_classes(g, cur, i, flags, mark_set, input_cdef, input_ids, input_count - 1) {
+            Some(v) => v
+            None => {
+              ok = false
+              []
+            }
+          }
+        }
+      } else {
+        [i]
+      }
+      let mut bpos = i
+      let mut bk = 0
+      while ok && bk < back_count {
+        match gsub_buf_prev(g, cur, bpos - 1, flags, mark_set) {
+          Some(pp) => {
+            let want = gsub_u16(b, back_at + bk * 2)
+            let good = if fmt == 1 {
+              cur[pp].gid == want
+            } else {
+              gsub_class_match(b, back_cdef, cur[pp].gid, want)
+            }
+            if good {
+              bpos = pp
+            } else {
+              ok = false
+            }
+          }
+          None => ok = false
+        }
+        bk = bk + 1
+      }
+      let mut lpos = if positions.length() > 0 { positions[positions.length() - 1] } else { i }
+      let mut lk = 0
+      while ok && lk < look_count {
+        match gsub_buf_next(g, cur, lpos + 1, flags, mark_set) {
+          Some(pp) => {
+            let want = gsub_u16(b, look_ids + lk * 2)
+            let good = if fmt == 1 {
+              cur[pp].gid == want
+            } else {
+              gsub_class_match(b, look_cdef, cur[pp].gid, want)
+            }
+            if good {
+              lpos = pp
+            } else {
+              ok = false
+            }
+          }
+          None => ok = false
+        }
+        lk = lk + 1
+      }
+      if ok {
+        cur = gsub_buf_apply_records(g, cur, positions, rec_at, rec_count, depth)
+        ri = rule_count
+      } else {
+        ri = ri + 1
+      }
+    }
+    i = i + 1
+  }
+  cur
+}
+
+///|
+fn gsub_buf_match_classes(
+  g : GsubData,
+  buf : Array[ShapeGlyph],
+  start : Int,
+  flags : Int,
+  mark_set : Int,
+  cdef : Int,
+  classes_off : Int,
+  count : Int,
+) -> Array[Int]? {
+  let positions : Array[Int] = [start]
+  let mut cursor = start
+  for k = 0; k < count; k = k + 1 {
+    match gsub_buf_next(g, buf, cursor + 1, flags, mark_set) {
+      Some(p) =>
+        if !gsub_class_match(g.bytes, cdef, buf[p].gid, gsub_u16(g.bytes, classes_off + k * 2)) {
+          return None
+        } else {
+          positions.push(p)
+          cursor = p
+        }
+      None => return None
+    }
+  }
+  Some(positions)
+}
+
+///|
+// Type 8 reverse chaining context single substitution: scan right-to-left.
+fn gsub_buf_reverse_chain(
+  g : GsubData,
+  lookup_off : Int,
+  sub : Int,
+  buf : Array[ShapeGlyph],
+) -> Array[ShapeGlyph] {
+  let b = g.bytes
+  if gsub_u16(b, sub) != 1 {
+    return buf
+  }
+  let flags = gsub_lookup_flags(g, lookup_off)
+  let mark_set = gsub_mark_set(g, lookup_off)
+  let cov = sub + gsub_u16(b, sub + 2)
+  let back_count = gsub_u16(b, sub + 4)
+  let back_cov = sub + 6
+  let look_count_at = back_cov + back_count * 2
+  let look_count = gsub_u16(b, look_count_at)
+  let look_cov = look_count_at + 2
+  let subst_at = look_cov + look_count * 2
+  let subst_count = gsub_u16(b, subst_at)
+  let mut cur = buf
+  let mut i = cur.length() - 1
+  while i >= 0 {
+    match gsub_coverage_index(g, cov, cur[i].gid) {
+      Some(cidx) =>
+        if cidx < subst_count {
+          let mut ok = true
+          let mut bpos = i
+          let mut bk = 0
+          while ok && bk < back_count {
+            match gsub_buf_prev(g, cur, bpos - 1, flags, mark_set) {
+              Some(pp) =>
+                if gsub_cov_has(g, sub + gsub_u16(b, back_cov + bk * 2), cur[pp].gid) {
+                  bpos = pp
+                } else {
+                  ok = false
+                }
+              None => ok = false
+            }
+            bk = bk + 1
+          }
+          let mut lpos = i
+          let mut lk = 0
+          while ok && lk < look_count {
+            match gsub_buf_next(g, cur, lpos + 1, flags, mark_set) {
+              Some(pp) =>
+                if gsub_cov_has(g, sub + gsub_u16(b, look_cov + lk * 2), cur[pp].gid) {
+                  lpos = pp
+                } else {
+                  ok = false
+                }
+              None => ok = false
+            }
+            lk = lk + 1
+          }
+          if ok {
+            let new_gid = gsub_u16(b, subst_at + 2 + cidx * 2)
+            let out : Array[ShapeGlyph] = []
+            for k = 0; k < cur.length(); k = k + 1 {
+              if k == i {
+                out.push({ gid: new_gid, cluster: cur[k].cluster, comps: cur[k].comps })
+              } else {
+                out.push(cur[k])
+              }
+            }
+            cur = out
+          }
+        }
+      None => ()
+    }
+    i = i - 1
+  }
+  cur
+}
+
+///|
+// Full GSUB lookup dispatch on the cluster-aware buffer (types 1-8).
+fn gsub_buf_apply_lookup(
+  g : GsubData,
+  lookup_off : Int,
+  buf : Array[ShapeGlyph],
+  depth : Int,
+) -> Array[ShapeGlyph] {
+  if depth > 8 {
+    return buf
+  }
+  let b = g.bytes
+  let typ = gsub_u16(b, lookup_off)
+  let sub_count = gsub_u16(b, lookup_off + 4)
+  let mut cur = buf
+  for si = 0; si < sub_count; si = si + 1 {
+    let sub = lookup_off + gsub_u16(b, lookup_off + 6 + si * 2)
+    if typ == 1 {
+      let out : Array[ShapeGlyph] = []
+      for sg in cur {
+        out.push({
+          gid: gsub_apply_single_lookup(g, lookup_off, sg.gid),
+          cluster: sg.cluster,
+          comps: sg.comps,
+        })
+      }
+      cur = out
+    } else if typ == 2 {
+      cur = gsub_buf_multiple(g, sub, cur)
+    } else if typ == 3 {
+      cur = gsub_buf_alternate(g, sub, cur, 0)
+    } else if typ == 4 {
+      cur = gsub_buf_ligature(g, sub, cur)
+    } else if typ == 5 {
+      cur = gsub_buf_context(g, lookup_off, sub, cur, false, depth)
+    } else if typ == 6 {
+      cur = gsub_buf_context(g, lookup_off, sub, cur, true, depth)
+    } else if typ == 7 {
+      if gsub_u16(b, sub) == 1 {
+        let ext_type = gsub_u16(b, sub + 2)
+        let ext_off = be_u32(b, sub + 4).reinterpret_as_int()
+        let real = sub + ext_off
+        // Re-dispatch the extension target as a synthetic single-subtable
+        // lookup by walking its subtables directly.
+        cur = gsub_buf_apply_ext(g, real, ext_type, cur, depth)
+      }
+    } else if typ == 8 {
+      cur = gsub_buf_reverse_chain(g, lookup_off, sub, cur)
+    }
+  }
+  cur
+}
+
+///|
+// Apply an extension target subtable of the given real lookup type.
+fn gsub_buf_apply_ext(
+  g : GsubData,
+  sub : Int,
+  ext_type : Int,
+  buf : Array[ShapeGlyph],
+  depth : Int,
+) -> Array[ShapeGlyph] {
+  if ext_type == 1 {
+    let out : Array[ShapeGlyph] = []
+    for sg in buf {
+      let fmt = gsub_u16(g.bytes, sub)
+      let cov = sub + gsub_u16(g.bytes, sub + 2)
+      let mut ng = sg.gid
+      match gsub_coverage_index(g, cov, sg.gid) {
+        Some(idx) =>
+          if fmt == 1 {
+            ng = (sg.gid + be_i16(g.bytes, sub + 4)) & 0xFFFF
+          } else if fmt == 2 {
+            let count = gsub_u16(g.bytes, sub + 4)
+            if idx < count {
+              ng = gsub_u16(g.bytes, sub + 6 + idx * 2)
+            }
+          }
+        None => ()
+      }
+      out.push({ gid: ng, cluster: sg.cluster, comps: sg.comps })
+    }
+    return out
+  }
+  if ext_type == 2 {
+    return gsub_buf_multiple(g, sub, buf)
+  }
+  if ext_type == 3 {
+    return gsub_buf_alternate(g, sub, buf, 0)
+  }
+  if ext_type == 4 {
+    return gsub_buf_ligature(g, sub, buf)
+  }
+  buf
+}
+
+///|
+// Apply an ordered list of GSUB lookups to a buffer.
+fn GsubData::shape_lookups(
+  self : GsubData,
+  lookups : Array[Int],
+  buf : Array[ShapeGlyph],
+) -> Array[ShapeGlyph] {
+  let b = self.bytes
+  let lookup_list = self.base + gsub_u16(b, self.base + 8)
+  let mut cur = buf
+  for idx in lookups {
+    let off = lookup_list + gsub_u16(b, lookup_list + 2 + idx * 2)
+    if off + 6 > b.length() {
+      continue
+    }
+    cur = gsub_buf_apply_lookup(self, off, cur, 0)
+  }
+  cur
+}
+
+///|
+// Apply a sequence of script features (by tag) to a buffer.
+fn GsubData::shape_features(
+  self : GsubData,
+  script : String,
+  tags : Array[String],
+  buf : Array[ShapeGlyph],
+) -> Array[ShapeGlyph] {
+  let mut cur = buf
+  for tag in tags {
+    cur = self.shape_lookups(self.lookups_for(script, tag), cur)
+  }
+  cur
+}
+
+///|
 pub fn FontFace::glyph_id(self : FontFace, cp : Int) -> Int {
   match self.ttf {
     Some(t) => ttf_glyph_id(t, cp)

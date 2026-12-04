@@ -995,7 +995,10 @@ pub fn FontFace::from_ttf_bytes(bytes : Bytes) -> FontFace? {
         None
       }
       let gpos = if ttf.gpos_off >= 0 {
-        GposData::parse(bytes, ttf.gpos_off)
+        match GposData::parse(bytes, ttf.gpos_off) {
+          Some(gp) => Some(gp.with_gdef(gdef))
+          None => None
+        }
       } else {
         None
       }

@@ -10,6 +10,60 @@ pub(all) enum TextAlign {
 }
 
 ///|
+// An OpenType feature toggle: `tag` (e.g. "liga", "smcp", "tnum", "ss01") and
+// `value` (0 = off, 1 = on, N = alternate index).
+#derive(Eq, Debug)
+pub(all) struct FontFeature {
+  tag : String
+  value : Int
+}
+
+///|
+pub fn FontFeature::new(tag : String, value? : Int = 1) -> FontFeature {
+  { tag, value }
+}
+
+///|
+#derive(Eq, Debug)
+pub(all) enum TextDirection {
+  Ltr
+  Rtl
+}
+
+///|
+#derive(Eq, Debug)
+pub(all) enum TextDecorationStyle {
+  Solid
+  Double
+  Dotted
+  Dashed
+  Wavy
+}
+
+///|
+// Rich decoration line description (underline / overline / line-through).
+pub(all) struct TextDecoration {
+  underline : Bool
+  overline : Bool
+  line_through : Bool
+  style : TextDecorationStyle
+  color : Color?
+  thickness_scale : Float
+}
+
+///|
+pub fn TextDecoration::new(
+  underline? : Bool = false,
+  overline? : Bool = false,
+  line_through? : Bool = false,
+  style? : TextDecorationStyle = TextDecorationStyle::Solid,
+  color? : Color,
+  thickness_scale? : Float = (1.0 : Float),
+) -> TextDecoration {
+  { underline, overline, line_through, style, color, thickness_scale }
+}
+
+///|
 pub(all) struct TextStyle {
   font : FontFace
   font_size : Float
@@ -20,6 +74,13 @@ pub(all) struct TextStyle {
   italic : Bool
   fallback : FontFallbackChain?
   variations : Array[(String, Float)]
+  // M5 extensions (all defaulted for backward compatibility).
+  foreground_paint : Paint?
+  background_color : Color?
+  shadows : Array[BoxShadow]
+  decoration : TextDecoration?
+  features : Array[FontFeature]
+  word_spacing : Float
 }
 
 ///|
@@ -33,6 +94,12 @@ pub fn TextStyle::new(
   italic? : Bool = false,
   fallback? : FontFallbackChain,
   variations? : Array[(String, Float)] = [],
+  foreground_paint? : Paint,
+  background_color? : Color,
+  shadows? : Array[BoxShadow] = [],
+  decoration? : TextDecoration,
+  features? : Array[FontFeature] = [],
+  word_spacing? : Float = (0.0 : Float),
 ) -> TextStyle {
   {
     font,
@@ -44,6 +111,12 @@ pub fn TextStyle::new(
     italic,
     fallback,
     variations,
+    foreground_paint,
+    background_color,
+    shadows,
+    decoration,
+    features,
+    word_spacing,
   }
 }
 
@@ -135,6 +208,8 @@ pub(all) struct ParagraphStyle {
   max_lines : Int
   ellipsis : String
   line_height_scale : Float
+  text_direction : TextDirection
+  strut_height : Float?
 }
 
 ///|
@@ -143,8 +218,10 @@ pub fn ParagraphStyle::new(
   max_lines? : Int = 0,
   ellipsis? : String = "",
   line_height_scale? : Float = (1.15 : Float),
+  text_direction? : TextDirection = TextDirection::Ltr,
+  strut_height? : Float,
 ) -> ParagraphStyle {
-  { align, max_lines, ellipsis, line_height_scale }
+  { align, max_lines, ellipsis, line_height_scale, text_direction, strut_height }
 }
 
 ///|
@@ -388,7 +465,7 @@ pub fn Paragraph::layout(self : Paragraph, max_width : Float) -> Unit {
       }
       None => ()
     }
-    for sc in shape_run(run_font, sp.text) {
+    for sc in shape_run_features(run_font, sp.text, sp.style.features) {
       let cp = sc.cp
       let is_nl = sc.is_newline
       let is_sp = sc.is_space
@@ -406,6 +483,10 @@ pub fn Paragraph::layout(self : Paragraph, max_width : Float) -> Unit {
       } else if cp == 0x00AD {
         // Soft hyphen is zero-width unless it becomes a break opportunity.
         (0.0 : Float)
+      } else if is_sp {
+        face.advance_width(cp, sp.style.font_size) +
+        sp.style.letter_spacing +
+        sp.style.word_spacing
       } else if sc.glyph_id > 0 {
         face.glyph_advance(sc.glyph_id, sp.style.font_size) +
         sp.style.letter_spacing

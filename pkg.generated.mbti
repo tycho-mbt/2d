@@ -792,6 +792,13 @@ pub fn FontFallbackChain::face_for(Self, Int32) -> FontFace
 pub fn FontFallbackChain::faces(Self) -> Array[FontFace]
 pub fn FontFallbackChain::new(FontFace, fallbacks? : Array[FontFace]) -> Self
 
+#derive(Eq, @debug.Debug)
+pub(all) struct FontFeature {
+  tag : String
+  value : Int32
+}
+pub fn FontFeature::new(String, value? : Int32) -> Self
+
 pub(all) struct FontVariationAxis {
   tag : String
   min_value : Float
@@ -1070,8 +1077,10 @@ pub(all) struct ParagraphStyle {
   max_lines : Int32
   ellipsis : String
   line_height_scale : Float
+  text_direction : TextDirection
+  strut_height : Float?
 }
-pub fn ParagraphStyle::new(align? : TextAlign, max_lines? : Int32, ellipsis? : String, line_height_scale? : Float) -> Self
+pub fn ParagraphStyle::new(align? : TextAlign, max_lines? : Int32, ellipsis? : String, line_height_scale? : Float, text_direction? : TextDirection, strut_height? : Float) -> Self
 
 pub struct PassGraph {
   // private fields
@@ -1504,6 +1513,31 @@ pub(all) enum TextAlign {
   Justify
 }
 
+pub(all) struct TextDecoration {
+  underline : Bool
+  overline : Bool
+  line_through : Bool
+  style : TextDecorationStyle
+  color : Color?
+  thickness_scale : Float
+}
+pub fn TextDecoration::new(underline? : Bool, overline? : Bool, line_through? : Bool, style? : TextDecorationStyle, color? : Color, thickness_scale? : Float) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum TextDecorationStyle {
+  Solid
+  Double
+  Dotted
+  Dashed
+  Wavy
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum TextDirection {
+  Ltr
+  Rtl
+}
+
 #derive(Eq, @debug.Debug)
 pub(all) struct TextPosition {
   offset : Int32
@@ -1532,8 +1566,14 @@ pub(all) struct TextStyle {
   italic : Bool
   fallback : FontFallbackChain?
   variations : Array[(String, Float)]
+  foreground_paint : Paint?
+  background_color : Color?
+  shadows : Array[BoxShadow]
+  decoration : TextDecoration?
+  features : Array[FontFeature]
+  word_spacing : Float
 }
-pub fn TextStyle::new(font? : FontFace, font_size? : Float, color? : Color, letter_spacing? : Float, underline? : Bool, bold? : Bool, italic? : Bool, fallback? : FontFallbackChain, variations? : Array[(String, Float)]) -> Self
+pub fn TextStyle::new(font? : FontFace, font_size? : Float, color? : Color, letter_spacing? : Float, underline? : Bool, bold? : Bool, italic? : Bool, fallback? : FontFallbackChain, variations? : Array[(String, Float)], foreground_paint? : Paint, background_color? : Color, shadows? : Array[BoxShadow], decoration? : TextDecoration, features? : Array[FontFeature], word_spacing? : Float) -> Self
 
 #derive(Eq, @debug.Debug)
 pub(all) enum TileMode {

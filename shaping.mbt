@@ -170,6 +170,20 @@ fn shape_latin_ligature(
 
 ///|
 fn shape_run(font : FontFace, text : String) -> Array[ShapedChar] {
+  shape_run_features(font, text, [])
+}
+
+///|
+fn is_thai_lao(cp : Int) -> Bool {
+  (cp >= 0x0E00 && cp <= 0x0E7F) || (cp >= 0x0E80 && cp <= 0x0EFF)
+}
+
+///|
+fn shape_run_features(
+  font : FontFace,
+  text : String,
+  features : Array[FontFeature],
+) -> Array[ShapedChar] {
   let cps : Array[Int] = []
   for ch in text {
     cps.push(ch.to_int())
@@ -386,175 +400,54 @@ fn shape_run(font : FontFace, text : String) -> Array[ShapedChar] {
       i = j
       continue
     }
-    // Arabic run: GSUB joining forms + `rlig` (lam-alef etc.).
+    // Arabic run: ccmp decomposition + joining forms + rlig + calt + marks.
     if types[i] != 0 {
-      let start = i
       let mut j = i
       while j < n && types[j] != 0 {
         j = j + 1
       }
-      let run : Array[ShapedChar] = []
-      for k = start; k < j; k = k + 1 {
-        let cpk = cps[k]
-        let mut gid = font.glyph_id(cpk)
-        let mut out_cp = cpk
-        if types[k] == 1 || types[k] == 2 {
-          let form = if joins_prev[k] && joins_next[k] {
-            3
-          } else if joins_prev[k] {
-            1
-          } else if joins_next[k] {
-            2
-          } else {
-            0
-          }
-          match font.arabic_form_gid(cpk, form) {
-            Some(v) => gid = v
-            None =>
-              match arabic_presentation(cpk, form) {
-                Some(pres) =>
-                  if font.has_glyph(pres) {
-                    out_cp = pres
-                    gid = font.glyph_id(pres)
-                  }
-                None => ()
-              }
-          }
-        }
-        run.push({
-          cp: out_cp,
-          source_start: k,
-          source_end: k + 1,
-          glyph_id: gid,
-          is_newline: false,
-          is_space: false,
-        })
-      }
-      let gids : Array[Int] = []
-      for sc in run {
-        gids.push(sc.glyph_id)
-      }
-      let ligated = font.rlig_ligate(gids)
-      let mut has_multi = false
-      for pair in ligated {
-        let (_gid, comps) = pair
-        if comps > 1 {
-          has_multi = true
-        }
-      }
-      if has_multi {
-        let mut idx = 0
-        for pair in ligated {
-          let (gid, comps) = pair
-          if idx >= run.length() {
-            break
-          }
-          let mut ce = idx + comps
-          if ce > run.length() {
-            ce = run.length()
-          }
-          if ce <= idx {
-            ce = idx + 1
-          }
-          out.push({
-            cp: run[idx].cp,
-            source_start: run[idx].source_start,
-            source_end: run[ce - 1].source_end,
-            glyph_id: gid,
-            is_newline: false,
-            is_space: false,
-          })
-          idx = ce
-        }
-      } else {
-        for sc in run {
-          out.push(sc)
-        }
+      for sc in shape_arabic_cx(font, cps, i, j, types, joins_prev, joins_next) {
+        out.push(sc)
       }
       i = j
       continue
     }
-    // Real GSUB `liga` for contiguous ASCII segments.
-    if types[i] == 0 && cp > 32 && cp < 127 && font.has_liga() {
+    // Thai/Lao run: Sara Am decomposition + mark cluster merging.
+    if is_thai_lao(cp) {
       let mut j = i
-      while j < n && types[j] == 0 && cps[j] > 32 && cps[j] < 127 {
+      while j < n && is_thai_lao(cps[j]) {
         j = j + 1
       }
-      let gids : Array[Int] = []
-      for k = i; k < j; k = k + 1 {
-        gids.push(font.glyph_id(cps[k]))
+      for sc in shape_thai_cx(font, cps, i, j) {
+        out.push(sc)
       }
-      let ligated = font.ligate_glyphs(gids)
-      let mut has_multi = false
-      for pair in ligated {
-        let (_gid, comps) = pair
-        if comps > 1 {
-          has_multi = true
-        }
+      i = j
+      continue
+    }
+    // Default run (Latin/Cyrillic/Greek/CJK/...): standard features + toggles.
+    {
+      let mut j = i
+      while j < n &&
+        types[j] == 0 &&
+        !is_devanagari(cps[j]) &&
+        !is_thai_lao(cps[j]) &&
+        cps[j] != 10 &&
+        !shaping_is_space(cps[j]) {
+        j = j + 1
       }
-      if has_multi {
-        let mut src = i
-        for pair in ligated {
-          let (gid, comps) = pair
-          let mut ce = src + comps
-          if ce > j {
-            ce = j
-          }
-          if ce <= src {
-            ce = src + 1
-          }
-          out.push({
-            cp: cps[src],
-            source_start: src,
-            source_end: ce,
-            glyph_id: gid,
-            is_newline: false,
-            is_space: false,
-          })
-          src = ce
+      if j > i {
+        for sc in shape_default_cx(font, cps, i, j, features) {
+          out.push(sc)
         }
         i = j
         continue
       }
     }
-    if types[i] == 0 {
-      match shape_latin_ligature(font, cps, i) {
-        Some((lig, len)) => {
-          out.push({
-            cp: lig,
-            source_start: i,
-            source_end: i + len,
-            glyph_id: font.glyph_id(lig),
-            is_newline: false,
-            is_space: false,
-          })
-          i = i + len
-          continue
-        }
-        None => ()
-      }
-    }
-    let mut shaped_cp = cp
-    if types[i] == 1 || types[i] == 2 {
-      let form = if joins_prev[i] && joins_next[i] {
-        3
-      } else if joins_prev[i] {
-        1
-      } else if joins_next[i] {
-        2
-      } else {
-        0
-      }
-      match arabic_presentation(cp, form) {
-        Some(pres) => if font.has_glyph(pres) { shaped_cp = pres }
-        None => ()
-      }
-    }
     out.push({
-      cp: shaped_cp,
+      cp,
       source_start: i,
       source_end: i + 1,
-      glyph_id: font.glyph_id(shaped_cp),
+      glyph_id: font.glyph_id(cp),
       is_newline: false,
       is_space: false,
     })
