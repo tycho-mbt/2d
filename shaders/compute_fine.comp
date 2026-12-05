@@ -83,13 +83,7 @@ float path_coverage(int gs, int ge, float px, float py, float x0, float y0, int 
         if (d == 0) { continue; }
         float dx = s.z - s.x;
         float dy = s.w - s.y;
-        if (abs(dx) > 1e-9) {
-            float t = (x0 - s.x) / dx;
-            if (t >= 0.0 && t < 1.0) {
-                float yc = s.y + t * dy;
-                if (yc >= y0 && yc < cy) { w += d; }
-            }
-        }
+        // EXPERIMENT: the tile-left-edge crossing is already carried by bd
         if (abs(dy) > 1e-9) {
             float t = (cy - s.y) / dy;
             if (t >= 0.0 && t < 1.0) {
