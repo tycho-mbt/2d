@@ -115,7 +115,13 @@ float path_coverage(int gs, int ge, float px, float py, float x0, float y0, int 
         float yb = s.y + t1 * dy;
         float xa = s.x + t0 * dx;
         float xb = s.x + t1 * dx;
-        float R = (yb - ya) * (px + 1.0 - 0.5 * (xa + xb));
+        // Area of the pixel to the right of the clipped edge span. The crossing
+        // sign is carried entirely by `sgn` (inside just right of the edge minus
+        // just left of it), so the edge's traversal direction must not leak in
+        // here: an upward edge would otherwise negate its own cover and cancel
+        // the base winding, dropping the whole pixel column at the path's left
+        // edge (1px-wide vertical rects vanished entirely).
+        float R = abs(yb - ya) * (px + 1.0 - 0.5 * (xa + xb));
         float xi = seg_x(s, cy);
         // Winding just left of segment i: start from the center winding and
         // walk left to xi, crossing segment i itself (when xi < cx) plus any
